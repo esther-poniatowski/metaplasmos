@@ -1,5 +1,5 @@
 // =================================================================================================
-// VS Code Workspace Settings for Loretex
+// VS Code Workspace Settings for Metaplasmos
 //
 // Project-specific preferences for editor behavior and development tooling.
 //
@@ -47,7 +47,7 @@
   },
 
   // --- Environment and Terminal ------------------------------------------------------------------
-  "python.defaultInterpreterPath": "${userHome}/miniconda3/envs/loretex/bin/python",
+  "python.defaultInterpreterPath": "${userHome}/miniconda3/envs/metaplasmos/bin/python",
   "python.terminal.activateEnvironment": true,
 
 
