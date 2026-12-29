@@ -27,6 +27,8 @@ from metaplasmos.conversion import (
     Transform,
 )
 from metaplasmos.conversion.engine import OutputFormat
+from metaplasmos.conversion.read_config import ReadConfig
+from metaplasmos.conversion.records import RecordsReader, RenderedRecord, is_record
 from metaplasmos.pipeline import AssemblyPlan, render_assembly
 from metaplasmos.utils.io import load_yaml_spec
 
@@ -58,7 +60,8 @@ def check_overwrites(outputs: Iterable[Path], inputs: Iterable[Path], force: boo
     Refuse an output that would overwrite an input of the conversion, unless ``force`` is set.
 
     A generated ``.tex`` file is derived and may be overwritten freely. An input, such as the
-    Markdown source, the spec, the template or a conversion config, cannot be regenerated.
+    Markdown source, a record, the template of a record, the spec, the template or a conversion
+    config, cannot be regenerated.
 
     Raises
     ------
@@ -85,30 +88,45 @@ def convert_file(
     *,
     force: bool = False,
     to: OutputFormat = "latex",
+    base_dir: Path | None = None,
 ) -> str:
     """
-    Convert a Markdown file to LaTeX, or to Obsidian Markdown. Returns the converted text.
+    Convert a Markdown file or a YAML record to LaTeX, or to Obsidian Markdown.
+
+    A file with the suffix ``.yml`` or ``.yaml`` is a record, which the template named for its
+    contract in ``read.records.templates`` renders into Markdown.
+
+    Parameters
+    ----------
+    base_dir : Path | None
+        Folder against which a relative template path of ``read.records`` resolves, such as the
+        folder of the configuration file; ``None`` keeps the path as written.
+
+    Returns
+    -------
+    str
+        Converted text.
 
     Raises
     ------
     OverwriteError
-        If ``output_path`` is ``input_path`` and ``force`` is ``False``.
+        If ``output_path`` is ``input_path`` or the template of the record, and ``force`` is
+        ``False``.
+    RecordError
+        If the record or its template cannot be rendered.
     """
+    conversion_config = _coerce_config(config)
+    settings = conversion_config.with_overrides(overrides) if overrides else conversion_config
+    source = _read_source(input_path, settings.read, base_dir)
     if output_path is not None:
-        check_overwrites([output_path], [input_path], force)
-    markdown_text = input_path.read_text(encoding="utf-8")
-    latex_text = convert_string(
-        markdown_text,
-        config=config,
-        overrides=overrides,
-        transforms=transforms,
-        to=to,
-    )
+        check_overwrites([output_path], _source_inputs(input_path, source), force)
+    converter = MarkdownToLaTeXConverter(config=conversion_config, transforms=transforms)
+    text = converter.convert_string(source.markdown, overrides, to=to, literals=source.literals)
 
     if output_path is not None:
-        output_path.write_text(latex_text, encoding="utf-8")
+        output_path.write_text(text, encoding="utf-8")
 
-    return latex_text
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -166,10 +184,9 @@ def convert_spec(spec_input: Path | dict[str, Any], *, force: bool = False) -> S
         base_dir = Path(spec_input).resolve().parent
     params = SpecParams.from_spec(spec, base_dir=base_dir)
 
-    planned, chapter_outputs, auxiliary_outputs = _convert_chapters(params)
+    planned, chapter_outputs, auxiliary_outputs, inputs = _convert_chapters(params)
     main_output = _plan_main(params, chapter_outputs, planned)
     _validate_unique_outputs(planned)
-    inputs = [chapter.md_path for chapter in params.chapters]
     if params.template_path is not None:
         inputs.append(params.template_path)
     if not isinstance(spec_input, dict):
@@ -186,16 +203,27 @@ def convert_spec(spec_input: Path | dict[str, Any], *, force: bool = False) -> S
 
 def _convert_chapters(
     params: SpecParams,
-) -> tuple[list[PlannedOutput], list[Path], list[Path]]:
-    """Render every chapter and title fragment without changing output files."""
-    converter = MarkdownToLaTeXConverter(config=ConversionConfig.from_dict(params.settings))
+) -> tuple[list[PlannedOutput], list[Path], list[Path], list[Path]]:
+    """Render every chapter and title fragment without changing output files.
+
+    Returns
+    -------
+    tuple[list[PlannedOutput], list[Path], list[Path], list[Path]]
+        Planned outputs, chapter files, title files, and the files read: each chapter source and
+        the template of each record.
+    """
+    config = ConversionConfig.from_dict(params.settings)
+    converter = MarkdownToLaTeXConverter(config=config)
 
     planned: list[PlannedOutput] = []
     chapter_outputs: list[Path] = []
     auxiliary_outputs: list[Path] = []
+    inputs: list[Path] = []
     for chapter in params.chapters:
-        markdown_text = chapter.md_path.read_text(encoding="utf-8")
-        result = converter.convert_result(markdown_text, chapter.settings)
+        settings = config.with_overrides(chapter.settings) if chapter.settings else config
+        source = _read_source(chapter.md_path, settings.read, params.base_dir)
+        inputs.extend(_source_inputs(chapter.md_path, source))
+        result = converter.convert_result(source.markdown, chapter.settings, source.literals)
         planned.append(PlannedOutput(chapter.tex_output, result.latex))
         chapter_outputs.append(chapter.tex_output)
         if chapter.title is not None:
@@ -211,7 +239,19 @@ def _convert_chapters(
                 ) from error
             planned.append(PlannedOutput(chapter.title.output, title_text))
             auxiliary_outputs.append(chapter.title.output)
-    return planned, chapter_outputs, auxiliary_outputs
+    return planned, chapter_outputs, auxiliary_outputs, inputs
+
+
+def _read_source(path: Path, settings: ReadConfig, base_dir: Path | None) -> RenderedRecord:
+    """Return the Markdown of a source: the file itself, or a record rendered by its template."""
+    if is_record(path):
+        return RecordsReader(settings, base_dir).render(path)
+    return RenderedRecord(markdown=path.read_text(encoding="utf-8"))
+
+
+def _source_inputs(path: Path, source: RenderedRecord) -> list[Path]:
+    """Return the files that a source reads and that no output may overwrite."""
+    return [path] if source.template is None else [path, source.template]
 
 
 def _write_outputs(planned: list[PlannedOutput]) -> None:

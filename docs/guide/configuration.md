@@ -173,6 +173,57 @@ Controls the identifiers that the reader derives from the targets of wiki links.
 See [[My Note]] or [[My Note|alias]].
 ```
 
+### `read.records`
+
+Names the record template of each record contract. A YAML record names its contract in its field `_schema`, such as `example:term@1`. The reader of records reads each chapter whose `file` ends in `.yml` or `.yaml`, and each input of `convert-file` with such a suffix. The record template renders the record into Markdown, and the Markdown reader reads that Markdown with the other settings of `read`. [ADR 0003](../adr/0003-records-reader.md) explains why a template, and no code of Metaplasmos, turns a record into Markdown.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `templates` | mapping | `{}` | Record template of each record contract. |
+
+Each entry of `templates` names the file of a record template in one of two forms:
+
+- a path, which resolves against the folder of the spec, or against the folder of the `--config` file of `convert-file`;
+- the form `{package: <name>, path: <file>}`, whose `path` resolves against the folder of an installed package, such as a package that provides default templates for its records.
+
+The package must be a folder on disk, not a compressed archive. The `read` block of a chapter replaces each entry of `templates` that it names, and keeps the others.
+
+```yaml
+read:
+  records:
+    templates:
+      example:term@1: templates/term.md.j2
+      example:procedure@1: {package: example_templates, path: templates/procedure.md.j2}
+chapters:
+  - file: glossary/fixed-point.yml
+```
+
+A record is a YAML mapping. Metaplasmos rejects a record without a string `_schema`, and a record whose contract has no entry in `templates`. `convert-file` therefore needs a `--config` file that names the record template.
+
+A record template is a Jinja template under the template contract `metaplasmos:record-template@1`. Its first comment declares that contract. Metaplasmos rejects a template without that comment, or with another version in it. The variable `record` holds the YAML mapping. A template reads a field that also names a method of a mapping, such as `items` or `keys`, as `record["items"]`. Four filters write Markdown:
+
+| Filter | Input | Result |
+| ------ | ----- | ------ |
+| `escape_markdown` | a string or a number | The value, read as literal text: no character of the value acts as Markdown, TeX or a marked span. |
+| `heading(level)` | a string or a number on one line | The value as a heading of level `level` of the model, from 1, with the number of `#` that [`read.headings.anchor_level`](#readheadings) maps to that level. |
+| `shift_headings(n)` | Markdown text | The text with each heading lowered by `n` levels, outside fenced code. |
+| `bullet_list` | a list of strings or numbers | Each item as a list item, with its continuation lines indented. |
+
+```jinja
+{# metaplasmos:record-template@1 #}
+{{ record.term | escape_markdown | heading(1) }}
+
+{{ record.definition | escape_markdown }}
+
+{{ record.examples | map("escape_markdown") | list | bullet_list }}
+```
+
+`escape_markdown` replaces the value by a reserved character until the Markdown reader has read the template output. Each filter after `escape_markdown` acts on that character, so only `heading` and `bullet_list` may follow it. Metaplasmos rejects a record or a template that holds a character of the reserved range, U+100000 to U+10FFFD.
+
+The Markdown reader reads a field without `escape_markdown` as Markdown, so a field that holds Markdown keeps its headings, emphasis and links. Metaplasmos rejects a template that reads a missing field, also inside `{% if %}`. A template tests an optional field with `{% if record.note is defined %}`. `heading` and `shift_headings` reject a heading deeper than six `#`. The template runs in the sandbox of Jinja, and no HTML escaping applies.
+
+An output overwrites a record or its record template only under `--force`. `convert-file` applies this check when `--output` names a file.
+
 ---
 
 ## LaTeX Writer Settings: `write.latex`

@@ -1,8 +1,10 @@
-"""Settings of the Markdown reader: the block ``read`` of a specification.
+"""Settings of the readers: the block ``read`` of a specification.
 
-Each group of :class:`ReadConfig` changes how the reader builds the document model from the
-source, whatever the writer that receives the model. The settings that fix the output of the
-LaTeX writer live in :mod:`metaplasmos.conversion.latex_config`.
+Each group of :class:`ReadConfig` changes how a reader builds the document model from the
+source, whatever the writer that receives the model. The group ``records`` serves the reader of
+YAML records, which renders a record into Markdown for the Markdown reader; every other group
+serves the Markdown reader. The settings that fix the output of the LaTeX writer live in
+:mod:`metaplasmos.conversion.latex_config`.
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ from dataclasses import dataclass, field, fields
 import re
 from typing import Any, Mapping
 
-from ._settings import build_group, ensure_known_keys, ensure_mapping, group_to_dict
+from ._settings import as_str, build_group, ensure_known_keys, ensure_mapping, group_to_dict
 
 
 @dataclass(frozen=True)
@@ -121,8 +123,79 @@ class ReadWikiLinkConfig:
 
 
 @dataclass(frozen=True)
+class TemplateSource:
+    """Location of the template of one type of record.
+
+    Parameters
+    ----------
+    path : str
+        Path of the template: relative to the folder of the specification, or, with
+        ``package``, relative to the root of that installed package.
+    package : str | None
+        Name of the installed package that holds the template, such as the producer of the
+        record; ``None`` for a file of the consumer.
+    """
+
+    path: str
+    package: str | None = None
+
+    @classmethod
+    def from_value(cls, value: Any, context: str) -> TemplateSource:
+        """Read a path, or a mapping ``{package: <name>, path: <file>}``.
+
+        Raises
+        ------
+        ValueError
+            If the mapping holds another key, or lacks one of its two keys.
+        TypeError
+            If the value is neither a string nor a mapping of strings.
+        """
+        if isinstance(value, str):
+            return cls(path=value)
+        if not isinstance(value, Mapping):
+            raise TypeError(f"{context} must be a path or a mapping {{package, path}}")
+        mapping = value
+        ensure_known_keys(mapping, allowed={"package", "path"}, context=context)
+        if "package" not in mapping or "path" not in mapping:
+            raise ValueError(f"{context} needs both keys package and path")
+        return cls(
+            path=as_str(mapping["path"], f"{context}.path"),
+            package=as_str(mapping["package"], f"{context}.package"),
+        )
+
+    def to_value(self) -> str | dict[str, str]:
+        """Write the location as :meth:`from_value` reads it."""
+        if self.package is None:
+            return self.path
+        return {"package": self.package, "path": self.path}
+
+
+def _as_template_sources(value: Any, context: str) -> dict[str, TemplateSource]:
+    """Read the map from the contract of a record to the location of its template."""
+    mapping = ensure_mapping(value, context)
+    return {
+        str(contract): TemplateSource.from_value(item, f"{context}.{contract}")
+        for contract, item in mapping.items()
+    }
+
+
+@dataclass(frozen=True)
+class ReadRecordsConfig:
+    """Templates of the reader of YAML records.
+
+    Parameters
+    ----------
+    templates : Mapping[str, TemplateSource]
+        Template of each type of record, by the contract that a record names in ``_schema``,
+        such as ``example:recipe@1``.
+    """
+
+    templates: Mapping[str, TemplateSource] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class ReadConfig:
-    """Settings of the Markdown reader."""
+    """Settings of the readers."""
 
     parsing: ParsingConfig = field(default_factory=ParsingConfig)
     headings: ReadHeadingConfig = field(default_factory=ReadHeadingConfig)
@@ -133,6 +206,7 @@ class ReadConfig:
     code_blocks: ReadCodeBlockConfig = field(default_factory=ReadCodeBlockConfig)
     labels: ReadLabelConfig = field(default_factory=ReadLabelConfig)
     wiki_links: ReadWikiLinkConfig = field(default_factory=ReadWikiLinkConfig)
+    records: ReadRecordsConfig = field(default_factory=ReadRecordsConfig)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any] | None, context: str = "read") -> ReadConfig:
@@ -149,7 +223,9 @@ class ReadConfig:
         group_types = {item.name: item for item in fields(cls)}
         ensure_known_keys(data, allowed=set(group_types), context=context)
         groups: dict[str, Any] = {
-            name: build_group(_GROUP_CLASSES[name], value, f"{context}.{name}")
+            name: build_group(
+                _GROUP_CLASSES[name], value, f"{context}.{name}", _GROUP_COERCERS.get(name)
+            )
             for name, value in data.items()
         }
         config = cls(**groups)
@@ -181,4 +257,8 @@ _GROUP_CLASSES: dict[str, type] = {
     "code_blocks": ReadCodeBlockConfig,
     "labels": ReadLabelConfig,
     "wiki_links": ReadWikiLinkConfig,
+    "records": ReadRecordsConfig,
 }
+
+_GROUP_COERCERS: dict[str, dict[str, Any]] = {"records": {"templates": _as_template_sources}}
+"""Coercers of the fields whose annotation has no default coercer, by group."""

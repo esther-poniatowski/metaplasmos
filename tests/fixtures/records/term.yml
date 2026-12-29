@@ -1,0 +1,7 @@
+# A plain record: every field holds a scalar or a list of scalars.
+_schema: example:term@1
+term: Fixed point
+definition: A point that a map sends to itself.
+examples:
+  - The origin under a rotation.
+  - Every point under the identity.

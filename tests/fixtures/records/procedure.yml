@@ -1,0 +1,18 @@
+# A resolved record: the producer has replaced each reference to a step by the record of the step.
+_schema: example:procedure@1
+title: Calibrate a sensor
+location: 'C:\data [[raw]] \[m\] ==h=='
+steps:
+  - _schema: example:step@1
+    name: Measure
+    body: |
+      # Inputs
+
+      Read the sensor twice.
+
+      ```
+      # a comment, not a heading
+      ```
+  - _schema: example:step@1
+    name: Compare
+    body: Subtract the two readings.

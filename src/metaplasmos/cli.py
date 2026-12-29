@@ -122,7 +122,7 @@ def convert(
 @app.command("convert-file")
 def convert_file(
     input_path: Path = typer.Argument(
-        ..., exists=True, dir_okay=False, help="Markdown file to convert."
+        ..., exists=True, dir_okay=False, help="Markdown file or YAML record to convert."
     ),
     output_path: Path | None = typer.Option(
         None, "--output", "-o", help="Optional output .tex path. Defaults to stdout."
@@ -133,7 +133,10 @@ def convert_file(
         "-c",
         exists=True,
         dir_okay=False,
-        help="Optional YAML settings file, with the blocks read and write of a spec.",
+        help=(
+            "Optional YAML settings file, with the blocks read and write of a spec; a "
+            "relative template path of read.records resolves against its folder."
+        ),
     ),
     anchor_level: int | None = typer.Option(
         None,
@@ -147,7 +150,7 @@ def convert_file(
     ),
 ) -> None:
     """
-    Convert a single Markdown file to LaTeX or Markdown and write to stdout or a file.
+    Convert a single Markdown file or YAML record to LaTeX or Markdown, to stdout or a file.
     """
     try:
         if to not in ("latex", "markdown"):
@@ -168,6 +171,7 @@ def convert_file(
             config=config,
             force=force,
             to="markdown" if to == "markdown" else "latex",
+            base_dir=config_path.resolve().parent if config_path is not None else None,
         )
     except (ValueError, yaml.YAMLError) as error:  # a config error
         raise _fail(error, USAGE_ERROR) from error

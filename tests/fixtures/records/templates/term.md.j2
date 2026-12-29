@@ -1,0 +1,6 @@
+{# metaplasmos:record-template@1 #}
+{{ record.term | escape_markdown | heading(1) }}
+
+{{ record.definition | escape_markdown }}
+
+{{ record.examples | bullet_list }}

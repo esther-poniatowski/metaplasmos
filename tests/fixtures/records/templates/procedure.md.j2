@@ -1,0 +1,9 @@
+{# metaplasmos:record-template@1 #}
+{{ record.title | escape_markdown | heading(1) }}
+
+Data folder: {{ record.location | escape_markdown }}.
+{% for step in record.steps %}
+{{ step.name | escape_markdown | heading(2) }}
+
+{{ step.body | shift_headings(2) }}
+{% endfor %}

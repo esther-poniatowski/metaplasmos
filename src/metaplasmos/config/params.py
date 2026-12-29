@@ -170,6 +170,9 @@ class SpecParams:
     document_font : str | None
         LaTeX command to set the default document font
         (e.g. "\\renewcommand{\\familydefault}{\\sfdefault}").
+    base_dir : Path | None
+        Folder of the specification, against which a relative path of a setting resolves, such
+        as a template of ``read.records``; ``None`` keeps such a path as written.
     """
 
     output_dir: Path
@@ -185,6 +188,7 @@ class SpecParams:
     callout_title_font: str | None
     callout_body_font: str | None
     document_font: str | None
+    base_dir: Path | None = None
 
     @classmethod
     def from_spec(cls, spec: dict, *, base_dir: Path | None = None):
@@ -280,6 +284,7 @@ class SpecParams:
             callout_title_font=callout_title_font,
             callout_body_font=callout_body_font,
             document_font=document_font,
+            base_dir=base_dir,
         )
 
 

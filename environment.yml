@@ -26,6 +26,7 @@ dependencies:
   - attrs          # for structured representation of configuration or document elements
   - typer          # for command-line interface
   - rich           # for improved CLI output formatting
+  - jinja2>=3.1    # for the templates of YAML records
   - pytest>=8.0
   - pytest-cov>=4.0
   - mypy==2.4.1

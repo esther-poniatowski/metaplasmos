@@ -38,6 +38,7 @@ dependencies = [
     "typer",             # CLI interface
     "rich",              # Improved CLI output formatting
     "merismos>=0.2,<1",  # Markdown regions under the contract merismos:span-kinds@1
+    "jinja2>=3.1",       # Templates of YAML records under metaplasmos:record-template@1
 ]
 
 [project.optional-dependencies]
