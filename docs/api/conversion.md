@@ -56,7 +56,7 @@ Settings of the reader and of each writer.
 
 <a id="metaplasmos.conversion.config.ConversionConfig.markdown"></a>
 
-#### markdown *: MarkdownConfig*
+#### markdown *: [MarkdownConfig](#metaplasmos.conversion.markdown_config.MarkdownConfig)*
 
 <a id="metaplasmos.conversion.config.ConversionConfig.from_dict"></a>
 
@@ -1339,6 +1339,303 @@ Normalize a text into a label.
   Text in lower case, without a separator at either end.
 * **Return type:**
   [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+<a id="module-metaplasmos.conversion.markdown_config"></a>
+
+<a id="markdown-config"></a>
+
+## Markdown Config
+
+Settings of the Markdown writer: the block `write.markdown` of a specification.
+
+The Markdown writer produces Obsidian Markdown, the dialect that the reader reads, so that a
+document written and read again yields the same regions. Each group fixes one choice that the
+document model leaves open, such as the marker of a marked span.
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownHeadingConfig"></a>
+
+### *class* metaplasmos.conversion.markdown_config.MarkdownHeadingConfig(anchor_level=1)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Level of the Markdown heading written for level 1 of the model.
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownHeadingConfig.anchor_level"></a>
+
+#### anchor_level *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 1*
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownHeadingConfig.source_level"></a>
+
+#### source_level(level)
+
+Return the number of `#` of a heading of a model level.
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownInlineConfig"></a>
+
+### *class* metaplasmos.conversion.markdown_config.MarkdownInlineConfig(marked_spans=<factory>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Marker written around each marked span, by the name of the span.
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownInlineConfig.marked_spans"></a>
+
+#### marked_spans *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownCodeBlockConfig"></a>
+
+### *class* metaplasmos.conversion.markdown_config.MarkdownCodeBlockConfig(raw_tex_language='latex')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Fence language of a raw TeX block, which the reader reads back as raw TeX.
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownCodeBlockConfig.raw_tex_language"></a>
+
+#### raw_tex_language *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'latex'*
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownConfig"></a>
+
+### *class* metaplasmos.conversion.markdown_config.MarkdownConfig(headings=<factory>, inline=<factory>, code_blocks=<factory>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Settings of the Markdown writer.
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownConfig.headings"></a>
+
+#### headings *: [MarkdownHeadingConfig](#metaplasmos.conversion.markdown_config.MarkdownHeadingConfig)*
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownConfig.inline"></a>
+
+#### inline *: [MarkdownInlineConfig](#metaplasmos.conversion.markdown_config.MarkdownInlineConfig)*
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownConfig.code_blocks"></a>
+
+#### code_blocks *: [MarkdownCodeBlockConfig](#metaplasmos.conversion.markdown_config.MarkdownCodeBlockConfig)*
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownConfig.from_dict"></a>
+
+#### *classmethod* from_dict(data, context='write.markdown')
+
+Read the block `write.markdown`, where an absent key keeps its default.
+
+* **Raises:**
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the block holds an unknown key.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If a value has the wrong type.
+
+<a id="metaplasmos.conversion.markdown_config.MarkdownConfig.to_dict"></a>
+
+#### to_dict()
+
+Write the settings as the plain values of the block `write.markdown`.
+
+<a id="module-metaplasmos.conversion.markdown_writer"></a>
+
+<a id="markdown-writer"></a>
+
+## Markdown Writer
+
+Markdown writer of the document model, in the dialect of Obsidian.
+
+[`MarkdownWriter`](#metaplasmos.conversion.markdown_writer.MarkdownWriter) writes each node in the syntax that the Markdown reader reads back into
+the same node, so that a document read, written and read again yields the same regions. Text
+that the reader took from a source stays as written; only literal text, such as an escaped
+character, is escaped. Each link keeps its syntax: a Markdown link stays a Markdown link, and a
+wikilink stays a wikilink.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter"></a>
+
+### *class* metaplasmos.conversion.markdown_writer.MarkdownWriter(config=None)
+
+Bases: [`NodeVisitor`](#metaplasmos.conversion.nodes.NodeVisitor)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+Write Obsidian Markdown from the nodes of the document model.
+
+* **Parameters:**
+  **config** ([*MarkdownConfig*](#metaplasmos.conversion.markdown_config.MarkdownConfig) *,* *optional*) – Settings of the Markdown writer, the block `write.markdown` of a specification.
+
+### Examples
+
+```pycon
+>>> from metaplasmos.conversion import MarkdownParser
+>>> MarkdownWriter().visit_document(MarkdownParser().parse("# Title\n\nSome **bold** text."))
+'# Title\n\nSome **bold** text.\n'
+```
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_document"></a>
+
+#### visit_document(node)
+
+Write a document: its front matter, its blocks, then its footnote definitions.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.render_inlines"></a>
+
+#### render_inlines(nodes)
+
+Write a sequence of inline nodes.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_section"></a>
+
+#### visit_section(node)
+
+Write a heading as a run of `#`.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_paragraph"></a>
+
+#### visit_paragraph(node)
+
+Write a paragraph.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_list"></a>
+
+#### visit_list(node)
+
+Write the items of a list, one after the other.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_list_item"></a>
+
+#### visit_list_item(node)
+
+Write the blocks of a list item, separated by blank lines.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_code_block"></a>
+
+#### visit_code_block(node)
+
+Write a fenced code block, with a fence longer than any backtick run inside it.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_raw_block"></a>
+
+#### visit_raw_block(node)
+
+Write a raw TeX block as a code block of the raw TeX language; drop other formats.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_horizontal_rule"></a>
+
+#### visit_horizontal_rule(node)
+
+Write a horizontal rule as `***`, which no reader takes for front matter.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_math_block"></a>
+
+#### visit_math_block(node)
+
+Write a display formula between `$$` lines, with its label after the closing one.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_callout"></a>
+
+#### visit_callout(node)
+
+Write a callout as a quotation that opens with its type and title.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_block_quote"></a>
+
+#### visit_block_quote(node)
+
+Write a quotation, each of its lines after a `>` marker.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_image"></a>
+
+#### visit_image(node)
+
+Write an image as the HTML tag that the reader reads.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_table"></a>
+
+#### visit_table(node)
+
+Write a table; a cell spanning columns is followed by the empty cells it covers.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_text"></a>
+
+#### visit_text(node)
+
+Write text as the source wrote it, or escape its punctuation when it is literal.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_raw_inline"></a>
+
+#### visit_raw_inline(node)
+
+Write raw TeX as is, since prose written for LaTeX holds it; drop other formats.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_code"></a>
+
+#### visit_code(node)
+
+Write a code span between backtick runs longer than any run inside it.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_math"></a>
+
+#### visit_math(node)
+
+Write an equation between `$`, or between `$$` for a display equation.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_line_break"></a>
+
+#### visit_line_break(node)
+
+Write a line break as the HTML tag that the reader reads.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_strong"></a>
+
+#### visit_strong(node)
+
+Write strong emphasis.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_emphasis"></a>
+
+#### visit_emphasis(node)
+
+Write emphasis.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_marked_span"></a>
+
+#### visit_marked_span(node)
+
+Write a marked span between the markers of its name; without one, its content.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_link"></a>
+
+#### visit_link(node)
+
+Write a Markdown link, an autolink, or an embed, in the form of the source.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_citation"></a>
+
+#### visit_citation(node)
+
+Write a citation group, each key with its locator, separated by semicolons.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_cross_reference"></a>
+
+#### visit_cross_reference(node)
+
+Write a cross-reference to a full label.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_footnote"></a>
+
+#### visit_footnote(node)
+
+Write the reference of a footnote; its definition follows the blocks.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_wiki_link"></a>
+
+#### visit_wiki_link(node)
+
+Write a wikilink, with its alias after `|`.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_quoted"></a>
+
+#### visit_quoted(node)
+
+Write a quotation between straight double quotes.
+
+<a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_lead_in"></a>
+
+#### visit_lead_in(node)
+
+Write a lead-in as strong emphasis ending with a period, then its qualifier.
 
 <a id="module-metaplasmos.conversion.nodes"></a>
 

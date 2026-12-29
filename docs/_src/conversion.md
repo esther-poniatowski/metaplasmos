@@ -72,6 +72,24 @@
    :show-inheritance:
 ```
 
+## Markdown Config
+
+```{eval-rst}
+.. automodule:: metaplasmos.conversion.markdown_config
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```
+
+## Markdown Writer
+
+```{eval-rst}
+.. automodule:: metaplasmos.conversion.markdown_writer
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```
+
 ## Nodes
 
 ```{eval-rst}

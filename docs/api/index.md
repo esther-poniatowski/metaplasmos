@@ -19,6 +19,8 @@
   * [Inline Parser](conversion.md#module-metaplasmos.conversion.inline_parser)
   * [LaTeX Config](conversion.md#module-metaplasmos.conversion.latex_config)
   * [Labels](conversion.md#module-metaplasmos.conversion.labels)
+  * [Markdown Config](conversion.md#module-metaplasmos.conversion.markdown_config)
+  * [Markdown Writer](conversion.md#module-metaplasmos.conversion.markdown_writer)
   * [Nodes](conversion.md#module-metaplasmos.conversion.nodes)
   * [Parser](conversion.md#module-metaplasmos.conversion.parser)
   * [Read Config](conversion.md#module-metaplasmos.conversion.read_config)
