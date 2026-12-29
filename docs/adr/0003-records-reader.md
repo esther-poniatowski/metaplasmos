@@ -106,6 +106,7 @@ The two forms score alike on dependency cost. A mapping file adds no dependency,
 2. **Values computed first.** A producer computes every derived value, and writes it into a resolved record. A record without derived values is read as stored.
 3. **Form.** A template renders the record into Markdown with Jinja, and the Markdown reader reads the result. The converter may add filters and variables of its own to the context of a template. These filters and variables form the template contract of the converter.
 4. **Defaults.** A producer may ship default templates for its types of record. In its specification file, a consumer names the template of each type of record: a default of the producer, or a template of its own.
+5. **Template contract.** The converter publishes the filters and variables of the template contract, and gives the contract a version of its own. The contract names no producer. A producer that ships default templates declares the converter as a dependency of those templates alone, and tests them with the converter. Under these conditions, the producer writes in a published contract of a declared dependency, and its other code depends on no code of the converter.
 
 ---
 
@@ -116,7 +117,7 @@ The two forms score alike on dependency cost. A mapping file adds no dependency,
 - `readers.records` depends on `model`, on `readers.markdown` and on Jinja2;
 - `spec` depends on `readers.records` beside the Markdown reader;
 - the converter depends on no schema of a record;
-- a producer depends on no code of the converter, and its default templates depend on the template contract of the converter.
+- the default templates of a producer depend on a version of the template contract, and their tests depend on the converter; the other code of the producer depends on no code of the converter.
 
 **Third input of the converter.** The [shared document model](0001-shared-document-model.md) accepts two inputs, Markdown and the model, from a producer that selects, groups and numbers the parts of a document. A YAML record with its template forms a third input. For that input, the producer computes the derived values, and the template arranges the parts of the document. The model needs no package of its own, since every producer hands over Markdown or YAML.
 
@@ -128,7 +129,6 @@ The two forms score alike on dependency cost. A mapping file adds no dependency,
 
 - The keys of the specification file, and the name of the template contract.
 - The filters and variables of the template contract.
-- Whether the template contract carries a version of its own.
 
 ---
 
