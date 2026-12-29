@@ -2,9 +2,9 @@
 
 :class:`MarkdownWriter` writes each node in the syntax that the Markdown reader reads back into
 the same node, so that a document read, written and read again yields the same regions. Text
-that the reader took from a source stays as written; only literal text, such as an escaped
-character, is escaped. Each link keeps its syntax: a Markdown link stays a Markdown link, and a
-wikilink stays a wikilink.
+that the reader took from a source stays as written. A character of literal text, such as an
+escaped character, is escaped only where it could open or close a construct. Each link keeps
+its syntax: a Markdown link stays a Markdown link, and a wikilink stays a wikilink.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from typing import Sequence
 
+from .inline_parser import RAW_TEX_ESCAPES
 from .markdown_config import MarkdownConfig
 from .nodes import (
     BlockQuote,
@@ -48,7 +49,12 @@ from .nodes import (
     WikiLink,
 )
 
-_PUNCTUATION = re.compile(r"([!-/:-@\[-`{-~])")
+# Characters that open or close an inline construct of Obsidian or of the reader at any place of a
+# line. A `!` needs no escape, since the `[` that would follow it is escaped.
+_INLINE_SYNTAX = frozenset("\\[]`*_~=<>$%^#|&@\"{}")
+# A block marker at the start of a line, after at most three spaces: a list item, a setext
+# underline, or the number of an ordered item.
+_LINE_START = re.compile(r"(?:^|(?<=\n))[ \t]{0,3}(?:([-+=])|[0-9]{1,9}([.)]))")
 _ALIGNMENT_ROWS = {"l": "---", "c": ":---:", "r": "---:"}
 
 
@@ -71,6 +77,8 @@ class MarkdownWriter(NodeVisitor[str]):
         self._config = config or MarkdownConfig()
         self._footnotes: list[Footnote] = []
         self._in_table = False
+        markers = "".join(self._config.inline.marked_spans.values())
+        self._inline_syntax = _INLINE_SYNTAX | frozenset(markers)
 
     # --- Blocks ------------------------------------------------
 
@@ -217,8 +225,8 @@ class MarkdownWriter(NodeVisitor[str]):
     # --- Inline content ----------------------------------------
 
     def visit_text(self, node: Text) -> str:
-        """Write text as the source wrote it, or escape its punctuation when it is literal."""
-        text = _PUNCTUATION.sub(r"\\\1", node.text) if node.literal else node.text
+        """Write text as the source wrote it, or protect its syntax characters if it is literal."""
+        text = _write_literal(node.text, self._inline_syntax) if node.literal else node.text
         # A pipe of a table cell would end the cell; a code span keeps its pipes whole.
         if self._in_table and not node.literal:
             text = text.replace("|", "\\|")
@@ -322,3 +330,35 @@ def _longest_run(text: str, char: str) -> int:
 def _fence(content: str) -> str:
     """Return a backtick fence longer than any backtick run of a content, of at least three."""
     return "`" * max(3, _longest_run(content, "`") + 1)
+
+
+def _write_literal(text: str, inline_syntax: frozenset[str]) -> str:
+    """Write literal text so that the reader reads back each of its characters as literal text.
+
+    A character of ``inline_syntax`` is protected at any place, a block marker at the start of
+    a line, and a ``(`` at the start of the text, where a ``]`` written before it would open the
+    destination of a link. The start of the text counts as the start of a line.
+
+    Examples
+    --------
+    >>> _write_literal("C:\\\\path [a] (b), 1. c", frozenset("\\\\[]"))
+    'C:&#92;path &#91;a&#93; (b), 1. c'
+    >>> _write_literal("(a)\\n- b", frozenset())
+    '&#40;a)\\n\\\\- b'
+    """
+    protected = [char in inline_syntax for char in text]
+    if text.startswith("("):
+        protected[0] = True
+    for match in _LINE_START.finditer(text):
+        group = 1 if match.group(1) is not None else 2
+        protected[match.start(group)] = True
+    return "".join(
+        _protect(char) if protect else char for char, protect in zip(text, protected)
+    )
+
+
+def _protect(char: str) -> str:
+    """Write a character as literal text: a backslash escape, or a character reference where
+    the reader keeps the escape as raw TeX."""
+    return f"&#{ord(char)};" if char in RAW_TEX_ESCAPES else "\\" + char
+

@@ -8,7 +8,7 @@ import shutil
 import pytest
 from typer.testing import CliRunner
 
-from metaplasmos import convert_file
+from metaplasmos import convert_file, convert_string
 from metaplasmos.api import convert_spec
 from metaplasmos.cli import app
 from metaplasmos.conversion import ConversionConfig, OverwriteError
@@ -82,12 +82,14 @@ def test_resolved_record_shifts_the_headings_of_its_steps() -> None:
 
 def test_escaped_value_reads_as_literal_text_in_both_writers() -> None:
     latex = convert_file(FIXTURES / "procedure.yml", config=SETTINGS, base_dir=FIXTURES)
-    assert "Data folder: C:\\textbackslash{}data [[raw]] \\textbackslash{}[m\\textbackslash{}]" in latex
+    literal = "C:\\textbackslash{}data [[raw]] \\textbackslash{}[m\\textbackslash{}]"
+    assert f"Data folder: {literal}" in latex
     assert "==h==." in latex
     markdown = convert_file(
         FIXTURES / "procedure.yml", config=SETTINGS, base_dir=FIXTURES, to="markdown"
     )
-    assert "\\[\\[raw\\]\\]" in markdown
+    assert "C:&#92;data &#91;&#91;raw&#93;&#93; &#92;&#91;m&#92;&#93; \\=\\=h\\=\\=." in markdown
+    assert convert_string(markdown) == latex
     assert "\U00100000" not in latex + markdown
 
 
@@ -101,7 +103,9 @@ def test_heading_anchor_applies_to_the_heading_filter() -> None:
 
 def test_restored_heading_takes_the_identifier_of_its_text(records: Path) -> None:
     path = _write_record(
-        records, DECLARATION + "{{ record.title | escape_markdown | heading(1) }}\n", "title: A b\n"
+        records,
+        DECLARATION + "{{ record.title | escape_markdown | heading(1) }}\n",
+        "title: A b\n",
     )
     settings = ReadConfig.from_dict(_note_settings()["read"])
     rendered = RecordsReader(settings, records).render(path)
@@ -125,7 +129,8 @@ def test_spec_resolves_templates_against_its_folder(records: Path) -> None:
         encoding="utf-8",
     )
     result = convert_spec(spec)
-    assert result.chapter_outputs[0].read_text(encoding="utf-8").startswith("\\section{Fixed point}")
+    latex = result.chapter_outputs[0].read_text(encoding="utf-8")
+    assert latex.startswith("\\section{Fixed point}")
 
 
 def test_spec_refuses_to_overwrite_a_template(records: Path) -> None:
@@ -235,7 +240,11 @@ def test_invalid_record_is_rejected(records: Path, record: str, message: str) ->
         (DECLARATION + "{{ record.missing }}\n", "", "missing"),
         (DECLARATION + "{{ record.title | heading(7) }}\n", "title: x\n", "beyond 6"),
         (DECLARATION + "{{ record.title | heading(0) }}\n", "title: x\n", "level from 1"),
-        (DECLARATION + "{{ record.body | shift_headings(5) }}\n", "body: '## x'\n", "beyond level 6"),
+        (
+            DECLARATION + "{{ record.body | shift_headings(5) }}\n",
+            "body: '## x'\n",
+            "beyond level 6",
+        ),
         (DECLARATION + "{{ record.title | bullet_list }}\n", "title: x\n", "needs a sequence"),
         (DECLARATION + "{{ record.title }}\n", "title: \"\\U00100000\"\n", "reserves"),
         (

@@ -10,6 +10,8 @@ import yaml
 
 from metaplasmos.api import convert_string
 from metaplasmos.conversion import ConversionConfig, MarkdownParser, MarkdownWriter
+from metaplasmos.conversion.generator import LaTeXGenerator
+from metaplasmos.conversion.nodes import Document, Paragraph, Text
 
 from .test_conformance import CASES, observed
 
@@ -93,3 +95,64 @@ def test_front_matter_is_written_back() -> None:
 def test_markdown_output_from_the_api() -> None:
     """The API writes Markdown when asked for it."""
     assert convert_string("# T\n\n**b**", to="markdown") == "# T\n\n**b**\n"
+
+
+# Literal text ---------------------------------------------------------------------------------
+
+ASCII_PUNCTUATION = "".join(chr(code) for code in range(0x21, 0x7F) if not chr(code).isalnum())
+
+
+def _literal_paragraph(text: str) -> Document:
+    return Document(children=[Paragraph(children=[Text(text, literal=True)])])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        ASCII_PUNCTUATION,
+        f"a {ASCII_PUNCTUATION} b",
+        "C:\\data [[raw]] \\[m\\] \\\\ (x), y; z: w",
+        "(starts with a parenthesis)",
+        "- not an item\n+ nor this\n1. nor a number\n2) nor this\n===",
+        "https://example.org/a_b?c=d#e",
+        "&#91; is a reference, and &amp; another",
+    ],
+)
+def test_literal_text_reads_back_as_the_same_text(text: str) -> None:
+    """Each character of literal text reads back as literal text, in LaTeX and in the model."""
+    document = _literal_paragraph(text)
+    written = document.accept(MarkdownWriter())
+    expected = LaTeXGenerator(ConversionConfig().latex).visit_document(document)
+    assert convert_string(written) == expected
+    again = MarkdownParser().parse(written)
+    assert "".join(_texts(again)) == text
+
+
+def _texts(document: Document) -> list[str]:
+    """Return the text of every text node of the first paragraph, which holds no other node."""
+    paragraph = document.children[0]
+    assert isinstance(paragraph, Paragraph)
+    assert all(isinstance(child, Text) for child in paragraph.children)
+    return [child.text for child in paragraph.children if isinstance(child, Text)]
+
+
+def test_literal_prose_punctuation_stays_unescaped() -> None:
+    """Punctuation that opens no construct is written as is."""
+    text = "One, two; three: four? Five! It's a/b (c) d-e. 3.5 + 2"
+    assert _literal_paragraph(text).accept(MarkdownWriter()).strip() == text
+
+
+def test_literal_marker_of_a_marked_span_is_escaped() -> None:
+    """The characters of a configured marker are escaped, so no marked span is read."""
+    markdown = {"inline": {"marked_spans": {"h": "++"}}}
+    config = ConversionConfig.from_dict({"write": {"markdown": markdown}})
+    written = _literal_paragraph("a ++b++").accept(MarkdownWriter(config.markdown))
+    assert written.strip() == "a \\+\\+b\\+\\+"
+
+
+def test_literal_parenthesis_after_a_bracket_opens_no_link() -> None:
+    """A ``(`` that starts literal text after a ``]`` of the source opens no link destination."""
+    document = Document(children=[Paragraph(children=[Text("[x]"), Text("(y)", literal=True)])])
+    written = document.accept(MarkdownWriter())
+    again = MarkdownParser().parse(written)
+    assert "".join(_texts(again)) == "[x](y)"

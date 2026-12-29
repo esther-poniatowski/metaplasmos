@@ -15,6 +15,7 @@ remaining text into literal text and raw TeX.
 
 from __future__ import annotations
 
+from html.entities import html5
 import re
 from functools import partial
 from urllib.parse import unquote
@@ -57,6 +58,10 @@ _RAW_TEX = re.compile(
 )
 # A backslash before an ASCII punctuation character escapes it, as Merismos and CommonMark read.
 _ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
+
+# A character reference stands for one character, as CommonMark and Obsidian read it. It is the
+# only literal form of the characters of RAW_TEX_ESCAPES, whose backslash escape is raw TeX.
+_REFERENCE = re.compile(r"&(?:#([0-9]{1,7})|#[xX]([0-9a-fA-F]{1,6})|([A-Za-z][A-Za-z0-9]{0,31}));")
 
 RAW_TEX_ESCAPES = frozenset("()[],;:\\")
 """Characters whose escape stays raw TeX: the formula delimiters ``\\(``, ``\\)``, ``\\[`` and
@@ -178,6 +183,7 @@ Text(text=' 50%', literal=False)]
     def _mark_rules(self, text: str, nodes: list[Node]) -> str:
         """Apply the escapes and the rules of the constructs outside Merismos."""
         text = _substitute(_ESCAPE, text, lambda m: _leaf(nodes, _escaped(m.group(1))))
+        text = _substitute(_REFERENCE, text, lambda m: _referenced(m, nodes))
         text = _substitute(self._line_break_pattern, text, lambda m: _leaf(nodes, LineBreak()))
         for name, marker in self._markers:
             pattern = re.compile(rf"{re.escape(marker)}([^\n]+?){re.escape(marker)}")
@@ -256,7 +262,7 @@ Text(text=' 50%', literal=False)]
 
     def heading_identifier(self, text: str) -> str:
         """Derive the identifier of a heading or of a link to a heading from its text."""
-        return slugify(text, self._label_separator)
+        return slugify(decode_references(text), self._label_separator)
 
 
 class _RegionMarker:
@@ -351,6 +357,37 @@ class _RegionMarker:
         ]
         content = self.emit(self._at(content_span.start), self._at(content_span.end), inner)
         return _container(nodes, Link(url=url, identifier=identifier, embed=embed), content)
+
+
+def decode_references(text: str) -> str:
+    """Replace each character reference of a text by its character.
+
+    Examples
+    --------
+    >>> decode_references("&#91;a&#x5D; &amp; &unknown;")
+    '[a] & &unknown;'
+    """
+    return _REFERENCE.sub(lambda match: _reference_character(match) or match.group(0), text)
+
+
+def _reference_character(match: re.Match[str]) -> str | None:
+    """Return the character of a reference, or ``None`` for a name that HTML does not define.
+
+    A number outside Unicode, a surrogate or zero stands for U+FFFD, as CommonMark reads it.
+    """
+    decimal, hexadecimal, name = match.groups()
+    if name is not None:
+        return html5.get(f"{name};")
+    code = int(decimal) if decimal is not None else int(hexadecimal, 16)
+    if code == 0 or code > 0x10FFFF or 0xD800 <= code <= 0xDFFF:
+        return "\ufffd"
+    return chr(code)
+
+
+def _referenced(match: re.Match[str], nodes: list[Node]) -> str | None:
+    """Return the marker of the literal text of a reference, or ``None`` to keep its text."""
+    character = _reference_character(match)
+    return None if character is None else _leaf(nodes, Text(character, literal=True))
 
 
 def _escaped(char: str) -> Inline:

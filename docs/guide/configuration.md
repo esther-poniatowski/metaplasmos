@@ -315,7 +315,7 @@ Default `text_escape_map` entries:
 | `%` | `\%` |
 | `&` | `\&` |
 
-The generator escapes literal text: prose, headings, link texts, table cells and footnotes. The generator leaves raw TeX unchanged. Raw TeX is a command such as `\url{...}` together with its bracket and brace arguments, or one of the escapes `\(`, `\)`, `\[`, `\]`, `\,`, `\;`, `\:` and `\\`. Any other backslash before a punctuation character, such as `\%`, makes the character literal, and the generator escapes every special character of LaTeX in it. The other special characters of LaTeX stay unescaped by default, because prose written for LaTeX uses them in raw commands.
+The generator escapes literal text: prose, headings, link texts, table cells and footnotes. The generator leaves raw TeX unchanged. Raw TeX is a command such as `\url{...}` together with its bracket and brace arguments, or one of the escapes `\(`, `\)`, `\[`, `\]`, `\,`, `\;`, `\:` and `\\`. Any other backslash before a punctuation character, such as `\%`, makes the character literal, and the generator escapes every special character of LaTeX in it. A character reference, such as `&#91;` or `&amp;`, also reads as literal text, as in Obsidian. For a character whose escape stays raw TeX, a reference is the only literal form: `&#92;` gives `\textbackslash{}`. The other special characters of LaTeX stay unescaped by default, because prose written for LaTeX uses them in raw commands.
 
 Default `character_normalization` entries normalize typographic Unicode characters (right single quotation mark, en-dash, ligatures) into LaTeX-safe equivalents.
 
@@ -625,6 +625,8 @@ Metaplasmos ships a default callouts style file and icons under `metaplasmos/lat
 ## Markdown Writer Settings: `write.markdown`
 
 The Markdown writer produces Obsidian Markdown, the dialect of the reader. A document read, written and read again therefore yields the same regions. Each link keeps its syntax: a Markdown link stays a Markdown link, and a wikilink stays a wikilink. Spec builds write LaTeX; the Markdown writer serves `convert-file --to markdown` and the Python API.
+
+The writer escapes a character of literal text only where it could open or close a construct. A character of an inline construct, such as `*`, `#` or a character of a marker of `inline.marked_spans`, takes an escape at any place. A list marker, the number of an ordered item and a setext underline take an escape at the start of a line. The literal `\`, `[` and `]` take the references `&#92;`, `&#91;` and `&#93;`, since their escapes stay raw TeX. Punctuation of prose, such as `.`, `,`, `:` or `(`, stays as is, except a `(` that opens the literal text, written `&#40;`.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |

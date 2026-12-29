@@ -14,6 +14,7 @@ from metaplasmos.conversion import (
     InlineParser,
     LaTeXGenerator,
     Link,
+    MarkdownParser,
     MarkedSpan,
     Math,
     RawInline,
@@ -158,3 +159,31 @@ class TestTextEscaping:
         assert "\\section{Costs \\& benefits}" in latex
         assert "A 5\\% gain\\footnote{Measured on \\#2.}." in latex
         assert "R\\&D & 40\\% \\\\" in latex
+
+
+@pytest.mark.parametrize(
+    ("source", "text"),
+    [
+        ("&#91;a&#93;", "[a]"),
+        ("&#x5B;a&#X5d;", "[a]"),
+        ("&#92;", "\\"),
+        ("&amp; &lt;", "& <"),
+        ("&#0;", "\ufffd"),
+        ("&unknown;", "&unknown;"),
+    ],
+)
+def test_character_reference_reads_as_literal_text(source: str, text: str) -> None:
+    """A character reference reads as its character, as CommonMark and Obsidian read it."""
+    paragraph = MarkdownParser().parse(source).children[0]
+    assert "".join(child.text for child in paragraph.children) == text
+
+
+def test_character_reference_stays_in_code_and_after_an_escape() -> None:
+    """A code span keeps a reference as written, and an escaped ``&`` opens no reference."""
+    assert convert_string("`&#91;` \\&#91;") == "\\texttt{\\&\\#91;} \\&\\#91;"
+
+
+def test_heading_identifier_reads_references() -> None:
+    """A heading takes the identifier of the text that its references stand for."""
+    section = MarkdownParser().parse("# A &#91;b&#93;").children[0]
+    assert section.identifier == "a-b"
