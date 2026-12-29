@@ -1,6 +1,6 @@
 # Metaplasmos
 
-Converts modular Markdown notes into structured LaTeX documents.
+Converts Markdown documents into LaTeX and Obsidian Markdown through one document model.
 
 ## User Guide
 

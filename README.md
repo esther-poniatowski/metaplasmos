@@ -1,12 +1,12 @@
 # Metaplasmos
 
 [![Conda](https://img.shields.io/badge/conda-eresthanaconda--channel-blue)](docs/guide/installation.md)
-[![Maintenance](https://img.shields.io/maintenance/yes/2026)]()
+![Maintenance](https://img.shields.io/maintenance/yes/2026)
 [![Last Commit](https://img.shields.io/github/last-commit/esther-poniatowski/metaplasmos)](https://github.com/esther-poniatowski/metaplasmos/commits/main)
 [![Python](https://img.shields.io/badge/python-supported-blue)](https://www.python.org/)
 [![License: GPL](https://img.shields.io/badge/License-GPL-yellow.svg)](https://opensource.org/licenses/GPL-3.0)
 
-Converts modular Markdown notes into structured LaTeX documents.
+Converts Markdown documents into LaTeX and Obsidian Markdown through one document model.
 
 ---
 
