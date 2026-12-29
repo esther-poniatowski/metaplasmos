@@ -1,6 +1,6 @@
 # ADR 0002: Tool name
 
-**Status**: Accepted, 2026-12-24; amended 2026-12-24 (no alias)
+**Status**: Accepted, 2026-12-24; amended 2026-12-24 (no alias) and 2026-12-29 (pointer to the migration principle)
 
 ---
 
@@ -79,7 +79,7 @@ Consistency and migration cost are equal for all six candidates, since each is G
 ### Final Answers
 
 1. **Name.** Metaplasmos names the tool, its Python package, its command and its specification file.
-2. **Move of the consumers.** The rename lands as step S6 of the [migration](0001-shared-document-model.md#^migration), after the structural steps. The maintained consumers rename their specification files in the same step, and no alias keeps the name `loretex.yml`: the [amendment of S6](0001-shared-document-model.md#^migration) states why. A consumer pinned to an earlier commit keeps the old name until its pin is raised, and documents that are no longer maintained stay pinned.
+2. **Move of the consumers.** The rename lands as step S6 of the [migration](0001-shared-document-model.md#^migration), after the structural steps. The maintained consumers rename their specification files in the same step, and no alias keeps the name `loretex.yml`: the [amendment of S6](0001-shared-document-model.md#^migration) states why. A consumer pinned to an earlier commit keeps the old name until its pin is raised, and the [migration principle](0001-shared-document-model.md#^migration) states when a document that is no longer maintained raises its pin.
 
 ---
 

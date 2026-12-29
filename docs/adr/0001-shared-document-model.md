@@ -1,6 +1,6 @@
 # ADR 0001: Shared document model
 
-**Status**: Accepted, 2026-12-24; amended 2026-12-24 (steps S2 and S6)
+**Status**: Accepted, 2026-12-24; amended 2026-12-24 (steps S2 and S6) and 2026-12-29 (migration principle)
 
 ---
 
@@ -165,7 +165,7 @@ Scores run from `--` (worst) through `0` (neutral) to `++` (best). Each driver s
 
 No node name carries the vocabulary of a consumer. The consumer builds keep calling the command line.
 
-**Migration.** The steps run in dependency order. Consumers pinned to an earlier commit are unaffected by every step, and documents that are no longer maintained stay pinned. ^migration
+**Migration.** The steps run in dependency order. Consumers pinned to an earlier commit are unaffected by every step. A document that is no longer maintained stays pinned, unless it shares its environment with a maintained document; it then migrates with that environment. ^migration
 
 | Step | Depends on | State after the step | Gate |
 | --- | --- | --- | --- |
