@@ -1,6 +1,6 @@
 # ADR 0003: Reader of YAML records
 
-**Status**: Proposed, 2026-12-29
+**Status**: Accepted, 2026-12-29
 
 ---
 
@@ -14,6 +14,7 @@ Several tools keep their records in YAML and publish some of these records as do
 2. Which values does a producer compute before the converter reads its record?
 3. In which form does a consumer state how a record becomes text?
 4. Where do the defaults of a producer live?
+5. Which contract binds a template, and how does a specification name the template of a record?
 
 ---
 
@@ -107,6 +108,14 @@ The two forms score alike on dependency cost. A mapping file adds no dependency,
 3. **Form.** A template renders the record into Markdown with Jinja, and the Markdown reader reads the result. The converter may add filters and variables of its own to the context of a template. These filters and variables form the template contract of the converter.
 4. **Defaults.** A producer may ship default templates for its types of record. In its specification file, a consumer names the template of each type of record: a default of the producer, or a template of its own.
 5. **Template contract.** The converter publishes the filters and variables of the template contract, and gives the contract a version of its own. The contract names no producer. A producer that ships default templates declares the converter as a dependency of those templates alone, and tests them with the converter. Under these conditions, the producer writes in a published contract of a declared dependency, and its other code depends on no code of the converter.
+6. **Specification.** The reader `readers.records` reads each chapter whose `file` ends in `.yml` or `.yaml`. The group `read.records.templates` maps the contract that a record names in `_schema` to its template. The `read` block of a chapter overrides an entry of that map, as it overrides every group of `read`. A record without `_schema`, or of a contract absent from the map, stops the conversion with an error. A template is either a path relative to the folder of the specification, or a file of an installed package, written `{package: <name>, path: <file>}`.
+7. **Content of the contract.** The contract `metaplasmos:record-template@1` holds one variable, `record`, the parsed YAML mapping, and four filters:
+   - `escape_markdown` escapes the syntax of the dialect of the reader, the marked spans that `read.inline` sets included;
+   - `heading(level)` writes a heading at a level of the model, with the number of `#` that `read.headings.anchor_level` maps to that level;
+   - `shift_headings(n)` lowers every heading of a Markdown value by `n` levels, so that the value nests under a heading of the template;
+   - `bullet_list` writes each item of a sequence as a list item, and indents its continuation lines.
+
+   Each template opens with the comment `{# metaplasmos:record-template@1 #}`. The reader rejects a template whose declaration is missing or names another version. An undefined field raises an error, the Jinja environment is sandboxed, and no HTML escaping applies. The name takes the form of the contracts of records, although no schema registry lists it.
 
 ---
 
@@ -123,12 +132,7 @@ The two forms score alike on dependency cost. A mapping file adds no dependency,
 
 **Limitation.** A template can filter and compute. Therefore, the rule that a producer computes its derived values binds the authors of templates. No check of the converter detects a template that computes a derived value again.
 
-**Migration.** Step S8 adds `readers.records`, and depends on S3 and S4. The gate of S8 requires two public fixtures, a record without derived values and a resolved record, each with its template. Each fixture must convert to LaTeX and to Markdown, and a template of the consumer must replace a default template. Each fixture is written for the tests, and holds no record of an existing tool or project.
-
-**Open questions.**
-
-- The keys of the specification file, and the name of the template contract.
-- The filters and variables of the template contract.
+**Migration.** Step S8 adds `readers.records`, and depends on S3 and S4. The gate of S8 requires two public fixtures, a record without derived values and a resolved record, each with its template. Each fixture must convert to LaTeX and to Markdown. A default template must load from a package, and a template of the consumer must replace it. Each fixture is written for the tests, and holds no record of an existing tool or project.
 
 ---
 
