@@ -200,7 +200,7 @@ chapters:
 
 A record is a YAML mapping. Metaplasmos rejects a record without a string `_schema`, and a record whose contract has no entry in `templates`. `convert-file` therefore needs a `--config` file that names the record template.
 
-A record template is a Jinja template under the template contract `metaplasmos:record-template@1`. Its first comment declares that contract. Metaplasmos rejects a template without that comment, or with another version in it. The variable `record` holds the YAML mapping. A template reads a field that also names a method of a mapping, such as `items` or `keys`, as `record["items"]`. Four filters write Markdown:
+A record template is a Jinja template under the template contract `metaplasmos:record-template@1`. Its first comment declares that contract. Metaplasmos rejects a template without that comment, or with another version in it. The variable `record` holds the YAML mapping. A template reads each field as `record.<name>`, also a field that names a method of a mapping, such as `items`. Four filters write Markdown:
 
 | Filter | Input | Result |
 | ------ | ----- | ------ |

@@ -159,6 +159,18 @@ def test_cli_resolves_templates_against_the_settings_file(records: Path) -> None
     assert "\\section{Fixed point}" in result.stdout
 
 
+def test_field_named_like_a_mapping_method_reads_as_the_field(records: Path) -> None:
+    path = _write_record(
+        records,
+        DECLARATION
+        + "{{ record.items | bullet_list }} {{ record._schema }}"
+        + " {{ record.keys() | list | length }}\n",
+        "items: [a, b]\n",
+    )
+    rendered = convert_file(path, config=_note_settings(), base_dir=records, to="markdown")
+    assert rendered.strip() == "- a\n- b example:note@1 2"
+
+
 # Default templates of a package -------------------------------------------------------------
 
 

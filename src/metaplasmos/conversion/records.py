@@ -6,7 +6,8 @@ template renders the record into Markdown with Jinja, and the Markdown reader re
 The reader holds no knowledge of any schema of a record.
 
 The template contract ``metaplasmos:record-template@1`` gives a template one variable,
-``record``, the parsed YAML mapping, and four filters:
+``record``, the parsed YAML mapping, whose fields a template reads as ``record.<name>``, and four
+filters:
 
 - ``escape_markdown`` makes a value read as literal text, whatever characters it holds;
 - ``heading(level)`` writes a value as a heading at a level of the model;
@@ -59,6 +60,20 @@ _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
 class RecordError(ConversionError):
     """Raised when a record, its template or the rendering of the record fails."""
+
+
+class _RecordEnvironment(SandboxedEnvironment):
+    """Sandboxed environment in which ``mapping.<name>`` reads the field of that name first.
+
+    Jinja reads an attribute before an item, so ``record.items`` would return the method of the
+    mapping instead of a field ``items``. The fields hold parsed YAML data, which exposes no
+    attribute to the sandbox.
+    """
+
+    def getattr(self, obj: Any, attribute: str) -> Any:
+        if isinstance(obj, Mapping) and attribute in obj:
+            return obj[attribute]
+        return super().getattr(obj, attribute)
 
 
 @dataclass(frozen=True)
@@ -184,7 +199,7 @@ class RecordsReader:
 
     def _environment(self, folder: Path, literals: list[str]) -> SandboxedEnvironment:
         """Return a sandboxed environment with the filters of the template contract."""
-        environment = SandboxedEnvironment(
+        environment = _RecordEnvironment(
             loader=FileSystemLoader(folder),
             undefined=StrictUndefined,
             autoescape=False,
@@ -202,7 +217,9 @@ class RecordsReader:
         return environment
 
 
-def restore_literals(document: Document, literals: Sequence[str], settings: ReadConfig) -> Document:
+def restore_literals(
+    document: Document, literals: Sequence[str], settings: ReadConfig
+) -> Document:
     """Replace each marker of ``escape_markdown`` by its value, read as literal text.
 
     A text node that holds markers becomes the text before each marker, a literal text node
