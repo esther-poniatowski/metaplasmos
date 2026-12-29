@@ -2,7 +2,7 @@
 
 # Config
 
-<a id="module-loretex.config.exceptions"></a>
+<a id="module-metaplasmos.config.exceptions"></a>
 
 <a id="exceptions"></a>
 
@@ -10,23 +10,23 @@
 
 Configuration and spec exceptions.
 
-<a id="loretex.config.exceptions.SpecValidationError"></a>
+<a id="metaplasmos.config.exceptions.SpecValidationError"></a>
 
-### *exception* loretex.config.exceptions.SpecValidationError
+### *exception* metaplasmos.config.exceptions.SpecValidationError
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
 Raised when a spec file fails validation.
 
-<a id="module-loretex.config.params"></a>
+<a id="module-metaplasmos.config.params"></a>
 
 <a id="params"></a>
 
 ## Params
 
-Module= loretex.config.params
+Module= metaplasmos.config.params
 
-Structured representations of specification parameters for the loretex package.
+Structured representations of specification parameters for the metaplasmos package.
 
 This module defines immutable data classes for storing and validating the parameters used in the
 Markdown-to-LaTeX conversion pipeline.
@@ -41,25 +41,25 @@ type validation. Construction from raw dictionaries is supported via class metho
 > `attrs.`
 > : Library for creating classes with automatic attribute management and validation.
 
-<a id="loretex.config.params.TitleOutput"></a>
+<a id="metaplasmos.config.params.TitleOutput"></a>
 
-### *class* loretex.config.params.TitleOutput(output, template)
+### *class* metaplasmos.config.params.TitleOutput(output, template)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Declared title fragment derived from a chapter’s first heading.
 
-<a id="loretex.config.params.TitleOutput.output"></a>
+<a id="metaplasmos.config.params.TitleOutput.output"></a>
 
 #### output *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
 
-<a id="loretex.config.params.TitleOutput.template"></a>
+<a id="metaplasmos.config.params.TitleOutput.template"></a>
 
 #### template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
-<a id="loretex.config.params.Chapter"></a>
+<a id="metaplasmos.config.params.Chapter"></a>
 
-### *class* loretex.config.params.Chapter(md_path, tex_output, local_anchor, options, title)
+### *class* metaplasmos.config.params.Chapter(md_path, tex_output, settings, title)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -68,48 +68,43 @@ Structured representation of a single Markdown-to-LaTeX conversion unit.
 * **Parameters:**
   * **md_path** (*Path*) – Path to the source Markdown file.
   * **tex_output** (*Path*) – Path to the output LaTeX file to be written.
-  * **local_anchor** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Heading level to be mapped to section{} in LaTeX.
-  * **options** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Conversion rule overrides for this chapter.
-  * **title** ([*TitleOutput*](#loretex.config.params.TitleOutput) *|* *None*) – Optional title fragment written apart from the chapter body.
+  * **settings** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Overrides of the reader and writer settings for this chapter: its blocks `read` and
+    `write`.
+  * **title** ([*TitleOutput*](#metaplasmos.config.params.TitleOutput) *|* *None*) – Optional title fragment written apart from the chapter body.
 
-<a id="loretex.config.params.Chapter.md_path"></a>
+<a id="metaplasmos.config.params.Chapter.md_path"></a>
 
 #### md_path *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
 
-<a id="loretex.config.params.Chapter.tex_output"></a>
+<a id="metaplasmos.config.params.Chapter.tex_output"></a>
 
 #### tex_output *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
 
-<a id="loretex.config.params.Chapter.local_anchor"></a>
+<a id="metaplasmos.config.params.Chapter.settings"></a>
 
-#### local_anchor *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+#### settings *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
 
-<a id="loretex.config.params.Chapter.options"></a>
+<a id="metaplasmos.config.params.Chapter.title"></a>
 
-#### options *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
+#### title *: [TitleOutput](#metaplasmos.config.params.TitleOutput) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.config.params.Chapter.title"></a>
+<a id="metaplasmos.config.params.Chapter.from_dict"></a>
 
-#### title *: [TitleOutput](#loretex.config.params.TitleOutput) | [None](https://docs.python.org/3/builtins/constants.html#None)*
-
-<a id="loretex.config.params.Chapter.from_dict"></a>
-
-#### *classmethod* from_dict(chapter_dict, output_dir, default_anchor, \*, base_dir=None)
+#### *classmethod* from_dict(chapter_dict, output_dir, \*, base_dir=None)
 
 Create a Chapter object from a chapter dictionary.
 
 * **Parameters:**
   * **chapter_dict** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Dictionary describing the chapter entry in the specification.
   * **output_dir** (*Path*) – Output directory for generated LaTeX files.
-  * **default_anchor** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Default anchor level to use if not specified in the entry.
 * **Returns:**
   Fully initialized Chapter instance.
 * **Return type:**
-  [Chapter](#loretex.config.params.Chapter)
+  [Chapter](#metaplasmos.config.params.Chapter)
 
-<a id="loretex.config.params.SpecParams"></a>
+<a id="metaplasmos.config.params.SpecParams"></a>
 
-### *class* loretex.config.params.SpecParams(output_dir, anchor_level, chapters, conversion, template_path, main_output, template_vars, bibliography, title, author, date, callout_title_font, callout_body_font, document_font)
+### *class* metaplasmos.config.params.SpecParams(output_dir, chapters, settings, template_path, main_output, template_vars, bibliography, title, author, date, callout_title_font, callout_body_font, document_font)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -117,9 +112,8 @@ Structured representation of a YAML specification file.
 
 * **Parameters:**
   * **output_dir** (*Path*) – Directory to write all LaTeX output files.
-  * **anchor_level** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Default anchor level for heading conversion.
-  * **chapters** ([*List*](conversion.md#loretex.conversion.nodes.List) *[*[*Chapter*](#loretex.config.params.Chapter) *]*) – List of Chapter objects to be processed.
-  * **conversion** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Global conversion rule overrides.
+  * **chapters** ([*List*](conversion.md#metaplasmos.conversion.nodes.List) *[*[*Chapter*](#metaplasmos.config.params.Chapter) *]*) – List of Chapter objects to be processed.
+  * **settings** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Reader and writer settings of every chapter: the blocks `read` and `write`.
   * **template_path** (*Path* *|* *None*) – Path to a LaTeX template file containing the {{content}} placeholder.
   * **main_output** (*Path* *|* *None*) – Path to the assembled main .tex output file.
   * **template_vars** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Extra variables available to templates.
@@ -132,63 +126,59 @@ Structured representation of a YAML specification file.
   * **document_font** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – LaTeX command to set the default document font
     (e.g. “renewcommand{familydefault}{sfdefault}”).
 
-<a id="loretex.config.params.SpecParams.output_dir"></a>
+<a id="metaplasmos.config.params.SpecParams.output_dir"></a>
 
 #### output_dir *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
 
-<a id="loretex.config.params.SpecParams.anchor_level"></a>
+<a id="metaplasmos.config.params.SpecParams.chapters"></a>
 
-#### anchor_level *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+#### chapters *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Chapter](#metaplasmos.config.params.Chapter)]*
 
-<a id="loretex.config.params.SpecParams.chapters"></a>
+<a id="metaplasmos.config.params.SpecParams.settings"></a>
 
-#### chapters *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Chapter](#loretex.config.params.Chapter)]*
+#### settings *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
 
-<a id="loretex.config.params.SpecParams.conversion"></a>
-
-#### conversion *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
-
-<a id="loretex.config.params.SpecParams.template_path"></a>
+<a id="metaplasmos.config.params.SpecParams.template_path"></a>
 
 #### template_path *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.config.params.SpecParams.main_output"></a>
+<a id="metaplasmos.config.params.SpecParams.main_output"></a>
 
 #### main_output *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.config.params.SpecParams.template_vars"></a>
+<a id="metaplasmos.config.params.SpecParams.template_vars"></a>
 
 #### template_vars *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
 
-<a id="loretex.config.params.SpecParams.bibliography"></a>
+<a id="metaplasmos.config.params.SpecParams.bibliography"></a>
 
 #### bibliography *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.config.params.SpecParams.title"></a>
+<a id="metaplasmos.config.params.SpecParams.title"></a>
 
 #### title *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.config.params.SpecParams.author"></a>
+<a id="metaplasmos.config.params.SpecParams.author"></a>
 
 #### author *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.config.params.SpecParams.date"></a>
+<a id="metaplasmos.config.params.SpecParams.date"></a>
 
 #### date *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.config.params.SpecParams.callout_title_font"></a>
+<a id="metaplasmos.config.params.SpecParams.callout_title_font"></a>
 
 #### callout_title_font *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.config.params.SpecParams.callout_body_font"></a>
+<a id="metaplasmos.config.params.SpecParams.callout_body_font"></a>
 
 #### callout_body_font *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.config.params.SpecParams.document_font"></a>
+<a id="metaplasmos.config.params.SpecParams.document_font"></a>
 
 #### document_font *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.config.params.SpecParams.from_spec"></a>
+<a id="metaplasmos.config.params.SpecParams.from_spec"></a>
 
 #### *classmethod* from_spec(spec, \*, base_dir=None)
 
@@ -199,9 +189,15 @@ Create a SpecParams object from a YAML specification.
 * **Returns:**
   Fully initialized specification object.
 * **Return type:**
-  [SpecParams](#loretex.config.params.SpecParams)
+  [SpecParams](#metaplasmos.config.params.SpecParams)
 
-<a id="module-loretex.config.validate"></a>
+<a id="metaplasmos.config.params.ASSEMBLY_KEYS"></a>
+
+### metaplasmos.config.params.ASSEMBLY_KEYS *= frozenset({'bibliography', 'callout_body_font', 'callout_title_font', 'document_font', 'main_output', 'template', 'template_vars'})*
+
+Keys of the group `write.latex.assembly`, which only the main LaTeX file uses.
+
+<a id="module-metaplasmos.config.validate"></a>
 
 <a id="validate"></a>
 
@@ -209,16 +205,16 @@ Create a SpecParams object from a YAML specification.
 
 Specification validation helpers.
 
-<a id="loretex.config.validate.SpecValidationError"></a>
+<a id="metaplasmos.config.validate.SpecValidationError"></a>
 
-### *exception* loretex.config.validate.SpecValidationError
+### *exception* metaplasmos.config.validate.SpecValidationError
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
 Raised when a spec file fails validation.
 
-<a id="loretex.config.validate.validate_spec"></a>
+<a id="metaplasmos.config.validate.validate_spec"></a>
 
-### loretex.config.validate.validate_spec(spec, \*, base_dir=None)
+### metaplasmos.config.validate.validate_spec(spec, \*, base_dir=None)
 
 Validate a spec by materializing the canonical typed model.

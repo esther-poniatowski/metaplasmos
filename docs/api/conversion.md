@@ -2,249 +2,981 @@
 
 # Conversion
 
-<a id="module-loretex.conversion.config"></a>
+<a id="module-metaplasmos.conversion.config"></a>
 
 <a id="config"></a>
 
 ## Config
 
-Configuration models for Markdown-to-LaTeX conversion.
+Settings of one conversion: the blocks `read` and `write` of a specification.
 
-<a id="loretex.conversion.config.HeadingConfig"></a>
+A specification, a chapter of it and the configuration file of `convert-file` share one
+schema:
 
-### *class* loretex.conversion.config.HeadingConfig(anchor_level=1, commands=<factory>, fallback_command='paragraph', environments=<factory>, emit_first=True)
+```default
+read:          # how the Markdown source is read into the document model
+  headings: {anchor_level: 2}
+write:
+  latex:       # how the LaTeX writer writes the model
+    headings: {commands: {1: chapter}}
+```
+
+[`ConversionConfig`](#metaplasmos.conversion.config.ConversionConfig) holds both blocks; the reader receives [`ConversionConfig.read`](#metaplasmos.conversion.config.ConversionConfig.read)
+and the LaTeX writer [`ConversionConfig.latex`](#metaplasmos.conversion.config.ConversionConfig.latex).
+
+<a id="metaplasmos.conversion.config.WRITERS"></a>
+
+### metaplasmos.conversion.config.WRITERS *= ('latex', 'markdown')*
+
+Output formats that the block `write` admits, each with the settings of its writer.
+
+<a id="metaplasmos.conversion.config.ConversionConfig"></a>
+
+### *class* metaplasmos.conversion.config.ConversionConfig(read=<factory>, latex=<factory>, markdown=<factory>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Heading conversion rules.
+Settings of the reader and of each writer.
 
-<a id="loretex.conversion.config.HeadingConfig.anchor_level"></a>
+### Examples
 
-#### anchor_level *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 1*
+```pycon
+>>> config = ConversionConfig.from_dict({"read": {"headings": {"anchor_level": 2}}})
+>>> config.read.headings.anchor_level, config.latex.headings.fallback_command
+(2, 'paragraph')
+```
 
-<a id="loretex.conversion.config.HeadingConfig.commands"></a>
+<a id="metaplasmos.conversion.config.ConversionConfig.read"></a>
+
+#### read *: [ReadConfig](#metaplasmos.conversion.read_config.ReadConfig)*
+
+<a id="metaplasmos.conversion.config.ConversionConfig.latex"></a>
+
+#### latex *: [LaTeXConfig](#metaplasmos.conversion.latex_config.LaTeXConfig)*
+
+<a id="metaplasmos.conversion.config.ConversionConfig.markdown"></a>
+
+#### markdown *: MarkdownConfig*
+
+<a id="metaplasmos.conversion.config.ConversionConfig.from_dict"></a>
+
+#### *classmethod* from_dict(data)
+
+Read the blocks `read` and `write`, where an absent key keeps its default.
+
+* **Raises:**
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If a block holds an unknown key, such as the former block `conversion`.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If a value has the wrong type.
+
+<a id="metaplasmos.conversion.config.ConversionConfig.to_dict"></a>
+
+#### to_dict()
+
+Write the settings as the plain values of the blocks `read` and `write`.
+
+<a id="metaplasmos.conversion.config.ConversionConfig.with_overrides"></a>
+
+#### with_overrides(overrides)
+
+Return the settings where the overrides replace the current values, key by key.
+
+<a id="module-metaplasmos.conversion.constants"></a>
+
+<a id="constants"></a>
+
+## Constants
+
+Default constants for the metaplasmos Markdown-to-LaTeX conversion engine.
+
+<a id="metaplasmos.conversion.constants.TAB_WIDTH"></a>
+
+### metaplasmos.conversion.constants.TAB_WIDTH *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 4*
+
+Number of spaces equivalent to one tab character.
+
+<a id="metaplasmos.conversion.constants.DEFAULT_SECTION_COMMANDS"></a>
+
+### metaplasmos.conversion.constants.DEFAULT_SECTION_COMMANDS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[int](https://docs.python.org/3/builtins/functions.html#int), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {1: 'section', 2: 'subsection', 3: 'subsubsection', 4: 'paragraph'}*
+
+Mapping from relative heading level to LaTeX section command.
+
+<a id="metaplasmos.conversion.constants.DEFAULT_TEXT_ESCAPE_MAP"></a>
+
+### metaplasmos.conversion.constants.DEFAULT_TEXT_ESCAPE_MAP *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'#': '\\\\#', '%': '\\\\%', '&': '\\\\&'}*
+
+Escape sequences for the special characters of literal text that raw TeX never needs.
+
+The other special characters (backslash, braces, `$`, `_`, `^`, `~`) stay unescaped,
+because prose written for LaTeX uses them in raw commands that the reader does not yet
+delimit.
+
+<a id="metaplasmos.conversion.constants.DEFAULT_LITERAL_ESCAPE_MAP"></a>
+
+### metaplasmos.conversion.constants.DEFAULT_LITERAL_ESCAPE_MAP *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'#': '\\\\#', '$': '\\\\$', '%': '\\\\%', '&': '\\\\&', '\\\\': '\\\\textbackslash{}', '^': '\\\\textasciicircum{}', '_': '\\\\_', '{': '\\\\{', '}': '\\\\}', '~': '\\\\textasciitilde{}'}*
+
+Escape sequences of the characters of literal text that the source escapes, such as `\_`.
+
+An escaped character stands for itself in every output format, so the writer escapes every
+special character of LaTeX in it.
+
+<a id="metaplasmos.conversion.constants.DEFAULT_TEXTTT_ESCAPE_MAP"></a>
+
+### metaplasmos.conversion.constants.DEFAULT_TEXTTT_ESCAPE_MAP *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'#': '\\\\#', '$': '\\\\$', '%': '\\\\%', '&': '\\\\&', '\\\\': '\\\\textbackslash{}', '^': '\\\\textasciicircum{}', '_': '\\\\_', '{': '\\\\{', '}': '\\\\}', '~': '\\\\textasciitilde{}'}*
+
+Escape sequences for special characters inside  exttt{}.
+
+<a id="metaplasmos.conversion.constants.DEFAULT_CHARACTER_NORMALIZATION"></a>
+
+### metaplasmos.conversion.constants.DEFAULT_CHARACTER_NORMALIZATION *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)], ...]* *= (('’', "'"), ('≤', '\\\\leq'), ('≥', '\\\\geq'), ('œ', 'oe'), ('–', '-'))*
+
+Replacement pairs for typographic character normalization.
+
+<a id="metaplasmos.conversion.constants.DEFAULT_FIGURES_PDF_PATH"></a>
+
+### metaplasmos.conversion.constants.DEFAULT_FIGURES_PDF_PATH *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '../figures-pdfs'*
+
+Default path prefix for PDF figure includes.
+
+<a id="metaplasmos.conversion.constants.DEFAULT_CALLOUT_ENV_TEMPLATE"></a>
+
+### metaplasmos.conversion.constants.DEFAULT_CALLOUT_ENV_TEMPLATE *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '{type}box'*
+
+Template used to build LaTeX environments from callout types.
+
+<a id="metaplasmos.conversion.constants.DEFAULT_IMAGE_BLOCK_TEMPLATE"></a>
+
+### metaplasmos.conversion.constants.DEFAULT_IMAGE_BLOCK_TEMPLATE *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\\\\\begin{{center}}\\\\n{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\\\\n\\\\\\\\end{{center}}'*
+
+Default LaTeX block template for image includes.
+
+<a id="module-metaplasmos.conversion.engine"></a>
+
+<a id="engine"></a>
+
+## Engine
+
+Conversion engine entry points.
+
+<a id="metaplasmos.conversion.engine.OutputFormat"></a>
+
+### metaplasmos.conversion.engine.OutputFormat
+
+LaTeX, or Obsidian Markdown.
+
+* **Type:**
+  Output format of a conversion
+
+alias of [`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[‘latex’, ‘markdown’]
+
+<a id="metaplasmos.conversion.engine.ConversionResult"></a>
+
+### *class* metaplasmos.conversion.engine.ConversionResult(latex, first_heading)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Rendered body and first-heading metadata from one parsed document.
+
+<a id="metaplasmos.conversion.engine.ConversionResult.latex"></a>
+
+#### latex *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.engine.ConversionResult.first_heading"></a>
+
+#### first_heading *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+<a id="metaplasmos.conversion.engine.MarkdownToLaTeXConverter"></a>
+
+### *class* metaplasmos.conversion.engine.MarkdownToLaTeXConverter(parser=None, generator=None, config=None, transforms=None, transform_names=None, transform_registry=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Main converter orchestrating the transformation.
+
+<a id="metaplasmos.conversion.engine.MarkdownToLaTeXConverter.convert_string"></a>
+
+#### convert_string(source, overrides=None, to='latex')
+
+Convert a Markdown string to LaTeX, or read and write it again as Markdown.
+
+* **Parameters:**
+  * **source** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Markdown source content.
+  * **overrides** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*object*](https://docs.python.org/3/builtins/functions.html#object) *]* *,* *optional*) – Partial conversion configuration overrides.
+  * **to** ([*OutputFormat*](#metaplasmos.conversion.engine.OutputFormat)) – Output format: `"latex"`, or `"markdown"` for Obsidian Markdown.
+* **Returns:**
+  Converted text.
+* **Return type:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+<a id="metaplasmos.conversion.engine.MarkdownToLaTeXConverter.convert_markdown"></a>
+
+#### convert_markdown(source, overrides=None)
+
+Read a Markdown source and write its model as Obsidian Markdown.
+
+<a id="metaplasmos.conversion.engine.MarkdownToLaTeXConverter.convert_result"></a>
+
+#### convert_result(source, overrides=None)
+
+Convert source once and return its body with rendered heading metadata.
+
+<a id="metaplasmos.conversion.engine.convert_string"></a>
+
+### metaplasmos.conversion.engine.convert_string(source, config=None, overrides=None)
+
+Convenience helper for converting Markdown to LaTeX.
+
+This is a thin wrapper that delegates to
+[`MarkdownToLaTeXConverter.convert_string()`](#metaplasmos.conversion.engine.MarkdownToLaTeXConverter.convert_string), the single authoritative
+conversion path.  Prefer `metaplasmos.api.convert_string` for new code.
+
+<a id="module-metaplasmos.conversion.exceptions"></a>
+
+<a id="exceptions"></a>
+
+## Exceptions
+
+Custom exception hierarchy for metaplasmos conversion errors.
+
+<a id="metaplasmos.conversion.exceptions.MetaplasmosError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.MetaplasmosError(message, \*\*context)
+
+Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
+
+Base exception for metaplasmos errors.
+
+* **Parameters:**
+  * **message** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Human-readable error description.
+  * **\*\*context** (*Any*) – Additional context about the error (line number, content, etc.).
+
+<a id="metaplasmos.conversion.exceptions.MetaplasmosError.context"></a>
+
+#### context
+
+Additional context passed to the exception.
+
+* **Type:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Any]
+
+<a id="metaplasmos.conversion.exceptions.MetaplasmosError.exit_code"></a>
+
+#### exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 1*
+
+<a id="metaplasmos.conversion.exceptions.ConversionError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.ConversionError(message, \*\*context)
+
+Bases: [`MetaplasmosError`](#metaplasmos.conversion.exceptions.MetaplasmosError)
+
+Raised when conversion fails.
+
+<a id="metaplasmos.conversion.exceptions.OverwriteError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.OverwriteError(message, \*\*context)
+
+Bases: [`MetaplasmosError`](#metaplasmos.conversion.exceptions.MetaplasmosError)
+
+Raised when an output would overwrite an input of the conversion, without `--force`.
+
+An input, such as the Markdown source, the spec, the template or a conversion config, is not
+derived by metaplasmos and cannot be regenerated, unlike a generated `.tex` file.
+
+<a id="metaplasmos.conversion.exceptions.OverwriteError.exit_code"></a>
+
+#### exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 2*
+
+<a id="metaplasmos.conversion.exceptions.ParsingError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.ParsingError(message, \*\*context)
+
+Bases: [`ConversionError`](#metaplasmos.conversion.exceptions.ConversionError)
+
+Raised when parsing encounters invalid Markdown syntax.
+
+* **Parameters:**
+  * **message** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Description of the parsing failure.
+  * **line** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *,* *optional*) – Line number where the error occurred.
+  * **content** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *optional*) – The problematic content.
+
+<a id="metaplasmos.conversion.exceptions.ParsingError.exit_code"></a>
+
+#### exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 2*
+
+<a id="metaplasmos.conversion.exceptions.InvalidCodeFenceError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.InvalidCodeFenceError(line, content)
+
+Bases: [`ParsingError`](#metaplasmos.conversion.exceptions.ParsingError)
+
+Raised when a code fence is malformed.
+
+<a id="metaplasmos.conversion.exceptions.InvalidMathBlockError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.InvalidMathBlockError(line, content)
+
+Bases: [`ParsingError`](#metaplasmos.conversion.exceptions.ParsingError)
+
+Raised when a display-math block has no closing delimiter.
+
+<a id="metaplasmos.conversion.exceptions.InvalidCalloutError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.InvalidCalloutError(line, content)
+
+Bases: [`ParsingError`](#metaplasmos.conversion.exceptions.ParsingError)
+
+Raised when a callout header is malformed.
+
+<a id="metaplasmos.conversion.exceptions.InvalidHeadingError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.InvalidHeadingError(line, content)
+
+Bases: [`ParsingError`](#metaplasmos.conversion.exceptions.ParsingError)
+
+Raised when a heading line is malformed.
+
+<a id="metaplasmos.conversion.exceptions.InvalidListError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.InvalidListError(line, content)
+
+Bases: [`ParsingError`](#metaplasmos.conversion.exceptions.ParsingError)
+
+Raised when a list structure is malformed.
+
+<a id="metaplasmos.conversion.exceptions.InvalidImageError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.InvalidImageError(line, content)
+
+Bases: [`ParsingError`](#metaplasmos.conversion.exceptions.ParsingError)
+
+Raised when an image tag is malformed.
+
+<a id="module-metaplasmos.conversion.generator"></a>
+
+<a id="generator"></a>
+
+## Generator
+
+LaTeX writer of the document model.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator"></a>
+
+### *class* metaplasmos.conversion.generator.LaTeXGenerator(config=None)
+
+Bases: [`NodeVisitor`](#metaplasmos.conversion.nodes.NodeVisitor)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+Write LaTeX from the nodes of the document model.
+
+Literal text is escaped with the map `inline.text_escape_map`, then its typographic
+characters are normalized with `inline.character_normalization`. Raw TeX is normalized
+and never escaped, so that a command written in the source keeps working.
+
+* **Parameters:**
+  **config** ([*LaTeXConfig*](#metaplasmos.conversion.latex_config.LaTeXConfig) *,* *optional*) – Settings of the LaTeX writer, the block `write.latex` of a specification.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_document"></a>
+
+#### visit_document(node)
+
+Write the full document.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.render_inlines"></a>
+
+#### render_inlines(nodes)
+
+Write a sequence of inline nodes, such as the title of a heading.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_section"></a>
+
+#### visit_section(node)
+
+Write a heading as a sectioning command, with its label when configured.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_paragraph"></a>
+
+#### visit_paragraph(node)
+
+Write a paragraph.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_list"></a>
+
+#### visit_list(node)
+
+Write a list as its configured environment.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_list_item"></a>
+
+#### visit_list_item(node)
+
+Write a list item as `\item`.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_block_quote"></a>
+
+#### visit_block_quote(node)
+
+Write a quotation in its configured environment.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_raw_block"></a>
+
+#### visit_raw_block(node)
+
+Write a raw TeX block as is; drop a block of another format.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_code_block"></a>
+
+#### visit_code_block(node)
+
+Write a code block in its configured environment.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_horizontal_rule"></a>
+
+#### visit_horizontal_rule(node)
+
+Write a horizontal rule.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_math_block"></a>
+
+#### visit_math_block(node)
+
+Write a display equation.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_callout"></a>
+
+#### visit_callout(node)
+
+Write a callout as the environment of its type.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_image"></a>
+
+#### visit_image(node)
+
+Write an image with the configured graphics block.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_table"></a>
+
+#### visit_table(node)
+
+Write a table in its configured environment.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_text"></a>
+
+#### visit_text(node)
+
+Write literal text, escaped and then normalized.
+
+Text that the source escapes, such as `\_`, is escaped with every special character
+of LaTeX; other text only with `inline.text_escape_map`.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_raw_inline"></a>
+
+#### visit_raw_inline(node)
+
+Write raw TeX as is, apart from its typographic characters; drop other formats.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_code"></a>
+
+#### visit_code(node)
+
+Write inline code with the configured command, escaped with the code map.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_math"></a>
+
+#### visit_math(node)
+
+Write an inline equation in the template, or a display equation as a display block.
+
+An inline template without a placeholder precedes the equation.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_line_break"></a>
+
+#### visit_line_break(node)
+
+Write a line break with the configured command, followed by a space.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_strong"></a>
+
+#### visit_strong(node)
+
+Write strong emphasis with the configured command.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_emphasis"></a>
+
+#### visit_emphasis(node)
+
+Write emphasis with the configured command.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_marked_span"></a>
+
+#### visit_marked_span(node)
+
+Write a marked span in the template of its marker, or as a command argument.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_link"></a>
+
+#### visit_link(node)
+
+Write a link; a URL that starts with `#` refers to a heading of the document.
+
+An embed keeps the `!` that the source writes before the link, as before the reader
+recognized embeds.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_citation"></a>
+
+#### visit_citation(node)
+
+Write a citation group.
+
+A group without any locator is written as one command. Otherwise each key has its own
+command, and the commands are joined by the configured separator.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_cross_reference"></a>
+
+#### visit_cross_reference(node)
+
+Write a cross-reference to a full label.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_footnote"></a>
+
+#### visit_footnote(node)
+
+Write a footnote at its reference.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_wiki_link"></a>
+
+#### visit_wiki_link(node)
+
+Write a wiki link to the label derived from its target.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_quoted"></a>
+
+#### visit_quoted(node)
+
+Write a quotation with the configured template.
+
+<a id="metaplasmos.conversion.generator.LaTeXGenerator.visit_lead_in"></a>
+
+#### visit_lead_in(node)
+
+Write the lead-in of a paragraph with its template, qualified or not.
+
+<a id="module-metaplasmos.conversion.inline_parser"></a>
+
+<a id="inline-parser"></a>
+
+## Inline Parser
+
+Reading of inline Markdown into inline nodes.
+
+[`InlineParser`](#metaplasmos.conversion.inline_parser.InlineParser) reads the text of one block in two passes. The first pass takes the inline
+regions that Merismos returns for the text: code spans, formulas, Markdown links and wikilinks.
+The second pass reads the constructs that Merismos does not define, such as emphasis, citations
+and footnotes, with rules applied one after the other in a fixed order.
+
+Both passes replace what they read with markers that stand for nodes, so that each later rule
+sees the remaining text in place. A construct that encloses content, such as emphasis or the
+text of a link, writes an opening and a closing marker around that content, and the later rules
+read the content between them. The markers are characters of the Unicode private use areas,
+which no rule matches; a final pass builds the node tree from the markers and splits the
+remaining text into literal text and raw TeX.
+
+<a id="metaplasmos.conversion.inline_parser.RAW_TEX_ESCAPES"></a>
+
+### metaplasmos.conversion.inline_parser.RAW_TEX_ESCAPES *= frozenset({'(', ')', ',', ':', ';', '[', '\\\\', ']'})*
+
+the formula delimiters `\(`, `\)`, `\[` and
+`\]`, the spaces `\,`, `\;` and `\:`, and the line break `\\`.
+
+Obsidian reads these escapes as literal characters. A source written for LaTeX means the TeX
+command, and Merismos reads the same regions in both cases, so the reader keeps the command.
+
+* **Type:**
+  Characters whose escape stays raw TeX
+
+<a id="metaplasmos.conversion.inline_parser.INLINE_KINDS"></a>
+
+### metaplasmos.conversion.inline_parser.INLINE_KINDS *= frozenset({'display-math', 'inline-code', 'inline-math', 'link'})*
+
+Kinds of the Merismos regions that the inline reader takes; their child regions follow.
+
+<a id="metaplasmos.conversion.inline_parser.InlineParser"></a>
+
+### *class* metaplasmos.conversion.inline_parser.InlineParser(config=None, footnotes=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Read inline Markdown into inline nodes.
+
+* **Parameters:**
+  * **config** ([*ReadConfig*](#metaplasmos.conversion.read_config.ReadConfig) *,* *optional*) – Settings of the reader: the prefixes of cross-references, the markers of marked spans
+    and the separators of the identifiers.
+  * **footnotes** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]* *,* *optional*) – Text of each footnote definition by its key; a reference to a key without a
+    definition stays literal text.
+
+### Examples
+
+```pycon
+>>> InlineParser().parse("a **b** 50%")
+[Text(text='a ', literal=False), Strong(children=[Text(text='b', literal=False)]), Text(text=' 50%', literal=False)]
+```
+
+<a id="metaplasmos.conversion.inline_parser.InlineParser.parse"></a>
+
+#### parse(text)
+
+Read a text as the inline content of one paragraph.
+
+* **Parameters:**
+  **text** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Inline Markdown, which may span several lines.
+* **Returns:**
+  Inline nodes in reading order.
+* **Return type:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Inline](#metaplasmos.conversion.nodes.Inline)]
+
+<a id="metaplasmos.conversion.inline_parser.InlineParser.parse_views"></a>
+
+#### parse_views(views, regions)
+
+Read the lines of one block, given the regions that Merismos returns for the source.
+
+* **Parameters:**
+  * **views** (*Sequence* *[**LineView* *]*) – Lines of the block, without their container prefixes, in order.
+  * **regions** (*Sequence* *[**Region* *]*) – Regions of the source in the order of Merismos; the regions outside the lines and
+    the regions of other kinds are ignored.
+* **Returns:**
+  Inline nodes in reading order.
+* **Return type:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Inline](#metaplasmos.conversion.nodes.Inline)]
+
+<a id="metaplasmos.conversion.inline_parser.InlineParser.wiki_link"></a>
+
+#### wiki_link(target, alias, embed)
+
+Build a wikilink, with the identifier derived from its target.
+
+<a id="metaplasmos.conversion.inline_parser.InlineParser.heading_identifier"></a>
+
+#### heading_identifier(text)
+
+Derive the identifier of a heading or of a link to a heading from its text.
+
+<a id="module-metaplasmos.conversion.latex_config"></a>
+
+<a id="latex-config"></a>
+
+## LaTeX Config
+
+Settings of the LaTeX writer: the block `write.latex` of a specification.
+
+Each group of [`LaTeXConfig`](#metaplasmos.conversion.latex_config.LaTeXConfig) fixes the LaTeX that the writer produces for one kind of
+node, such as the command of a heading level or the template of a citation. The settings that
+change how the source is read live in [`metaplasmos.conversion.read_config`](#module-metaplasmos.conversion.read_config).
+
+<a id="metaplasmos.conversion.latex_config.HeadingEnvironment"></a>
+
+### *class* metaplasmos.conversion.latex_config.HeadingEnvironment(environment, title_template=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+LaTeX environment that replaces one heading and encloses the content under it.
+
+* **Parameters:**
+  * **environment** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Name of the LaTeX environment.
+  * **title_template** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Template of the argument that passes the heading text to the environment, such as
+    `"[{title}]"` for an optional argument. `{title}` stands for the converted heading.
+    `None` opens the environment without an argument.
+
+### Examples
+
+```pycon
+>>> HeadingEnvironment("summarybox", "[{title}]").begin("Overview")
+'\\begin{summarybox}[Overview]'
+>>> HeadingEnvironment("abstract").begin("Abstract")
+'\\begin{abstract}'
+```
+
+<a id="metaplasmos.conversion.latex_config.HeadingEnvironment.environment"></a>
+
+#### environment *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.latex_config.HeadingEnvironment.title_template"></a>
+
+#### title_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.latex_config.HeadingEnvironment.begin"></a>
+
+#### begin(title)
+
+Return the command that opens the environment for a converted heading text.
+
+<a id="metaplasmos.conversion.latex_config.HeadingEnvironment.end"></a>
+
+#### end()
+
+Return the command that closes the environment.
+
+<a id="metaplasmos.conversion.latex_config.HeadingEnvironment.to_value"></a>
+
+#### to_value()
+
+Return the spec value of the environment: its name alone when it takes no title.
+
+<a id="metaplasmos.conversion.latex_config.HeadingConfig"></a>
+
+### *class* metaplasmos.conversion.latex_config.HeadingConfig(commands=<factory>, fallback_command='paragraph', environments=<factory>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Sectioning commands of the heading levels, and the environments that replace headings.
+
+The level of a heading is relative to the anchor of the reader: level 1 is the top section.
+
+<a id="metaplasmos.conversion.latex_config.HeadingConfig.commands"></a>
 
 #### commands *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[int](https://docs.python.org/3/builtins/functions.html#int), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
-<a id="loretex.conversion.config.HeadingConfig.fallback_command"></a>
+<a id="metaplasmos.conversion.latex_config.HeadingConfig.fallback_command"></a>
 
 #### fallback_command *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'paragraph'*
 
-<a id="loretex.conversion.config.HeadingConfig.environments"></a>
+<a id="metaplasmos.conversion.latex_config.HeadingConfig.environments"></a>
 
-#### environments *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+#### environments *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [HeadingEnvironment](#metaplasmos.conversion.latex_config.HeadingEnvironment)]*
 
-<a id="loretex.conversion.config.HeadingConfig.emit_first"></a>
+<a id="metaplasmos.conversion.latex_config.HeadingConfig.resolve_command"></a>
 
-#### emit_first *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+#### resolve_command(level)
 
-<a id="loretex.conversion.config.HeadingConfig.resolve_command"></a>
+Return the sectioning command of a heading level.
 
-#### resolve_command(markdown_level)
+<a id="metaplasmos.conversion.latex_config.HeadingConfig.resolve_environment"></a>
 
-Resolve Markdown heading level to a LaTeX command.
+#### resolve_environment(title)
 
-<a id="loretex.conversion.config.InlineConfig"></a>
+Return the environment mapped to a heading text, or `None` for a plain heading.
 
-### *class* loretex.conversion.config.InlineConfig(bold_command='textbf', italic_command='textit', code_command='texttt', line_break_command='newline', inline_math_template='${content}$', custom_markers=<factory>, texttt_escape_map=<factory>, character_normalization=(('’', "'"), ('≤', '\\\\leq'), ('≥', '\\\\geq'), ('œ', 'oe'), ('–', '-')))
+<a id="metaplasmos.conversion.latex_config.InlineConfig"></a>
+
+### *class* metaplasmos.conversion.latex_config.InlineConfig(bold_command='textbf', italic_command='textit', code_command='texttt', line_break_command='newline', inline_math_template='${content}$', marked_spans=<factory>, texttt_escape_map=<factory>, text_escape_map=<factory>, character_normalization=(('’', "'"), ('≤', '\\\\leq'), ('≥', '\\\\geq'), ('œ', 'oe'), ('–', '-')), quotation_template="\`\`{text}''")
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Inline formatting rules.
+Commands and templates of inline content, and the escaping of literal text.
 
-<a id="loretex.conversion.config.InlineConfig.bold_command"></a>
+<a id="metaplasmos.conversion.latex_config.InlineConfig.bold_command"></a>
 
 #### bold_command *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'textbf'*
 
-<a id="loretex.conversion.config.InlineConfig.italic_command"></a>
+<a id="metaplasmos.conversion.latex_config.InlineConfig.italic_command"></a>
 
 #### italic_command *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'textit'*
 
-<a id="loretex.conversion.config.InlineConfig.code_command"></a>
+<a id="metaplasmos.conversion.latex_config.InlineConfig.code_command"></a>
 
 #### code_command *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'texttt'*
 
-<a id="loretex.conversion.config.InlineConfig.line_break_command"></a>
+<a id="metaplasmos.conversion.latex_config.InlineConfig.line_break_command"></a>
 
 #### line_break_command *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'newline'*
 
-<a id="loretex.conversion.config.InlineConfig.inline_math_template"></a>
+<a id="metaplasmos.conversion.latex_config.InlineConfig.inline_math_template"></a>
 
 #### inline_math_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '${content}$'*
 
-<a id="loretex.conversion.config.InlineConfig.custom_markers"></a>
+<a id="metaplasmos.conversion.latex_config.InlineConfig.marked_spans"></a>
 
-#### custom_markers *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+#### marked_spans *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
-<a id="loretex.conversion.config.InlineConfig.texttt_escape_map"></a>
+<a id="metaplasmos.conversion.latex_config.InlineConfig.texttt_escape_map"></a>
 
 #### texttt_escape_map *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
-<a id="loretex.conversion.config.InlineConfig.character_normalization"></a>
+<a id="metaplasmos.conversion.latex_config.InlineConfig.text_escape_map"></a>
+
+#### text_escape_map *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+<a id="metaplasmos.conversion.latex_config.InlineConfig.character_normalization"></a>
 
 #### character_normalization *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)], ...]* *= (('’', "'"), ('≤', '\\\\leq'), ('≥', '\\\\geq'), ('œ', 'oe'), ('–', '-'))*
 
-<a id="loretex.conversion.config.LinkConfig"></a>
+<a id="metaplasmos.conversion.latex_config.InlineConfig.quotation_template"></a>
 
-### *class* loretex.conversion.config.LinkConfig(external_link_template='\\\\href{{{url}}}{{{text}}}', url_only_template='\\\\url{{{url}}}', autolink_template='\\\\url{{{url}}}', internal_ref_template='\\\\ref{{{label}}}')
+#### quotation_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= "\`\`{text}''"*
+
+<a id="metaplasmos.conversion.latex_config.ParagraphConfig"></a>
+
+### *class* metaplasmos.conversion.latex_config.ParagraphConfig(lead_in_template='\\\\textbf{{{label}.}} ', qualified_lead_in_template='\\\\textbf{{{label}.}} ({qualifier}) ')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Markdown link conversion rules.
+Templates of the lead-in that opens a paragraph.
 
-<a id="loretex.conversion.config.LinkConfig.external_link_template"></a>
+`{label}` stands for the label and `{qualifier}` for its qualifier. The defaults keep the
+strong label with its period, so that reading the lead-ins changes no output by itself.
+
+<a id="metaplasmos.conversion.latex_config.ParagraphConfig.lead_in_template"></a>
+
+#### lead_in_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\textbf{{{label}.}} '*
+
+<a id="metaplasmos.conversion.latex_config.ParagraphConfig.qualified_lead_in_template"></a>
+
+#### qualified_lead_in_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\textbf{{{label}.}} ({qualifier}) '*
+
+<a id="metaplasmos.conversion.latex_config.LinkConfig"></a>
+
+### *class* metaplasmos.conversion.latex_config.LinkConfig(external_link_template='\\\\href{{{url}}}{{{text}}}', url_only_template='\\\\url{{{url}}}', autolink_template='\\\\url{{{url}}}', internal_ref_template='\\\\ref{{{label}}}')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Templates of Markdown links.
+
+<a id="metaplasmos.conversion.latex_config.LinkConfig.external_link_template"></a>
 
 #### external_link_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\href{{{url}}}{{{text}}}'*
 
-<a id="loretex.conversion.config.LinkConfig.url_only_template"></a>
+<a id="metaplasmos.conversion.latex_config.LinkConfig.url_only_template"></a>
 
 #### url_only_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\url{{{url}}}'*
 
-<a id="loretex.conversion.config.LinkConfig.autolink_template"></a>
+<a id="metaplasmos.conversion.latex_config.LinkConfig.autolink_template"></a>
 
 #### autolink_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\url{{{url}}}'*
 
-<a id="loretex.conversion.config.LinkConfig.internal_ref_template"></a>
+<a id="metaplasmos.conversion.latex_config.LinkConfig.internal_ref_template"></a>
 
 #### internal_ref_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\ref{{{label}}}'*
 
-<a id="loretex.conversion.config.LinkConfig.format_external"></a>
+<a id="metaplasmos.conversion.latex_config.LinkConfig.format_external"></a>
 
 #### format_external(url, text)
 
 Render a link to a URL under a link text.
 
-<a id="loretex.conversion.config.LinkConfig.format_url_only"></a>
+<a id="metaplasmos.conversion.latex_config.LinkConfig.format_url_only"></a>
 
 #### format_url_only(url)
 
 Render a link whose text is its URL.
 
-<a id="loretex.conversion.config.LinkConfig.format_autolink"></a>
+<a id="metaplasmos.conversion.latex_config.LinkConfig.format_autolink"></a>
 
 #### format_autolink(url)
 
 Render a URL written between angle brackets.
 
-<a id="loretex.conversion.config.LinkConfig.format_internal"></a>
+<a id="metaplasmos.conversion.latex_config.LinkConfig.format_internal"></a>
 
 #### format_internal(label)
 
 Render a reference to a label of the document.
 
-<a id="loretex.conversion.config.CrossReferenceConfig"></a>
+<a id="metaplasmos.conversion.latex_config.CrossReferenceConfig"></a>
 
-### *class* loretex.conversion.config.CrossReferenceConfig(prefixes=(), template='\\\\ref{{{label}}}')
+### *class* metaplasmos.conversion.latex_config.CrossReferenceConfig(template='\\\\ref{{{label}}}')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Direct target tokens rendered as LaTeX cross-references.
+Template of a cross-reference to a full label.
 
-<a id="loretex.conversion.config.CrossReferenceConfig.prefixes"></a>
-
-#### prefixes *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
-
-<a id="loretex.conversion.config.CrossReferenceConfig.template"></a>
+<a id="metaplasmos.conversion.latex_config.CrossReferenceConfig.template"></a>
 
 #### template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\ref{{{label}}}'*
 
-<a id="loretex.conversion.config.CrossReferenceConfig.format"></a>
+<a id="metaplasmos.conversion.latex_config.CrossReferenceConfig.format"></a>
 
 #### format(label)
 
-Render one full target label, including its configured prefix.
+Render one full target label, including its prefix.
 
-<a id="loretex.conversion.config.CitationConfig"></a>
+<a id="metaplasmos.conversion.latex_config.CitationConfig"></a>
 
-### *class* loretex.conversion.config.CitationConfig(cite_template='\\\\cite{{{keys}}}', cite_with_locator_template='\\\\cite[{locator}]{{{keys}}}', separator=',', multi_cite_separator=' ')
+### *class* metaplasmos.conversion.latex_config.CitationConfig(cite_template='\\\\cite{{{keys}}}', cite_with_locator_template='\\\\cite[{locator}]{{{keys}}}', separator=',', multi_cite_separator=' ')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Markdown citation conversion rules.
+Templates of citations.
 
-<a id="loretex.conversion.config.CitationConfig.cite_template"></a>
+<a id="metaplasmos.conversion.latex_config.CitationConfig.cite_template"></a>
 
 #### cite_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\cite{{{keys}}}'*
 
-<a id="loretex.conversion.config.CitationConfig.cite_with_locator_template"></a>
+<a id="metaplasmos.conversion.latex_config.CitationConfig.cite_with_locator_template"></a>
 
 #### cite_with_locator_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\cite[{locator}]{{{keys}}}'*
 
-<a id="loretex.conversion.config.CitationConfig.separator"></a>
+<a id="metaplasmos.conversion.latex_config.CitationConfig.separator"></a>
 
 #### separator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ','*
 
-<a id="loretex.conversion.config.CitationConfig.multi_cite_separator"></a>
+<a id="metaplasmos.conversion.latex_config.CitationConfig.multi_cite_separator"></a>
 
 #### multi_cite_separator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ' '*
 
-<a id="loretex.conversion.config.CitationConfig.format_citation"></a>
+<a id="metaplasmos.conversion.latex_config.CitationConfig.format_citation"></a>
 
 #### format_citation(keys)
 
 Render one citation of several keys, joined by the separator.
 
-<a id="loretex.conversion.config.CitationConfig.format_citation_with_locator"></a>
+<a id="metaplasmos.conversion.latex_config.CitationConfig.format_citation_with_locator"></a>
 
 #### format_citation_with_locator(keys, locator)
 
 Render one citation of several keys with a locator, such as a page.
 
-<a id="loretex.conversion.config.FootnoteConfig"></a>
+<a id="metaplasmos.conversion.latex_config.FootnoteConfig"></a>
 
-### *class* loretex.conversion.config.FootnoteConfig(footnote_template='\\\\footnote{{{text}}}')
+### *class* metaplasmos.conversion.latex_config.FootnoteConfig(footnote_template='\\\\footnote{{{text}}}')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Markdown footnote conversion rules.
+Template of a footnote.
 
-<a id="loretex.conversion.config.FootnoteConfig.footnote_template"></a>
+<a id="metaplasmos.conversion.latex_config.FootnoteConfig.footnote_template"></a>
 
 #### footnote_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\footnote{{{text}}}'*
 
-<a id="loretex.conversion.config.FootnoteConfig.format_footnote"></a>
+<a id="metaplasmos.conversion.latex_config.FootnoteConfig.format_footnote"></a>
 
 #### format_footnote(text)
 
 Render the text of a footnote at the place of its reference.
 
-<a id="loretex.conversion.config.ImageConfig"></a>
+<a id="metaplasmos.conversion.latex_config.ImageConfig"></a>
 
-### *class* loretex.conversion.config.ImageConfig(path_prefix='../figures-pdfs', path_suffix='.pdf', width_unit='\\\\htmlpx', include_command='\\\\includegraphics', block_template='\\\\\\\\begin{{center}}\\\\n{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\\\\n\\\\\\\\end{{center}}', base_dir=None, validate_paths=False)
+### *class* metaplasmos.conversion.latex_config.ImageConfig(path_prefix='../figures-pdfs', path_suffix='.pdf', width_unit='\\\\htmlpx', include_command='\\\\includegraphics', block_template='\\\\\\\\begin{{center}}\\\\n{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\\\\n\\\\\\\\end{{center}}', base_dir=None, validate_paths=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Image conversion rules.
+Graphics block of an image, and the check that the included file exists.
 
-<a id="loretex.conversion.config.ImageConfig.path_prefix"></a>
+<a id="metaplasmos.conversion.latex_config.ImageConfig.path_prefix"></a>
 
 #### path_prefix *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '../figures-pdfs'*
 
-<a id="loretex.conversion.config.ImageConfig.path_suffix"></a>
+<a id="metaplasmos.conversion.latex_config.ImageConfig.path_suffix"></a>
 
 #### path_suffix *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '.pdf'*
 
-<a id="loretex.conversion.config.ImageConfig.width_unit"></a>
+<a id="metaplasmos.conversion.latex_config.ImageConfig.width_unit"></a>
 
 #### width_unit *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\htmlpx'*
 
-<a id="loretex.conversion.config.ImageConfig.include_command"></a>
+<a id="metaplasmos.conversion.latex_config.ImageConfig.include_command"></a>
 
 #### include_command *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\includegraphics'*
 
-<a id="loretex.conversion.config.ImageConfig.block_template"></a>
+<a id="metaplasmos.conversion.latex_config.ImageConfig.block_template"></a>
 
 #### block_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\\\\\begin{{center}}\\\\n{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\\\\n\\\\\\\\end{{center}}'*
 
-<a id="loretex.conversion.config.ImageConfig.base_dir"></a>
+<a id="metaplasmos.conversion.latex_config.ImageConfig.base_dir"></a>
 
 #### base_dir *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-<a id="loretex.conversion.config.ImageConfig.validate_paths"></a>
+<a id="metaplasmos.conversion.latex_config.ImageConfig.validate_paths"></a>
 
 #### validate_paths *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
-<a id="loretex.conversion.config.ImageConfig.format_block"></a>
+<a id="metaplasmos.conversion.latex_config.ImageConfig.format_block"></a>
 
 #### format_block(source_path, width_px)
 
@@ -258,703 +990,335 @@ Render an image, and warn if the paths are validated and the file does not exist
 * **Return type:**
   [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-<a id="loretex.conversion.config.ListConfig"></a>
+<a id="metaplasmos.conversion.latex_config.ListConfig"></a>
 
-### *class* loretex.conversion.config.ListConfig(unordered_environment='itemize', ordered_environment='enumerate')
+### *class* metaplasmos.conversion.latex_config.ListConfig(unordered_environment='itemize', ordered_environment='enumerate')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-List environment rules.
+Environments of lists.
 
-<a id="loretex.conversion.config.ListConfig.unordered_environment"></a>
+<a id="metaplasmos.conversion.latex_config.ListConfig.unordered_environment"></a>
 
 #### unordered_environment *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'itemize'*
 
-<a id="loretex.conversion.config.ListConfig.ordered_environment"></a>
+<a id="metaplasmos.conversion.latex_config.ListConfig.ordered_environment"></a>
 
 #### ordered_environment *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'enumerate'*
 
-<a id="loretex.conversion.config.CodeBlockConfig"></a>
+<a id="metaplasmos.conversion.latex_config.CodeBlockConfig"></a>
 
-### *class* loretex.conversion.config.CodeBlockConfig(environment='lstlisting', options_template=None, passthrough_languages=())
+### *class* metaplasmos.conversion.latex_config.CodeBlockConfig(environment='lstlisting', options_template=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Code block environment rules.
+Environment of code blocks.
 
-<a id="loretex.conversion.config.CodeBlockConfig.environment"></a>
+<a id="metaplasmos.conversion.latex_config.CodeBlockConfig.environment"></a>
 
 #### environment *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'lstlisting'*
 
-<a id="loretex.conversion.config.CodeBlockConfig.options_template"></a>
+<a id="metaplasmos.conversion.latex_config.CodeBlockConfig.options_template"></a>
 
 #### options_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-<a id="loretex.conversion.config.CodeBlockConfig.passthrough_languages"></a>
-
-#### passthrough_languages *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
-
-<a id="loretex.conversion.config.CodeBlockConfig.is_passthrough"></a>
-
-#### is_passthrough(language)
-
-Return whether a fenced language passes through without a wrapper.
-
-<a id="loretex.conversion.config.CodeBlockConfig.begin"></a>
+<a id="metaplasmos.conversion.latex_config.CodeBlockConfig.begin"></a>
 
 #### begin(language)
 
 Open the environment of a code block, with the options that the language fills.
 
-<a id="loretex.conversion.config.CodeBlockConfig.end"></a>
+<a id="metaplasmos.conversion.latex_config.CodeBlockConfig.end"></a>
 
 #### end()
 
 Close the environment of a code block.
 
-<a id="loretex.conversion.config.HorizontalRuleConfig"></a>
+<a id="metaplasmos.conversion.latex_config.HorizontalRuleConfig"></a>
 
-### *class* loretex.conversion.config.HorizontalRuleConfig(template='\\\\hrule')
+### *class* metaplasmos.conversion.latex_config.HorizontalRuleConfig(template='\\\\hrule')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Horizontal rule rendering rules.
+Command of a horizontal rule.
 
-<a id="loretex.conversion.config.HorizontalRuleConfig.template"></a>
+<a id="metaplasmos.conversion.latex_config.HorizontalRuleConfig.template"></a>
 
 #### template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\hrule'*
 
-<a id="loretex.conversion.config.HorizontalRuleConfig.render"></a>
+<a id="metaplasmos.conversion.latex_config.HorizontalRuleConfig.render"></a>
 
 #### render()
 
 Return the LaTeX command of a horizontal rule.
 
-<a id="loretex.conversion.config.CalloutConfig"></a>
+<a id="metaplasmos.conversion.latex_config.CalloutConfig"></a>
 
-### *class* loretex.conversion.config.CalloutConfig(environment_map=<factory>, default_environment_template='{type}box', title_template='[{title}]', type_normalization='lower')
+### *class* metaplasmos.conversion.latex_config.CalloutConfig(environment_map=<factory>, default_environment_template='{type}box', title_template='[{title}]', type_normalization='lower')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Callout conversion rules.
+Environments of callouts, selected by the type of each callout.
 
-<a id="loretex.conversion.config.CalloutConfig.environment_map"></a>
+<a id="metaplasmos.conversion.latex_config.CalloutConfig.environment_map"></a>
 
 #### environment_map *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
-<a id="loretex.conversion.config.CalloutConfig.default_environment_template"></a>
+<a id="metaplasmos.conversion.latex_config.CalloutConfig.default_environment_template"></a>
 
 #### default_environment_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '{type}box'*
 
-<a id="loretex.conversion.config.CalloutConfig.title_template"></a>
+<a id="metaplasmos.conversion.latex_config.CalloutConfig.title_template"></a>
 
 #### title_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= '[{title}]'*
 
-<a id="loretex.conversion.config.CalloutConfig.type_normalization"></a>
+<a id="metaplasmos.conversion.latex_config.CalloutConfig.type_normalization"></a>
 
 #### type_normalization *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'lower'*
 
-<a id="loretex.conversion.config.CalloutConfig.normalize_type"></a>
+<a id="metaplasmos.conversion.latex_config.CalloutConfig.normalize_type"></a>
 
 #### normalize_type(callout_type)
 
 Change the case of a callout type as the configuration requires.
 
-<a id="loretex.conversion.config.CalloutConfig.resolve_environment"></a>
+<a id="metaplasmos.conversion.latex_config.CalloutConfig.resolve_environment"></a>
 
 #### resolve_environment(callout_type)
 
 Resolve a callout type to its LaTeX environment.
 
-The map is read with the normalized type, then with the type as written. A type absent from
-the map takes the default template.
+The map is read with the normalized type, then with the type as written. A type absent
+from the map takes the default template.
 
-<a id="loretex.conversion.config.TableConfig"></a>
+<a id="metaplasmos.conversion.latex_config.QuotationConfig"></a>
 
-### *class* loretex.conversion.config.TableConfig(environment='tabular', include_hlines=True, multicolumn_align='c', multirow_command='multirow')
+### *class* metaplasmos.conversion.latex_config.QuotationConfig(environment='quote')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Table rendering rules.
+Environment of a quotation that is not a callout.
 
-<a id="loretex.conversion.config.TableConfig.environment"></a>
+<a id="metaplasmos.conversion.latex_config.QuotationConfig.environment"></a>
+
+#### environment *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'quote'*
+
+<a id="metaplasmos.conversion.latex_config.TableConfig"></a>
+
+### *class* metaplasmos.conversion.latex_config.TableConfig(environment='tabular', include_hlines=True, multicolumn_align='c', multirow_command='multirow')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Environment and spanning commands of tables.
+
+<a id="metaplasmos.conversion.latex_config.TableConfig.environment"></a>
 
 #### environment *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'tabular'*
 
-<a id="loretex.conversion.config.TableConfig.include_hlines"></a>
+<a id="metaplasmos.conversion.latex_config.TableConfig.include_hlines"></a>
 
 #### include_hlines *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-<a id="loretex.conversion.config.TableConfig.multicolumn_align"></a>
+<a id="metaplasmos.conversion.latex_config.TableConfig.multicolumn_align"></a>
 
 #### multicolumn_align *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'c'*
 
-<a id="loretex.conversion.config.TableConfig.multirow_command"></a>
+<a id="metaplasmos.conversion.latex_config.TableConfig.multirow_command"></a>
 
 #### multirow_command *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'multirow'*
 
-<a id="loretex.conversion.config.ParsingConfig"></a>
+<a id="metaplasmos.conversion.latex_config.MathConfig"></a>
 
-### *class* loretex.conversion.config.ParsingConfig(strip_yaml_front_matter=False)
-
-Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
-
-Parsing behavior options.
-
-<a id="loretex.conversion.config.ParsingConfig.strip_yaml_front_matter"></a>
-
-#### strip_yaml_front_matter *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
-
-<a id="loretex.conversion.config.MathConfig"></a>
-
-### *class* loretex.conversion.config.MathConfig(block_style='dollars', label_template='\\\\label{{{label}}}')
+### *class* metaplasmos.conversion.latex_config.MathConfig(block_style='dollars', label_template='\\\\label{{{label}}}')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Math conversion rules.
+Writing of display equations.
 
-<a id="loretex.conversion.config.MathConfig.block_style"></a>
+<a id="metaplasmos.conversion.latex_config.MathConfig.block_style"></a>
 
 #### block_style *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'dollars'*
 
-<a id="loretex.conversion.config.MathConfig.label_template"></a>
+<a id="metaplasmos.conversion.latex_config.MathConfig.label_template"></a>
 
 #### label_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\label{{{label}}}'*
 
-<a id="loretex.conversion.config.MathConfig.format_block"></a>
+<a id="metaplasmos.conversion.latex_config.MathConfig.format_block"></a>
 
 #### format_block(content, label=None)
 
 Render a display equation, in a numbered environment if it has a label.
 
-<a id="loretex.conversion.config.LabelConfig"></a>
+<a id="metaplasmos.conversion.latex_config.LabelConfig"></a>
 
-### *class* loretex.conversion.config.LabelConfig(auto_label_headings=False, label_template='\\\\label{{{label}}}', label_prefix='', label_separator='-')
+### *class* metaplasmos.conversion.latex_config.LabelConfig(auto_label_headings=False, label_template='\\\\label{{{label}}}', label_prefix='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Heading label generation rules.
+Labels written after headings.
 
-<a id="loretex.conversion.config.LabelConfig.auto_label_headings"></a>
+The label of a heading is `label_prefix` followed by the identifier that the reader
+derives from the heading; the prefix carries its own separator, such as `sec-`.
+
+<a id="metaplasmos.conversion.latex_config.LabelConfig.auto_label_headings"></a>
 
 #### auto_label_headings *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
-<a id="loretex.conversion.config.LabelConfig.label_template"></a>
+<a id="metaplasmos.conversion.latex_config.LabelConfig.label_template"></a>
 
 #### label_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\label{{{label}}}'*
 
-<a id="loretex.conversion.config.LabelConfig.label_prefix"></a>
+<a id="metaplasmos.conversion.latex_config.LabelConfig.label_prefix"></a>
 
 #### label_prefix *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
-<a id="loretex.conversion.config.LabelConfig.label_separator"></a>
+<a id="metaplasmos.conversion.latex_config.LabelConfig.label"></a>
 
-#### label_separator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '-'*
+#### label(identifier)
 
-<a id="loretex.conversion.config.WikiLinkConfig"></a>
+Return the label of an identifier.
 
-### *class* loretex.conversion.config.WikiLinkConfig(link_template='\\\\ref{{{label}}}', alias_template='\\\\ref{{{label}}}', label_separator='-')
+<a id="metaplasmos.conversion.latex_config.WikiLinkConfig"></a>
+
+### *class* metaplasmos.conversion.latex_config.WikiLinkConfig(link_template='\\\\ref{{{label}}}', alias_template='\\\\ref{{{label}}}')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Wiki-link conversion rules.
+Templates of wiki links, which receive the identifier of the target.
 
-<a id="loretex.conversion.config.WikiLinkConfig.link_template"></a>
+<a id="metaplasmos.conversion.latex_config.WikiLinkConfig.link_template"></a>
 
 #### link_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\ref{{{label}}}'*
 
-<a id="loretex.conversion.config.WikiLinkConfig.alias_template"></a>
+<a id="metaplasmos.conversion.latex_config.WikiLinkConfig.alias_template"></a>
 
 #### alias_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\ref{{{label}}}'*
 
-<a id="loretex.conversion.config.WikiLinkConfig.label_separator"></a>
-
-#### label_separator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '-'*
-
-<a id="loretex.conversion.config.WikiLinkConfig.format_link"></a>
+<a id="metaplasmos.conversion.latex_config.WikiLinkConfig.format_link"></a>
 
 #### format_link(label)
 
 Render a wiki link without an alias.
 
-<a id="loretex.conversion.config.WikiLinkConfig.format_alias"></a>
+<a id="metaplasmos.conversion.latex_config.WikiLinkConfig.format_alias"></a>
 
 #### format_alias(label, \_alias)
 
 Render a wiki link with an alias, which the template does not receive.
 
-<a id="loretex.conversion.config.Substitution"></a>
+<a id="metaplasmos.conversion.latex_config.Substitution"></a>
 
-### *class* loretex.conversion.config.Substitution(pattern, replacement)
+### *class* metaplasmos.conversion.latex_config.Substitution(pattern, replacement)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Regular-expression substitution applied to the converted LaTeX of a document.
+Regular-expression substitution applied to the LaTeX of a document.
 
-<a id="loretex.conversion.config.Substitution.pattern"></a>
+<a id="metaplasmos.conversion.latex_config.Substitution.pattern"></a>
 
 #### pattern *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
-<a id="loretex.conversion.config.Substitution.replacement"></a>
+<a id="metaplasmos.conversion.latex_config.Substitution.replacement"></a>
 
 #### replacement *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
-<a id="loretex.conversion.config.ConversionConfig"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig"></a>
 
-### *class* loretex.conversion.config.ConversionConfig(headings=<factory>, inline=<factory>, links=<factory>, cross_references=<factory>, citations=<factory>, footnotes=<factory>, images=<factory>, lists=<factory>, code_blocks=<factory>, horizontal_rule=<factory>, callouts=<factory>, tables=<factory>, parsing=<factory>, math=<factory>, labels=<factory>, wiki_links=<factory>, substitutions=())
+### *class* metaplasmos.conversion.latex_config.LaTeXConfig(headings=<factory>, inline=<factory>, paragraphs=<factory>, links=<factory>, cross_references=<factory>, citations=<factory>, footnotes=<factory>, images=<factory>, lists=<factory>, code_blocks=<factory>, horizontal_rule=<factory>, callouts=<factory>, quotations=<factory>, tables=<factory>, math=<factory>, labels=<factory>, wiki_links=<factory>, substitutions=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Aggregate configuration for Markdown-to-LaTeX conversion.
+Settings of the LaTeX writer, one group per kind of node, and the final substitutions.
 
-<a id="loretex.conversion.config.ConversionConfig.headings"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.headings"></a>
 
-#### headings *: [HeadingConfig](#loretex.conversion.config.HeadingConfig)*
+#### headings *: [HeadingConfig](#metaplasmos.conversion.latex_config.HeadingConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.inline"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.inline"></a>
 
-#### inline *: [InlineConfig](#loretex.conversion.config.InlineConfig)*
+#### inline *: [InlineConfig](#metaplasmos.conversion.latex_config.InlineConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.links"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.paragraphs"></a>
 
-#### links *: [LinkConfig](#loretex.conversion.config.LinkConfig)*
+#### paragraphs *: [ParagraphConfig](#metaplasmos.conversion.latex_config.ParagraphConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.cross_references"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.links"></a>
 
-#### cross_references *: [CrossReferenceConfig](#loretex.conversion.config.CrossReferenceConfig)*
+#### links *: [LinkConfig](#metaplasmos.conversion.latex_config.LinkConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.citations"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.cross_references"></a>
 
-#### citations *: [CitationConfig](#loretex.conversion.config.CitationConfig)*
+#### cross_references *: [CrossReferenceConfig](#metaplasmos.conversion.latex_config.CrossReferenceConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.footnotes"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.citations"></a>
 
-#### footnotes *: [FootnoteConfig](#loretex.conversion.config.FootnoteConfig)*
+#### citations *: [CitationConfig](#metaplasmos.conversion.latex_config.CitationConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.images"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.footnotes"></a>
 
-#### images *: [ImageConfig](#loretex.conversion.config.ImageConfig)*
+#### footnotes *: [FootnoteConfig](#metaplasmos.conversion.latex_config.FootnoteConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.lists"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.images"></a>
 
-#### lists *: [ListConfig](#loretex.conversion.config.ListConfig)*
+#### images *: [ImageConfig](#metaplasmos.conversion.latex_config.ImageConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.code_blocks"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.lists"></a>
 
-#### code_blocks *: [CodeBlockConfig](#loretex.conversion.config.CodeBlockConfig)*
+#### lists *: [ListConfig](#metaplasmos.conversion.latex_config.ListConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.horizontal_rule"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.code_blocks"></a>
 
-#### horizontal_rule *: [HorizontalRuleConfig](#loretex.conversion.config.HorizontalRuleConfig)*
+#### code_blocks *: [CodeBlockConfig](#metaplasmos.conversion.latex_config.CodeBlockConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.callouts"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.horizontal_rule"></a>
 
-#### callouts *: [CalloutConfig](#loretex.conversion.config.CalloutConfig)*
+#### horizontal_rule *: [HorizontalRuleConfig](#metaplasmos.conversion.latex_config.HorizontalRuleConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.tables"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.callouts"></a>
 
-#### tables *: [TableConfig](#loretex.conversion.config.TableConfig)*
+#### callouts *: [CalloutConfig](#metaplasmos.conversion.latex_config.CalloutConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.parsing"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.quotations"></a>
 
-#### parsing *: [ParsingConfig](#loretex.conversion.config.ParsingConfig)*
+#### quotations *: [QuotationConfig](#metaplasmos.conversion.latex_config.QuotationConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.math"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.tables"></a>
 
-#### math *: [MathConfig](#loretex.conversion.config.MathConfig)*
+#### tables *: [TableConfig](#metaplasmos.conversion.latex_config.TableConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.labels"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.math"></a>
 
-#### labels *: [LabelConfig](#loretex.conversion.config.LabelConfig)*
+#### math *: [MathConfig](#metaplasmos.conversion.latex_config.MathConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.wiki_links"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.labels"></a>
 
-#### wiki_links *: [WikiLinkConfig](#loretex.conversion.config.WikiLinkConfig)*
+#### labels *: [LabelConfig](#metaplasmos.conversion.latex_config.LabelConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.substitutions"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.wiki_links"></a>
 
-#### substitutions *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Substitution](#loretex.conversion.config.Substitution), ...]* *= ()*
+#### wiki_links *: [WikiLinkConfig](#metaplasmos.conversion.latex_config.WikiLinkConfig)*
 
-<a id="loretex.conversion.config.ConversionConfig.from_dict"></a>
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.substitutions"></a>
 
-#### *classmethod* from_dict(data)
+#### substitutions *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Substitution](#metaplasmos.conversion.latex_config.Substitution), ...]* *= ()*
 
-Build a configuration from a mapping of sections, where a missing key keeps its default.
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.from_dict"></a>
 
-* **Parameters:**
-  **data** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Any* *]*  *|* *None*) – Sections of the configuration, under the names of the attributes.
-* **Returns:**
-  Configuration with its values coerced.
-* **Return type:**
-  [ConversionConfig](#loretex.conversion.config.ConversionConfig)
+#### *classmethod* from_dict(data, context='write.latex')
 
-<a id="loretex.conversion.config.ConversionConfig.to_dict"></a>
+Read the block `write.latex`, where an absent key keeps its default.
+
+* **Raises:**
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the block holds an unknown key or an invalid substitution pattern.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If a value has the wrong type.
+
+<a id="metaplasmos.conversion.latex_config.LaTeXConfig.to_dict"></a>
 
 #### to_dict()
 
-<a id="loretex.conversion.config.ConversionConfig.with_overrides"></a>
+Write the settings as the plain values of the block `write.latex`.
 
-#### with_overrides(overrides)
-
-Return a configuration where the overrides replace the current values, key by key.
-
-<a id="loretex.conversion.config.has_anchor_override"></a>
-
-### loretex.conversion.config.has_anchor_override(data)
-
-Check whether a config mapping already specifies headings.anchor_level.
-
-<a id="module-loretex.conversion.constants"></a>
-
-<a id="constants"></a>
-
-## Constants
-
-Default constants for the loretex Markdown-to-LaTeX conversion engine.
-
-<a id="loretex.conversion.constants.TAB_WIDTH"></a>
-
-### loretex.conversion.constants.TAB_WIDTH *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 4*
-
-Number of spaces equivalent to one tab character.
-
-<a id="loretex.conversion.constants.DEFAULT_SECTION_COMMANDS"></a>
-
-### loretex.conversion.constants.DEFAULT_SECTION_COMMANDS *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[int](https://docs.python.org/3/builtins/functions.html#int), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {1: 'section', 2: 'subsection', 3: 'subsubsection', 4: 'paragraph'}*
-
-Mapping from relative heading level to LaTeX section command.
-
-<a id="loretex.conversion.constants.DEFAULT_TEXTTT_ESCAPE_MAP"></a>
-
-### loretex.conversion.constants.DEFAULT_TEXTTT_ESCAPE_MAP *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'#': '\\\\#', '$': '\\\\$', '%': '\\\\%', '&': '\\\\&', '\\\\': '\\\\textbackslash{}', '^': '\\\\textasciicircum{}', '_': '\\\\_', '{': '\\\\{', '}': '\\\\}', '~': '\\\\textasciitilde{}'}*
-
-Escape sequences for special characters inside  exttt{}.
-
-<a id="loretex.conversion.constants.DEFAULT_CHARACTER_NORMALIZATION"></a>
-
-### loretex.conversion.constants.DEFAULT_CHARACTER_NORMALIZATION *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)], ...]* *= (('’', "'"), ('≤', '\\\\leq'), ('≥', '\\\\geq'), ('œ', 'oe'), ('–', '-'))*
-
-Replacement pairs for typographic character normalization.
-
-<a id="loretex.conversion.constants.DEFAULT_FIGURES_PDF_PATH"></a>
-
-### loretex.conversion.constants.DEFAULT_FIGURES_PDF_PATH *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '../figures-pdfs'*
-
-Default path prefix for PDF figure includes.
-
-<a id="loretex.conversion.constants.DEFAULT_CALLOUT_ENV_TEMPLATE"></a>
-
-### loretex.conversion.constants.DEFAULT_CALLOUT_ENV_TEMPLATE *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '{type}box'*
-
-Template used to build LaTeX environments from callout types.
-
-<a id="loretex.conversion.constants.DEFAULT_IMAGE_BLOCK_TEMPLATE"></a>
-
-### loretex.conversion.constants.DEFAULT_IMAGE_BLOCK_TEMPLATE *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\\\\\begin{{center}}\\\\n{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\\\\n\\\\\\\\end{{center}}'*
-
-Default LaTeX block template for image includes.
-
-<a id="module-loretex.conversion.engine"></a>
-
-<a id="engine"></a>
-
-## Engine
-
-Conversion engine entry points.
-
-<a id="loretex.conversion.engine.ConversionResult"></a>
-
-### *class* loretex.conversion.engine.ConversionResult(latex, first_heading)
-
-Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
-
-Rendered body and first-heading metadata from one parsed document.
-
-<a id="loretex.conversion.engine.ConversionResult.latex"></a>
-
-#### latex *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-<a id="loretex.conversion.engine.ConversionResult.first_heading"></a>
-
-#### first_heading *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
-
-<a id="loretex.conversion.engine.MarkdownToLaTeXConverter"></a>
-
-### *class* loretex.conversion.engine.MarkdownToLaTeXConverter(parser=None, generator=None, config=None, transforms=None, transform_names=None, transform_registry=None)
-
-Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
-
-Main converter orchestrating the transformation.
-
-<a id="loretex.conversion.engine.MarkdownToLaTeXConverter.convert_string"></a>
-
-#### convert_string(source, overrides=None)
-
-Convert Markdown string to LaTeX.
-
-* **Parameters:**
-  * **source** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Markdown source content.
-  * **overrides** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*object*](https://docs.python.org/3/builtins/functions.html#object) *]* *,* *optional*) – Partial conversion configuration overrides.
-* **Returns:**
-  Converted LaTeX.
-* **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-<a id="loretex.conversion.engine.MarkdownToLaTeXConverter.convert_result"></a>
-
-#### convert_result(source, overrides=None)
-
-Convert source once and return its body with rendered heading metadata.
-
-<a id="loretex.conversion.engine.convert_string"></a>
-
-### loretex.conversion.engine.convert_string(source, config=None, overrides=None)
-
-Convenience helper for converting Markdown to LaTeX.
-
-This is a thin wrapper that delegates to
-[`MarkdownToLaTeXConverter.convert_string()`](#loretex.conversion.engine.MarkdownToLaTeXConverter.convert_string), the single authoritative
-conversion path.  Prefer `loretex.api.convert_string` for new code.
-
-<a id="module-loretex.conversion.exceptions"></a>
-
-<a id="exceptions"></a>
-
-## Exceptions
-
-Custom exception hierarchy for loretex conversion errors.
-
-<a id="loretex.conversion.exceptions.LoretexError"></a>
-
-### *exception* loretex.conversion.exceptions.LoretexError(message, \*\*context)
-
-Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
-
-Base exception for loretex errors.
-
-* **Parameters:**
-  * **message** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Human-readable error description.
-  * **\*\*context** (*Any*) – Additional context about the error (line number, content, etc.).
-
-<a id="loretex.conversion.exceptions.LoretexError.context"></a>
-
-#### context
-
-Additional context passed to the exception.
-
-* **Type:**
-  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Any]
-
-<a id="loretex.conversion.exceptions.LoretexError.exit_code"></a>
-
-#### exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 1*
-
-<a id="loretex.conversion.exceptions.ConversionError"></a>
-
-### *exception* loretex.conversion.exceptions.ConversionError(message, \*\*context)
-
-Bases: [`LoretexError`](#loretex.conversion.exceptions.LoretexError)
-
-Raised when conversion fails.
-
-<a id="loretex.conversion.exceptions.OverwriteError"></a>
-
-### *exception* loretex.conversion.exceptions.OverwriteError(message, \*\*context)
-
-Bases: [`LoretexError`](#loretex.conversion.exceptions.LoretexError)
-
-Raised when an output would overwrite an input of the conversion, without `--force`.
-
-An input, such as the Markdown source, the spec, the template or a conversion config, is not
-derived by loretex and cannot be regenerated, unlike a generated `.tex` file.
-
-<a id="loretex.conversion.exceptions.OverwriteError.exit_code"></a>
-
-#### exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 2*
-
-<a id="loretex.conversion.exceptions.ParsingError"></a>
-
-### *exception* loretex.conversion.exceptions.ParsingError(message, \*\*context)
-
-Bases: [`ConversionError`](#loretex.conversion.exceptions.ConversionError)
-
-Raised when parsing encounters invalid Markdown syntax.
-
-* **Parameters:**
-  * **message** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Description of the parsing failure.
-  * **line** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *,* *optional*) – Line number where the error occurred.
-  * **content** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *optional*) – The problematic content.
-
-<a id="loretex.conversion.exceptions.ParsingError.exit_code"></a>
-
-#### exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 2*
-
-<a id="loretex.conversion.exceptions.InvalidCodeFenceError"></a>
-
-### *exception* loretex.conversion.exceptions.InvalidCodeFenceError(line, content)
-
-Bases: [`ParsingError`](#loretex.conversion.exceptions.ParsingError)
-
-Raised when a code fence is malformed.
-
-<a id="loretex.conversion.exceptions.InvalidMathBlockError"></a>
-
-### *exception* loretex.conversion.exceptions.InvalidMathBlockError(line, content)
-
-Bases: [`ParsingError`](#loretex.conversion.exceptions.ParsingError)
-
-Raised when a display-math block has no closing delimiter.
-
-<a id="loretex.conversion.exceptions.InvalidCalloutError"></a>
-
-### *exception* loretex.conversion.exceptions.InvalidCalloutError(line, content)
-
-Bases: [`ParsingError`](#loretex.conversion.exceptions.ParsingError)
-
-Raised when a callout header is malformed.
-
-<a id="loretex.conversion.exceptions.InvalidHeadingError"></a>
-
-### *exception* loretex.conversion.exceptions.InvalidHeadingError(line, content)
-
-Bases: [`ParsingError`](#loretex.conversion.exceptions.ParsingError)
-
-Raised when a heading line is malformed.
-
-<a id="loretex.conversion.exceptions.InvalidListError"></a>
-
-### *exception* loretex.conversion.exceptions.InvalidListError(line, content)
-
-Bases: [`ParsingError`](#loretex.conversion.exceptions.ParsingError)
-
-Raised when a list structure is malformed.
-
-<a id="loretex.conversion.exceptions.InvalidImageError"></a>
-
-### *exception* loretex.conversion.exceptions.InvalidImageError(line, content)
-
-Bases: [`ParsingError`](#loretex.conversion.exceptions.ParsingError)
-
-Raised when an image tag is malformed.
-
-<a id="module-loretex.conversion.generator"></a>
-
-<a id="generator"></a>
-
-## Generator
-
-LaTeX generation from AST.
-
-<a id="loretex.conversion.generator.LaTeXGenerator"></a>
-
-### *class* loretex.conversion.generator.LaTeXGenerator(config=None, inline_transformer=None)
-
-Bases: [`NodeVisitor`](#loretex.conversion.nodes.NodeVisitor)
-
-Generate LaTeX output from AST nodes.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.visit_document"></a>
-
-#### visit_document(node)
-
-Generate LaTeX for the full document.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.render_inline"></a>
-
-#### render_inline(text)
-
-Render inline Markdown under the generator’s effective configuration.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.visit_section"></a>
-
-#### visit_section(node)
-
-Convert heading to LaTeX sectioning command.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.visit_paragraph"></a>
-
-#### visit_paragraph(node)
-
-Convert paragraph to LaTeX with inline formatting.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.visit_list"></a>
-
-#### visit_list(node)
-
-Convert list to itemize or enumerate environment.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.visit_list_item"></a>
-
-#### visit_list_item(node)
-
-Convert list item to LaTeX item.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.visit_code_block"></a>
-
-#### visit_code_block(node)
-
-Convert fenced code block to configured environment.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.visit_horizontal_rule"></a>
-
-#### visit_horizontal_rule(node)
-
-Convert horizontal rule to LaTeX rule.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.visit_math_block"></a>
-
-#### visit_math_block(node)
-
-Convert block math to configured LaTeX.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.visit_callout"></a>
-
-#### visit_callout(node)
-
-Convert callout to custom LaTeX environment.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.visit_image"></a>
-
-#### visit_image(node)
-
-Convert image node to LaTeX includegraphics.
-
-<a id="loretex.conversion.generator.LaTeXGenerator.visit_table"></a>
-
-#### visit_table(node)
-
-Convert table node to LaTeX tabular environment.
-
-<a id="module-loretex.conversion.inline"></a>
-
-<a id="inline"></a>
-
-## Inline
-
-Inline Markdown-to-LaTeX transformations.
-
-<a id="loretex.conversion.inline.InlineTransformer"></a>
-
-### *class* loretex.conversion.inline.InlineTransformer(config=None, footnotes_map=None)
-
-Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
-
-Apply inline Markdown transformations to LaTeX.
-
-<a id="loretex.conversion.inline.InlineTransformer.convert"></a>
-
-#### convert(text)
-
-Convert inline Markdown syntax to LaTeX.
-
-* **Parameters:**
-  **text** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Raw text containing inline Markdown.
-* **Returns:**
-  Text with inline Markdown converted to LaTeX.
-* **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-<a id="module-loretex.conversion.labels"></a>
+<a id="module-metaplasmos.conversion.labels"></a>
 
 <a id="labels"></a>
 
@@ -962,9 +1326,9 @@ Convert inline Markdown syntax to LaTeX.
 
 Label normalization helpers.
 
-<a id="loretex.conversion.labels.slugify"></a>
+<a id="metaplasmos.conversion.labels.slugify"></a>
 
-### loretex.conversion.labels.slugify(text, separator='-')
+### metaplasmos.conversion.labels.slugify(text, separator='-')
 
 Normalize a text into a label.
 
@@ -976,458 +1340,1426 @@ Normalize a text into a label.
 * **Return type:**
   [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-<a id="module-loretex.conversion.nodes"></a>
+<a id="module-metaplasmos.conversion.nodes"></a>
 
 <a id="nodes"></a>
 
 ## Nodes
 
-AST node definitions for Markdown-to-LaTeX conversion.
+Nodes of the document model, and the visitor that traverses them.
 
-<a id="loretex.conversion.nodes.Node"></a>
+The model holds two kinds of nodes. Block nodes, such as [`Paragraph`](#metaplasmos.conversion.nodes.Paragraph) and [`Table`](#metaplasmos.conversion.nodes.Table),
+structure the document. Inline nodes, such as [`Text`](#metaplasmos.conversion.nodes.Text) and [`Link`](#metaplasmos.conversion.nodes.Link), structure the
+content of a block. Readers build the model; writers traverse it with a [`NodeVisitor`](#metaplasmos.conversion.nodes.NodeVisitor),
+whose type parameter is the type that each visit returns.
 
-### *class* loretex.conversion.nodes.Node
+<a id="metaplasmos.conversion.nodes.Node"></a>
+
+### *class* metaplasmos.conversion.nodes.Node
 
 Bases: [`ABC`](https://docs.python.org/3/library/abc.html#abc.ABC)
 
-Abstract base for all AST nodes.
+Abstract base of all nodes, which a visitor traverses through [`accept()`](#metaplasmos.conversion.nodes.Node.accept).
 
-All AST nodes must implement the visitor pattern via the accept method.
-
-<a id="loretex.conversion.nodes.Node.accept"></a>
+<a id="metaplasmos.conversion.nodes.Node.accept"></a>
 
 #### *abstractmethod* accept(visitor)
 
-Accept a visitor for transformation.
+Dispatch the node to the visit method of its class.
 
 * **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
 * **Returns:**
-  Transformed output (typically LaTeX).
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
 * **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+  T
 
-<a id="loretex.conversion.nodes.Document"></a>
+<a id="metaplasmos.conversion.nodes.Text"></a>
 
-### *class* loretex.conversion.nodes.Document(children=<factory>)
+### *class* metaplasmos.conversion.nodes.Text(text, literal=False)
 
-Bases: [`Node`](#loretex.conversion.nodes.Node)
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
 
-Root node containing document structure.
+Literal text, which a writer escapes for its output format.
 
-<a id="loretex.conversion.nodes.Document.children"></a>
+* **Parameters:**
+  * **text** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Characters of the text.
+  * **literal** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether the source escapes the characters, as `\_` does, so that a writer escapes
+    every special character of its format. Prose written for LaTeX may hold raw commands, so
+    a writer escapes only a few characters of the other texts.
 
-#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Node](#loretex.conversion.nodes.Node)]*
+<a id="metaplasmos.conversion.nodes.Text.text"></a>
 
-<a id="loretex.conversion.nodes.Document.accept"></a>
+#### text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.Text.literal"></a>
+
+#### literal *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+<a id="metaplasmos.conversion.nodes.Text.accept"></a>
 
 #### accept(visitor)
 
-Accept a visitor for transformation.
+Dispatch the node to the visit method of its class.
 
 * **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
 * **Returns:**
-  Transformed output (typically LaTeX).
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
 * **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+  T
 
-<a id="loretex.conversion.nodes.Section"></a>
+<a id="metaplasmos.conversion.nodes.RawInline"></a>
 
-### *class* loretex.conversion.nodes.Section(level, title)
+### *class* metaplasmos.conversion.nodes.RawInline(format, text)
 
-Bases: [`Node`](#loretex.conversion.nodes.Node)
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
 
-Section node (h1, h2, h3 → section, subsection, subsubsection).
+Content written directly in an output format, which a writer of that format keeps.
 
-<a id="loretex.conversion.nodes.Section.level"></a>
+* **Parameters:**
+  * **format** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Output format of the content, such as `"tex"` for a TeX command.
+  * **text** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Content as written.
+
+<a id="metaplasmos.conversion.nodes.RawInline.format"></a>
+
+#### format *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.RawInline.text"></a>
+
+#### text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.RawInline.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.Code"></a>
+
+### *class* metaplasmos.conversion.nodes.Code(text)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Inline code, whose text no rule reads.
+
+<a id="metaplasmos.conversion.nodes.Code.text"></a>
+
+#### text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.Code.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.Math"></a>
+
+### *class* metaplasmos.conversion.nodes.Math(content, display=False)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Equation inside a paragraph, whose content is TeX mathematics.
+
+* **Parameters:**
+  * **content** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – TeX between the delimiters.
+  * **display** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether the source writes the equation with the display delimiter `$$`.
+
+<a id="metaplasmos.conversion.nodes.Math.content"></a>
+
+#### content *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.Math.display"></a>
+
+#### display *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+<a id="metaplasmos.conversion.nodes.Math.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.LineBreak"></a>
+
+### *class* metaplasmos.conversion.nodes.LineBreak
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Forced line break inside a block.
+
+<a id="metaplasmos.conversion.nodes.LineBreak.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.Strong"></a>
+
+### *class* metaplasmos.conversion.nodes.Strong(children=<factory>)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Strong emphasis, written `**text**`.
+
+<a id="metaplasmos.conversion.nodes.Strong.children"></a>
+
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)]*
+
+<a id="metaplasmos.conversion.nodes.Strong.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.Emphasis"></a>
+
+### *class* metaplasmos.conversion.nodes.Emphasis(children=<factory>)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Emphasis, written `*text*` or `_text_`.
+
+<a id="metaplasmos.conversion.nodes.Emphasis.children"></a>
+
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)]*
+
+<a id="metaplasmos.conversion.nodes.Emphasis.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.MarkedSpan"></a>
+
+### *class* metaplasmos.conversion.nodes.MarkedSpan(name, children=<factory>)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Content enclosed by a pair of configured markers, such as `==text==`.
+
+* **Parameters:**
+  * **name** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Name that the reader settings give to the marker, such as `highlight`; a writer
+    selects the rendering of the span by it.
+  * **children** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*Inline*](#metaplasmos.conversion.nodes.Inline) *]*) – Content between the markers.
+
+<a id="metaplasmos.conversion.nodes.MarkedSpan.name"></a>
+
+#### name *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.MarkedSpan.children"></a>
+
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)]*
+
+<a id="metaplasmos.conversion.nodes.MarkedSpan.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.LinkForm"></a>
+
+### metaplasmos.conversion.nodes.LinkForm
+
+a text that differs from the URL, a text equal to the URL, or `<url>`.
+
+* **Type:**
+  Form of a link
+
+alias of [`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[‘text’, ‘url’, ‘auto’]
+
+<a id="metaplasmos.conversion.nodes.Link"></a>
+
+### *class* metaplasmos.conversion.nodes.Link(url, children=<factory>, form='text', identifier=None, embed=False)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Link to a URL, or to a heading of the document when the URL starts with `#`.
+
+* **Parameters:**
+  * **url** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Target of the link, as written.
+  * **children** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*Inline*](#metaplasmos.conversion.nodes.Inline) *]*) – Link text; empty for the forms `"url"` and `"auto"`, whose text is the URL.
+  * **form** ([*LinkForm*](#metaplasmos.conversion.nodes.LinkForm)) – Form in which the source writes the link.
+  * **identifier** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Identifier of the heading that a link to `#heading` targets, derived by the reader;
+    `None` for a link to a URL.
+  * **embed** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether the source embeds the target, as `![text](url)` does.
+
+<a id="metaplasmos.conversion.nodes.Link.url"></a>
+
+#### url *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.Link.children"></a>
+
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)]*
+
+<a id="metaplasmos.conversion.nodes.Link.form"></a>
+
+#### form *: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['text', 'url', 'auto']* *= 'text'*
+
+<a id="metaplasmos.conversion.nodes.Link.identifier"></a>
+
+#### identifier *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.nodes.Link.embed"></a>
+
+#### embed *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+<a id="metaplasmos.conversion.nodes.Link.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.Quoted"></a>
+
+### *class* metaplasmos.conversion.nodes.Quoted(children=<factory>)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Quotation inside a paragraph, written between straight double quotes.
+
+<a id="metaplasmos.conversion.nodes.Quoted.children"></a>
+
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)]*
+
+<a id="metaplasmos.conversion.nodes.Quoted.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.LeadIn"></a>
+
+### *class* metaplasmos.conversion.nodes.LeadIn(children=<factory>, qualifier=None, qualifier_text=None)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Label that opens a paragraph, such as `Method` in `**Method.** We measure`.
+
+* **Parameters:**
+  * **children** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*Inline*](#metaplasmos.conversion.nodes.Inline) *]*) – Content of the label, without its final period.
+  * **qualifier** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Qualifier written in parentheses after the label, as its pattern selects it.
+  * **qualifier_text** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Whole text between the parentheses, as written.
+
+<a id="metaplasmos.conversion.nodes.LeadIn.children"></a>
+
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)]*
+
+<a id="metaplasmos.conversion.nodes.LeadIn.qualifier"></a>
+
+#### qualifier *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.nodes.LeadIn.qualifier_text"></a>
+
+#### qualifier_text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.nodes.LeadIn.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.CitationEntry"></a>
+
+### *class* metaplasmos.conversion.nodes.CitationEntry(key, locator=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One cited key, with its locator, such as `p. 12`, if any.
+
+<a id="metaplasmos.conversion.nodes.CitationEntry.key"></a>
+
+#### key *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.CitationEntry.locator"></a>
+
+#### locator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.nodes.Citation"></a>
+
+### *class* metaplasmos.conversion.nodes.Citation(entries=<factory>, bare=False)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Group of citations written in one pair of brackets, such as `[@doe2020; @roe2021]`.
+
+* **Parameters:**
+  * **entries** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*CitationEntry*](#metaplasmos.conversion.nodes.CitationEntry) *]*) – Cited keys in order.
+  * **bare** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether the source writes the keys without `@`, separated by commas, as
+    `[doe2020, roe2021]`.
+
+<a id="metaplasmos.conversion.nodes.Citation.entries"></a>
+
+#### entries *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[CitationEntry](#metaplasmos.conversion.nodes.CitationEntry)]*
+
+<a id="metaplasmos.conversion.nodes.Citation.bare"></a>
+
+#### bare *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+<a id="metaplasmos.conversion.nodes.Citation.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.CrossReference"></a>
+
+### *class* metaplasmos.conversion.nodes.CrossReference(label)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Reference to a label of the document, written `@label` with a configured prefix.
+
+<a id="metaplasmos.conversion.nodes.CrossReference.label"></a>
+
+#### label *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.CrossReference.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.Footnote"></a>
+
+### *class* metaplasmos.conversion.nodes.Footnote(children=<factory>, key='')
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Footnote placed at its reference, with the content of its definition.
+
+* **Parameters:**
+  * **children** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*Inline*](#metaplasmos.conversion.nodes.Inline) *]*) – Content of the definition.
+  * **key** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Key of the footnote in the source, such as `n` in `[^n]`; empty when no source names
+    it.
+
+<a id="metaplasmos.conversion.nodes.Footnote.children"></a>
+
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)]*
+
+<a id="metaplasmos.conversion.nodes.Footnote.key"></a>
+
+#### key *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+<a id="metaplasmos.conversion.nodes.Footnote.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.WikiLink"></a>
+
+### *class* metaplasmos.conversion.nodes.WikiLink(target, alias=None, identifier='', embed=False)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Wiki link, written `[[target]]` or `[[target|alias]]`.
+
+* **Parameters:**
+  * **target** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Target as written.
+  * **alias** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Text written after `|`, if any.
+  * **identifier** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Identifier derived from the target by the reader.
+  * **embed** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether the source embeds the target, as `![[target]]` does.
+
+<a id="metaplasmos.conversion.nodes.WikiLink.target"></a>
+
+#### target *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.WikiLink.alias"></a>
+
+#### alias *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.nodes.WikiLink.identifier"></a>
+
+#### identifier *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+<a id="metaplasmos.conversion.nodes.WikiLink.embed"></a>
+
+#### embed *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+<a id="metaplasmos.conversion.nodes.WikiLink.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.Document"></a>
+
+### *class* metaplasmos.conversion.nodes.Document(children=<factory>, title=None, front_matter=None, dropped_heading=None)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Root node, which holds the blocks of the document in order.
+
+* **Parameters:**
+  * **children** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*Node*](#metaplasmos.conversion.nodes.Node) *]*) – Blocks of the body.
+  * **title** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*Inline*](#metaplasmos.conversion.nodes.Inline) *]*  *|* *None*) – Content of the first heading of the source, which titles the document whether the
+    heading stays in the body or not; `None` for a source without a heading.
+  * **front_matter** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – YAML that opens the source, when the reader sets it apart from the body.
+  * **dropped_heading** ([*Section*](#metaplasmos.conversion.nodes.Section) *|* *None*) – First heading, when the reader removes it from the body; a writer of the source
+    format writes it back before the body.
+
+<a id="metaplasmos.conversion.nodes.Document.children"></a>
+
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Node](#metaplasmos.conversion.nodes.Node)]*
+
+<a id="metaplasmos.conversion.nodes.Document.title"></a>
+
+#### title *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.nodes.Document.front_matter"></a>
+
+#### front_matter *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.nodes.Document.dropped_heading"></a>
+
+#### dropped_heading *: [Section](#metaplasmos.conversion.nodes.Section) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.nodes.Document.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.Section"></a>
+
+### *class* metaplasmos.conversion.nodes.Section(level, title=<factory>, text='', identifier='')
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Heading of a section.
+
+* **Parameters:**
+  * **level** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Level of the heading relative to the anchor of the reader, from 1 for the top section.
+  * **title** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*Inline*](#metaplasmos.conversion.nodes.Inline) *]*) – Content of the heading.
+  * **text** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Heading as written in the source, by which a writer selects the environment that
+    replaces the heading.
+  * **identifier** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Identifier derived from the heading text by the reader, from which a writer derives
+    the label of the heading.
+
+<a id="metaplasmos.conversion.nodes.Section.level"></a>
 
 #### level *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
-<a id="loretex.conversion.nodes.Section.title"></a>
+<a id="metaplasmos.conversion.nodes.Section.title"></a>
 
-#### title *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+#### title *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)]*
 
-<a id="loretex.conversion.nodes.Section.accept"></a>
+<a id="metaplasmos.conversion.nodes.Section.text"></a>
 
-#### accept(visitor)
+#### text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
-Accept a visitor for transformation.
+<a id="metaplasmos.conversion.nodes.Section.identifier"></a>
 
-* **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
-* **Returns:**
-  Transformed output (typically LaTeX).
-* **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+#### identifier *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
-<a id="loretex.conversion.nodes.Paragraph"></a>
-
-### *class* loretex.conversion.nodes.Paragraph(content)
-
-Bases: [`Node`](#loretex.conversion.nodes.Node)
-
-Paragraph containing plain text.
-
-<a id="loretex.conversion.nodes.Paragraph.content"></a>
-
-#### content *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-<a id="loretex.conversion.nodes.Paragraph.accept"></a>
+<a id="metaplasmos.conversion.nodes.Section.accept"></a>
 
 #### accept(visitor)
 
-Accept a visitor for transformation.
+Dispatch the node to the visit method of its class.
 
 * **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
 * **Returns:**
-  Transformed output (typically LaTeX).
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
 * **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+  T
 
-<a id="loretex.conversion.nodes.List"></a>
+<a id="metaplasmos.conversion.nodes.Paragraph"></a>
 
-### *class* loretex.conversion.nodes.List(ordered, items=<factory>)
+### *class* metaplasmos.conversion.nodes.Paragraph(children=<factory>)
 
-Bases: [`Node`](#loretex.conversion.nodes.Node)
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
 
-List node (ordered or unordered).
+Paragraph, which holds inline content.
 
-<a id="loretex.conversion.nodes.List.ordered"></a>
+<a id="metaplasmos.conversion.nodes.Paragraph.children"></a>
+
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)]*
+
+<a id="metaplasmos.conversion.nodes.Paragraph.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.List"></a>
+
+### *class* metaplasmos.conversion.nodes.List(ordered, items=<factory>)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Ordered or unordered list.
+
+<a id="metaplasmos.conversion.nodes.List.ordered"></a>
 
 #### ordered *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
 
-<a id="loretex.conversion.nodes.List.items"></a>
+<a id="metaplasmos.conversion.nodes.List.items"></a>
 
-#### items *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[ListItem](#loretex.conversion.nodes.ListItem)]*
+#### items *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[ListItem](#metaplasmos.conversion.nodes.ListItem)]*
 
-<a id="loretex.conversion.nodes.List.accept"></a>
-
-#### accept(visitor)
-
-Accept a visitor for transformation.
-
-* **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
-* **Returns:**
-  Transformed output (typically LaTeX).
-* **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-<a id="loretex.conversion.nodes.ListItem"></a>
-
-### *class* loretex.conversion.nodes.ListItem(content=<factory>)
-
-Bases: [`Node`](#loretex.conversion.nodes.Node)
-
-Individual list item.
-
-<a id="loretex.conversion.nodes.ListItem.content"></a>
-
-#### content *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Node](#loretex.conversion.nodes.Node)]*
-
-<a id="loretex.conversion.nodes.ListItem.accept"></a>
+<a id="metaplasmos.conversion.nodes.List.accept"></a>
 
 #### accept(visitor)
 
-Accept a visitor for transformation.
+Dispatch the node to the visit method of its class.
 
 * **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
 * **Returns:**
-  Transformed output (typically LaTeX).
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
 * **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+  T
 
-<a id="loretex.conversion.nodes.CodeBlock"></a>
+<a id="metaplasmos.conversion.nodes.ListItem"></a>
 
-### *class* loretex.conversion.nodes.CodeBlock(language, content)
+### *class* metaplasmos.conversion.nodes.ListItem(content=<factory>)
 
-Bases: [`Node`](#loretex.conversion.nodes.Node)
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Item of a list, which holds blocks.
+
+<a id="metaplasmos.conversion.nodes.ListItem.content"></a>
+
+#### content *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Node](#metaplasmos.conversion.nodes.Node)]*
+
+<a id="metaplasmos.conversion.nodes.ListItem.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.CodeBlock"></a>
+
+### *class* metaplasmos.conversion.nodes.CodeBlock(language, content)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
 
 Fenced code block.
 
-<a id="loretex.conversion.nodes.CodeBlock.language"></a>
+<a id="metaplasmos.conversion.nodes.CodeBlock.language"></a>
 
 #### language *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.conversion.nodes.CodeBlock.content"></a>
+<a id="metaplasmos.conversion.nodes.CodeBlock.content"></a>
 
 #### content *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
-<a id="loretex.conversion.nodes.CodeBlock.accept"></a>
+<a id="metaplasmos.conversion.nodes.CodeBlock.accept"></a>
 
 #### accept(visitor)
 
-Accept a visitor for transformation.
+Dispatch the node to the visit method of its class.
 
 * **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
 * **Returns:**
-  Transformed output (typically LaTeX).
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
 * **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+  T
 
-<a id="loretex.conversion.nodes.HorizontalRule"></a>
+<a id="metaplasmos.conversion.nodes.BlockQuote"></a>
 
-### *class* loretex.conversion.nodes.HorizontalRule
+### *class* metaplasmos.conversion.nodes.BlockQuote(children=<factory>)
 
-Bases: [`Node`](#loretex.conversion.nodes.Node)
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
 
-Horizontal rule block.
+Quotation that is not a callout, which holds blocks.
 
-<a id="loretex.conversion.nodes.HorizontalRule.accept"></a>
+<a id="metaplasmos.conversion.nodes.BlockQuote.children"></a>
+
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Node](#metaplasmos.conversion.nodes.Node)]*
+
+<a id="metaplasmos.conversion.nodes.BlockQuote.accept"></a>
 
 #### accept(visitor)
 
-Accept a visitor for transformation.
+Dispatch the node to the visit method of its class.
 
 * **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
 * **Returns:**
-  Transformed output (typically LaTeX).
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
 * **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+  T
 
-<a id="loretex.conversion.nodes.MathBlock"></a>
+<a id="metaplasmos.conversion.nodes.RawBlock"></a>
 
-### *class* loretex.conversion.nodes.MathBlock(content, label=None, paragraph_break_before=True, paragraph_break_after=True)
+### *class* metaplasmos.conversion.nodes.RawBlock(format, text)
 
-Bases: [`Node`](#loretex.conversion.nodes.Node)
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
 
-Block math expression.
+Block written directly in an output format, which a writer of that format keeps.
 
-<a id="loretex.conversion.nodes.MathBlock.content"></a>
+* **Parameters:**
+  * **format** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Output format of the content, such as `"tex"`.
+  * **text** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Content as written.
+
+<a id="metaplasmos.conversion.nodes.RawBlock.format"></a>
+
+#### format *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.RawBlock.text"></a>
+
+#### text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.nodes.RawBlock.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.HorizontalRule"></a>
+
+### *class* metaplasmos.conversion.nodes.HorizontalRule
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Horizontal rule.
+
+<a id="metaplasmos.conversion.nodes.HorizontalRule.accept"></a>
+
+#### accept(visitor)
+
+Dispatch the node to the visit method of its class.
+
+* **Parameters:**
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
+* **Returns:**
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
+* **Return type:**
+  T
+
+<a id="metaplasmos.conversion.nodes.MathBlock"></a>
+
+### *class* metaplasmos.conversion.nodes.MathBlock(content, label=None, paragraph_break_before=True, paragraph_break_after=True)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Display equation, with its label and the paragraph boundaries around it.
+
+<a id="metaplasmos.conversion.nodes.MathBlock.content"></a>
 
 #### content *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
-<a id="loretex.conversion.nodes.MathBlock.label"></a>
+<a id="metaplasmos.conversion.nodes.MathBlock.label"></a>
 
 #### label *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-<a id="loretex.conversion.nodes.MathBlock.paragraph_break_before"></a>
+<a id="metaplasmos.conversion.nodes.MathBlock.paragraph_break_before"></a>
 
 #### paragraph_break_before *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-<a id="loretex.conversion.nodes.MathBlock.paragraph_break_after"></a>
+<a id="metaplasmos.conversion.nodes.MathBlock.paragraph_break_after"></a>
 
 #### paragraph_break_after *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-<a id="loretex.conversion.nodes.MathBlock.accept"></a>
+<a id="metaplasmos.conversion.nodes.MathBlock.accept"></a>
 
 #### accept(visitor)
 
-Accept a visitor for transformation.
+Dispatch the node to the visit method of its class.
 
 * **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
 * **Returns:**
-  Transformed output (typically LaTeX).
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
 * **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+  T
 
-<a id="loretex.conversion.nodes.Callout"></a>
+<a id="metaplasmos.conversion.nodes.Callout"></a>
 
-### *class* loretex.conversion.nodes.Callout(callout_type, title, children=<factory>)
+### *class* metaplasmos.conversion.nodes.Callout(callout_type, title, children=<factory>)
 
-Bases: [`Node`](#loretex.conversion.nodes.Node)
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
 
 Callout block with an optional title.
 
-<a id="loretex.conversion.nodes.Callout.callout_type"></a>
+<a id="metaplasmos.conversion.nodes.Callout.callout_type"></a>
 
 #### callout_type *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
-<a id="loretex.conversion.nodes.Callout.title"></a>
+<a id="metaplasmos.conversion.nodes.Callout.title"></a>
 
-#### title *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+#### title *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)] | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="loretex.conversion.nodes.Callout.children"></a>
+<a id="metaplasmos.conversion.nodes.Callout.children"></a>
 
-#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Node](#loretex.conversion.nodes.Node)]*
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Node](#metaplasmos.conversion.nodes.Node)]*
 
-<a id="loretex.conversion.nodes.Callout.accept"></a>
+<a id="metaplasmos.conversion.nodes.Callout.accept"></a>
 
 #### accept(visitor)
 
-Accept a visitor for transformation.
+Dispatch the node to the visit method of its class.
 
 * **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
 * **Returns:**
-  Transformed output (typically LaTeX).
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
 * **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+  T
 
-<a id="loretex.conversion.nodes.Image"></a>
+<a id="metaplasmos.conversion.nodes.Image"></a>
 
-### *class* loretex.conversion.nodes.Image(source_path, width_px)
+### *class* metaplasmos.conversion.nodes.Image(source_path, width_px)
 
-Bases: [`Node`](#loretex.conversion.nodes.Node)
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
 
-HTML image tag converted to LaTeX includegraphics.
+Image written as an HTML tag, as a block or inside a paragraph.
 
-<a id="loretex.conversion.nodes.Image.source_path"></a>
+<a id="metaplasmos.conversion.nodes.Image.source_path"></a>
 
 #### source_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
-<a id="loretex.conversion.nodes.Image.width_px"></a>
+<a id="metaplasmos.conversion.nodes.Image.width_px"></a>
 
 #### width_px *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
-<a id="loretex.conversion.nodes.Image.accept"></a>
+<a id="metaplasmos.conversion.nodes.Image.accept"></a>
 
 #### accept(visitor)
 
-Accept a visitor for transformation.
+Dispatch the node to the visit method of its class.
 
 * **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
 * **Returns:**
-  Transformed output (typically LaTeX).
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
 * **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+  T
 
-<a id="loretex.conversion.nodes.Table"></a>
+<a id="metaplasmos.conversion.nodes.TableCell"></a>
 
-### *class* loretex.conversion.nodes.Table(alignments, header, rows)
+### *class* metaplasmos.conversion.nodes.TableCell(children=<factory>, col_span=1, row_span=1)
 
-Bases: [`Node`](#loretex.conversion.nodes.Node)
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Table with header and body rows.
+Cell of a table, with the numbers of columns and of rows that it spans.
 
-<a id="loretex.conversion.nodes.Table.alignments"></a>
+<a id="metaplasmos.conversion.nodes.TableCell.children"></a>
+
+#### children *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Text](#metaplasmos.conversion.nodes.Text) | [RawInline](#metaplasmos.conversion.nodes.RawInline) | [Code](#metaplasmos.conversion.nodes.Code) | [Math](#metaplasmos.conversion.nodes.Math) | [LineBreak](#metaplasmos.conversion.nodes.LineBreak) | [Strong](#metaplasmos.conversion.nodes.Strong) | [Emphasis](#metaplasmos.conversion.nodes.Emphasis) | [MarkedSpan](#metaplasmos.conversion.nodes.MarkedSpan) | [Link](#metaplasmos.conversion.nodes.Link) | [Citation](#metaplasmos.conversion.nodes.Citation) | [CrossReference](#metaplasmos.conversion.nodes.CrossReference) | [Footnote](#metaplasmos.conversion.nodes.Footnote) | [WikiLink](#metaplasmos.conversion.nodes.WikiLink) | [Image](#metaplasmos.conversion.nodes.Image) | [Quoted](#metaplasmos.conversion.nodes.Quoted) | [LeadIn](#metaplasmos.conversion.nodes.LeadIn)]*
+
+<a id="metaplasmos.conversion.nodes.TableCell.col_span"></a>
+
+#### col_span *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 1*
+
+<a id="metaplasmos.conversion.nodes.TableCell.row_span"></a>
+
+#### row_span *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 1*
+
+<a id="metaplasmos.conversion.nodes.Table"></a>
+
+### *class* metaplasmos.conversion.nodes.Table(alignments, header, rows)
+
+Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
+
+Table with a header row and body rows.
+
+<a id="metaplasmos.conversion.nodes.Table.alignments"></a>
 
 #### alignments *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
-<a id="loretex.conversion.nodes.Table.header"></a>
+<a id="metaplasmos.conversion.nodes.Table.header"></a>
 
-#### header *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+#### header *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[TableCell](#metaplasmos.conversion.nodes.TableCell)]*
 
-<a id="loretex.conversion.nodes.Table.rows"></a>
+<a id="metaplasmos.conversion.nodes.Table.rows"></a>
 
-#### rows *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]]*
+#### rows *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[[TableCell](#metaplasmos.conversion.nodes.TableCell)]]*
 
-<a id="loretex.conversion.nodes.Table.accept"></a>
+<a id="metaplasmos.conversion.nodes.Table.accept"></a>
 
 #### accept(visitor)
 
-Accept a visitor for transformation.
+Dispatch the node to the visit method of its class.
 
 * **Parameters:**
-  **visitor** ([*NodeVisitor*](#loretex.conversion.nodes.NodeVisitor)) – Visitor implementing transformation logic.
+  **visitor** ([*NodeVisitor*](#metaplasmos.conversion.nodes.NodeVisitor) *[**T* *]*) – Visitor that implements one method per node class.
 * **Returns:**
-  Transformed output (typically LaTeX).
+  Value returned by the visit method, such as LaTeX for a LaTeX writer.
 * **Return type:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+  T
 
-<a id="loretex.conversion.nodes.NodeVisitor"></a>
+<a id="metaplasmos.conversion.nodes.Inline"></a>
 
-### *class* loretex.conversion.nodes.NodeVisitor
+### metaplasmos.conversion.nodes.Inline
 
-Bases: [`ABC`](https://docs.python.org/3/library/abc.html#abc.ABC)
+Node admitted in the content of a block.
 
-Abstract visitor for traversing and transforming AST.
+alias of [`Text`](#metaplasmos.conversion.nodes.Text) | [`RawInline`](#metaplasmos.conversion.nodes.RawInline) | [`Code`](#metaplasmos.conversion.nodes.Code) | [`Math`](#metaplasmos.conversion.nodes.Math) | [`LineBreak`](#metaplasmos.conversion.nodes.LineBreak) | [`Strong`](#metaplasmos.conversion.nodes.Strong) | [`Emphasis`](#metaplasmos.conversion.nodes.Emphasis) | [`MarkedSpan`](#metaplasmos.conversion.nodes.MarkedSpan) | [`Link`](#metaplasmos.conversion.nodes.Link) | [`Citation`](#metaplasmos.conversion.nodes.Citation) | [`CrossReference`](#metaplasmos.conversion.nodes.CrossReference) | [`Footnote`](#metaplasmos.conversion.nodes.Footnote) | [`WikiLink`](#metaplasmos.conversion.nodes.WikiLink) | [`Image`](#metaplasmos.conversion.nodes.Image) | [`Quoted`](#metaplasmos.conversion.nodes.Quoted) | [`LeadIn`](#metaplasmos.conversion.nodes.LeadIn)
 
-Implementations should provide concrete visit methods for each node type.
+<a id="metaplasmos.conversion.nodes.NodeVisitor"></a>
 
-<a id="loretex.conversion.nodes.NodeVisitor.visit_document"></a>
+### *class* metaplasmos.conversion.nodes.NodeVisitor
+
+Bases: [`ABC`](https://docs.python.org/3/library/abc.html#abc.ABC), [`Generic`](https://docs.python.org/3/library/typing.html#typing.Generic)[`T`]
+
+Visitor with one method per node class, each returning a value of type `T`.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_document"></a>
 
 #### *abstractmethod* visit_document(node)
 
-Visit document node.
+Visit a document.
 
-<a id="loretex.conversion.nodes.NodeVisitor.visit_section"></a>
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_section"></a>
 
 #### *abstractmethod* visit_section(node)
 
-Visit section node.
+Visit a heading.
 
-<a id="loretex.conversion.nodes.NodeVisitor.visit_paragraph"></a>
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_paragraph"></a>
 
 #### *abstractmethod* visit_paragraph(node)
 
-Visit paragraph node.
+Visit a paragraph.
 
-<a id="loretex.conversion.nodes.NodeVisitor.visit_list"></a>
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_list"></a>
 
 #### *abstractmethod* visit_list(node)
 
-Visit list node.
+Visit a list.
 
-<a id="loretex.conversion.nodes.NodeVisitor.visit_list_item"></a>
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_list_item"></a>
 
 #### *abstractmethod* visit_list_item(node)
 
-Visit list item node.
+Visit a list item.
 
-<a id="loretex.conversion.nodes.NodeVisitor.visit_code_block"></a>
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_code_block"></a>
 
 #### *abstractmethod* visit_code_block(node)
 
-Visit code block node.
+Visit a code block.
 
-<a id="loretex.conversion.nodes.NodeVisitor.visit_horizontal_rule"></a>
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_block_quote"></a>
+
+#### *abstractmethod* visit_block_quote(node)
+
+Visit a quotation.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_raw_block"></a>
+
+#### *abstractmethod* visit_raw_block(node)
+
+Visit a raw block.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_horizontal_rule"></a>
 
 #### *abstractmethod* visit_horizontal_rule(node)
 
-Visit horizontal rule node.
+Visit a horizontal rule.
 
-<a id="loretex.conversion.nodes.NodeVisitor.visit_math_block"></a>
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_math_block"></a>
 
 #### *abstractmethod* visit_math_block(node)
 
-Visit math block node.
+Visit a display equation.
 
-<a id="loretex.conversion.nodes.NodeVisitor.visit_callout"></a>
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_callout"></a>
 
 #### *abstractmethod* visit_callout(node)
 
-Visit callout node.
+Visit a callout.
 
-<a id="loretex.conversion.nodes.NodeVisitor.visit_image"></a>
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_image"></a>
 
 #### *abstractmethod* visit_image(node)
 
-Visit image node.
+Visit an image.
 
-<a id="loretex.conversion.nodes.NodeVisitor.visit_table"></a>
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_table"></a>
 
 #### *abstractmethod* visit_table(node)
 
-Visit table node.
+Visit a table.
 
-<a id="module-loretex.conversion.parser"></a>
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_text"></a>
+
+#### *abstractmethod* visit_text(node)
+
+Visit literal text.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_raw_inline"></a>
+
+#### *abstractmethod* visit_raw_inline(node)
+
+Visit raw content of an output format.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_code"></a>
+
+#### *abstractmethod* visit_code(node)
+
+Visit inline code.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_math"></a>
+
+#### *abstractmethod* visit_math(node)
+
+Visit an inline equation.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_line_break"></a>
+
+#### *abstractmethod* visit_line_break(node)
+
+Visit a line break.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_strong"></a>
+
+#### *abstractmethod* visit_strong(node)
+
+Visit strong emphasis.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_emphasis"></a>
+
+#### *abstractmethod* visit_emphasis(node)
+
+Visit emphasis.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_marked_span"></a>
+
+#### *abstractmethod* visit_marked_span(node)
+
+Visit a marked span.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_link"></a>
+
+#### *abstractmethod* visit_link(node)
+
+Visit a link.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_citation"></a>
+
+#### *abstractmethod* visit_citation(node)
+
+Visit a citation group.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_cross_reference"></a>
+
+#### *abstractmethod* visit_cross_reference(node)
+
+Visit a cross-reference.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_footnote"></a>
+
+#### *abstractmethod* visit_footnote(node)
+
+Visit a footnote.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_wiki_link"></a>
+
+#### *abstractmethod* visit_wiki_link(node)
+
+Visit a wiki link.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_quoted"></a>
+
+#### *abstractmethod* visit_quoted(node)
+
+Visit a quotation inside a paragraph.
+
+<a id="metaplasmos.conversion.nodes.NodeVisitor.visit_lead_in"></a>
+
+#### *abstractmethod* visit_lead_in(node)
+
+Visit the lead-in of a paragraph.
+
+<a id="module-metaplasmos.conversion.parser"></a>
 
 <a id="parser"></a>
 
 ## Parser
 
-Markdown parser producing an AST for conversion.
+Reading of Markdown blocks into the document model.
 
-<a id="loretex.conversion.parser.MarkdownParser"></a>
+[`MarkdownParser`](#metaplasmos.conversion.parser.MarkdownParser) reads the blocks of a source over views of its lines, which keep their
+source offsets inside every container. Merismos segments the whole source first, under the
+contract `merismos:span-kinds@1`, and its regions decide the block kinds that it defines: the
+front matter, the headings, the fenced and indented code, the display formulas and the
+quotations, callouts included. The parser reads the other blocks itself: the lists, the tables,
+the horizontal rules, the image lines and the paragraphs. The inline reader then reads the text of
+each block from the regions of Merismos that lie in its lines.
 
-### *class* loretex.conversion.parser.MarkdownParser
+<a id="metaplasmos.conversion.parser.BLOCK_KINDS"></a>
+
+### metaplasmos.conversion.parser.BLOCK_KINDS *= frozenset({'fenced-code', 'heading', 'indented-code', 'quotation'})*
+
+Kinds of the Merismos regions that open a block wherever they start a line.
+
+<a id="metaplasmos.conversion.parser.MarkdownParser"></a>
+
+### *class* metaplasmos.conversion.parser.MarkdownParser
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Parse Markdown text into an AST.
+Read Markdown blocks into the document model; an `InlineParser` reads their text.
 
-<a id="loretex.conversion.parser.MarkdownParser.parse"></a>
+<a id="metaplasmos.conversion.parser.MarkdownParser.parse"></a>
 
-#### parse(source)
+#### parse(source, settings=None)
 
-Parse Markdown source into AST.
+Read a Markdown source into a document.
 
 * **Parameters:**
-  **source** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Raw Markdown source.
+  * **source** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Markdown source.
+  * **settings** ([*ReadConfig*](#metaplasmos.conversion.read_config.ReadConfig) *,* *optional*) – Settings of the reader; the default reads with the default settings.
 * **Returns:**
-  Parsed document node.
+  Document that holds the blocks of the source, titled by its first heading.
 * **Return type:**
-  [Document](#loretex.conversion.nodes.Document)
+  [Document](#metaplasmos.conversion.nodes.Document)
 
-<a id="module-loretex.conversion.registry"></a>
+<a id="module-metaplasmos.conversion.read_config"></a>
+
+<a id="read-config"></a>
+
+## Read Config
+
+Settings of the Markdown reader: the block `read` of a specification.
+
+Each group of [`ReadConfig`](#metaplasmos.conversion.read_config.ReadConfig) changes how the reader builds the document model from the
+source, whatever the writer that receives the model. The settings that fix the output of the
+LaTeX writer live in [`metaplasmos.conversion.latex_config`](#module-metaplasmos.conversion.latex_config).
+
+<a id="metaplasmos.conversion.read_config.ParsingConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ParsingConfig(strip_yaml_front_matter=False)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Treatment of the source before the blocks are read.
+
+<a id="metaplasmos.conversion.read_config.ParsingConfig.strip_yaml_front_matter"></a>
+
+#### strip_yaml_front_matter *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+<a id="metaplasmos.conversion.read_config.ReadHeadingConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadHeadingConfig(anchor_level=1, drop_first_heading=False)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Projection of the headings of one source into the model of one chapter.
+
+* **Parameters:**
+  * **anchor_level** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Level of the source heading that becomes level 1 of the model; a heading above it
+    also becomes level 1.
+  * **drop_first_heading** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether the first heading leaves the body. The first heading stays the title of the
+    document in both cases.
+
+<a id="metaplasmos.conversion.read_config.ReadHeadingConfig.anchor_level"></a>
+
+#### anchor_level *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 1*
+
+<a id="metaplasmos.conversion.read_config.ReadHeadingConfig.drop_first_heading"></a>
+
+#### drop_first_heading *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+<a id="metaplasmos.conversion.read_config.ReadHeadingConfig.relative_level"></a>
+
+#### relative_level(source_level)
+
+Return the level of a heading relative to the anchor, from 1.
+
+<a id="metaplasmos.conversion.read_config.ReadInlineConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadInlineConfig(marked_spans=<factory>, straight_quotes=False)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Markers of the marked spans, and the reading of straight double quotes.
+
+* **Parameters:**
+  * **marked_spans** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Marker of each marked span, by the name under which a writer renders the span.
+  * **straight_quotes** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether a text between two straight double quotes, `"text"`, is a quotation.
+
+<a id="metaplasmos.conversion.read_config.ReadInlineConfig.marked_spans"></a>
+
+#### marked_spans *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+<a id="metaplasmos.conversion.read_config.ReadInlineConfig.straight_quotes"></a>
+
+#### straight_quotes *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+<a id="metaplasmos.conversion.read_config.ReadParagraphConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadParagraphConfig(lead_ins=False, lead_in_qualifiers=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Reading of the lead-in that opens a paragraph.
+
+* **Parameters:**
+  * **lead_ins** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether strong emphasis that opens a paragraph is the lead-in of the paragraph, such as
+    `**Method.** We measure`; a final period, inside or after the emphasis, belongs to the
+    lead-in.
+  * **lead_in_qualifiers** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,*  *...* *]*) – Regular expressions of a qualifier written in parentheses after a lead-in, such as
+    `draft` in `**Method** (draft).`; each pattern matches the whole text between the
+    parentheses, and its first group, if any, is the qualifier.
+
+<a id="metaplasmos.conversion.read_config.ReadParagraphConfig.lead_ins"></a>
+
+#### lead_ins *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+<a id="metaplasmos.conversion.read_config.ReadParagraphConfig.lead_in_qualifiers"></a>
+
+#### lead_in_qualifiers *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+<a id="metaplasmos.conversion.read_config.ReadCitationConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadCitationConfig(bare_key_pattern=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Reading of citation keys written in brackets without `@`, such as `[doe2020]`.
+
+<a id="metaplasmos.conversion.read_config.ReadCitationConfig.bare_key_pattern"></a>
+
+#### bare_key_pattern *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.read_config.ReadCrossReferenceConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadCrossReferenceConfig(prefixes=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Prefixes of the labels that a cross-reference `@prefix:name` may target.
+
+<a id="metaplasmos.conversion.read_config.ReadCrossReferenceConfig.prefixes"></a>
+
+#### prefixes *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+<a id="metaplasmos.conversion.read_config.ReadCodeBlockConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadCodeBlockConfig(raw_tex_languages=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Languages whose fenced code blocks hold raw TeX instead of code.
+
+<a id="metaplasmos.conversion.read_config.ReadCodeBlockConfig.raw_tex_languages"></a>
+
+#### raw_tex_languages *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+<a id="metaplasmos.conversion.read_config.ReadCodeBlockConfig.is_raw_tex"></a>
+
+#### is_raw_tex(language)
+
+Return whether the code block of a language holds raw TeX, ignoring case.
+
+<a id="metaplasmos.conversion.read_config.ReadLabelConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadLabelConfig(label_separator='-')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Separator of the identifiers derived from heading texts and internal link targets.
+
+<a id="metaplasmos.conversion.read_config.ReadLabelConfig.label_separator"></a>
+
+#### label_separator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '-'*
+
+<a id="metaplasmos.conversion.read_config.ReadWikiLinkConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadWikiLinkConfig(label_separator='-')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Separator of the identifiers derived from the targets of wiki links.
+
+<a id="metaplasmos.conversion.read_config.ReadWikiLinkConfig.label_separator"></a>
+
+#### label_separator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '-'*
+
+<a id="metaplasmos.conversion.read_config.ReadConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadConfig(parsing=<factory>, headings=<factory>, paragraphs=<factory>, inline=<factory>, citations=<factory>, cross_references=<factory>, code_blocks=<factory>, labels=<factory>, wiki_links=<factory>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Settings of the Markdown reader.
+
+<a id="metaplasmos.conversion.read_config.ReadConfig.parsing"></a>
+
+#### parsing *: [ParsingConfig](#metaplasmos.conversion.read_config.ParsingConfig)*
+
+<a id="metaplasmos.conversion.read_config.ReadConfig.headings"></a>
+
+#### headings *: [ReadHeadingConfig](#metaplasmos.conversion.read_config.ReadHeadingConfig)*
+
+<a id="metaplasmos.conversion.read_config.ReadConfig.paragraphs"></a>
+
+#### paragraphs *: [ReadParagraphConfig](#metaplasmos.conversion.read_config.ReadParagraphConfig)*
+
+<a id="metaplasmos.conversion.read_config.ReadConfig.inline"></a>
+
+#### inline *: [ReadInlineConfig](#metaplasmos.conversion.read_config.ReadInlineConfig)*
+
+<a id="metaplasmos.conversion.read_config.ReadConfig.citations"></a>
+
+#### citations *: [ReadCitationConfig](#metaplasmos.conversion.read_config.ReadCitationConfig)*
+
+<a id="metaplasmos.conversion.read_config.ReadConfig.cross_references"></a>
+
+#### cross_references *: [ReadCrossReferenceConfig](#metaplasmos.conversion.read_config.ReadCrossReferenceConfig)*
+
+<a id="metaplasmos.conversion.read_config.ReadConfig.code_blocks"></a>
+
+#### code_blocks *: [ReadCodeBlockConfig](#metaplasmos.conversion.read_config.ReadCodeBlockConfig)*
+
+<a id="metaplasmos.conversion.read_config.ReadConfig.labels"></a>
+
+#### labels *: [ReadLabelConfig](#metaplasmos.conversion.read_config.ReadLabelConfig)*
+
+<a id="metaplasmos.conversion.read_config.ReadConfig.wiki_links"></a>
+
+#### wiki_links *: [ReadWikiLinkConfig](#metaplasmos.conversion.read_config.ReadWikiLinkConfig)*
+
+<a id="metaplasmos.conversion.read_config.ReadConfig.from_dict"></a>
+
+#### *classmethod* from_dict(data, context='read')
+
+Read the block `read`, where an absent key keeps its default.
+
+* **Raises:**
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the block holds an unknown key, or if two marked spans share a marker.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If a value has the wrong type.
+
+<a id="metaplasmos.conversion.read_config.ReadConfig.to_dict"></a>
+
+#### to_dict()
+
+Write the settings as the plain values of the block `read`.
+
+<a id="module-metaplasmos.conversion.registry"></a>
 
 <a id="registry"></a>
 
@@ -1436,18 +2768,18 @@ Parse Markdown source into AST.
 Registry for conversion transforms.
 
 The module-level `_TRANSFORMS` dict acts as the default global registry.
-Use [`clear_transforms()`](#loretex.conversion.registry.clear_transforms) (or [`snapshot_transforms()`](#loretex.conversion.registry.snapshot_transforms) /
-[`restore_transforms()`](#loretex.conversion.registry.restore_transforms)) for test isolation and lifecycle control.
+Use [`clear_transforms()`](#metaplasmos.conversion.registry.clear_transforms) (or [`snapshot_transforms()`](#metaplasmos.conversion.registry.snapshot_transforms) /
+[`restore_transforms()`](#metaplasmos.conversion.registry.restore_transforms)) for test isolation and lifecycle control.
 
-<a id="loretex.conversion.registry.TransformRegistry"></a>
+<a id="metaplasmos.conversion.registry.TransformRegistry"></a>
 
-### *class* loretex.conversion.registry.TransformRegistry(transforms=None)
+### *class* metaplasmos.conversion.registry.TransformRegistry(transforms=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Explicit registry for named AST transforms.
 
-<a id="loretex.conversion.registry.TransformRegistry.register"></a>
+<a id="metaplasmos.conversion.registry.TransformRegistry.register"></a>
 
 #### register(name, transform, \*, overwrite=False)
 
@@ -1456,7 +2788,7 @@ Store a transform under a name.
 * **Raises:**
   [**KeyError**](https://docs.python.org/3/builtins/exceptions.html#KeyError) – If the name is registered and overwrite is false.
 
-<a id="loretex.conversion.registry.TransformRegistry.get"></a>
+<a id="metaplasmos.conversion.registry.TransformRegistry.get"></a>
 
 #### get(name)
 
@@ -1465,89 +2797,89 @@ Return the transform registered under a name.
 * **Raises:**
   [**KeyError**](https://docs.python.org/3/builtins/exceptions.html#KeyError) – If the name is not registered.
 
-<a id="loretex.conversion.registry.TransformRegistry.list"></a>
+<a id="metaplasmos.conversion.registry.TransformRegistry.list"></a>
 
 #### list()
 
 Return the registered names in alphabetical order.
 
-<a id="loretex.conversion.registry.TransformRegistry.resolve"></a>
+<a id="metaplasmos.conversion.registry.TransformRegistry.resolve"></a>
 
 #### resolve(names)
 
 Return the transforms of several names, in the order of the names.
 
-<a id="loretex.conversion.registry.TransformRegistry.clear"></a>
+<a id="metaplasmos.conversion.registry.TransformRegistry.clear"></a>
 
 #### clear()
 
 Remove every registered transform.
 
-<a id="loretex.conversion.registry.TransformRegistry.snapshot"></a>
+<a id="metaplasmos.conversion.registry.TransformRegistry.snapshot"></a>
 
 #### snapshot()
 
 Return a shallow copy of the registered transforms.
 
-<a id="loretex.conversion.registry.TransformRegistry.restore"></a>
+<a id="metaplasmos.conversion.registry.TransformRegistry.restore"></a>
 
 #### restore(snapshot)
 
 Replace the registered transforms with those of a snapshot.
 
-<a id="loretex.conversion.registry.register_transform"></a>
+<a id="metaplasmos.conversion.registry.register_transform"></a>
 
-### loretex.conversion.registry.register_transform(name, transform, \*, overwrite=False)
+### metaplasmos.conversion.registry.register_transform(name, transform, \*, overwrite=False)
 
 Register a transform by name.
 
-<a id="loretex.conversion.registry.get_transform"></a>
+<a id="metaplasmos.conversion.registry.get_transform"></a>
 
-### loretex.conversion.registry.get_transform(name)
+### metaplasmos.conversion.registry.get_transform(name)
 
 Retrieve a transform by name.
 
-<a id="loretex.conversion.registry.list_transforms"></a>
+<a id="metaplasmos.conversion.registry.list_transforms"></a>
 
-### loretex.conversion.registry.list_transforms()
+### metaplasmos.conversion.registry.list_transforms()
 
 List registered transform names.
 
-<a id="loretex.conversion.registry.resolve_transforms"></a>
+<a id="metaplasmos.conversion.registry.resolve_transforms"></a>
 
-### loretex.conversion.registry.resolve_transforms(names)
+### metaplasmos.conversion.registry.resolve_transforms(names)
 
 Resolve names into transform callables.
 
-<a id="loretex.conversion.registry.clear_transforms"></a>
+<a id="metaplasmos.conversion.registry.clear_transforms"></a>
 
-### loretex.conversion.registry.clear_transforms()
+### metaplasmos.conversion.registry.clear_transforms()
 
 Remove all registered transforms.
 
 Useful in test teardown to prevent cross-test pollution.
 
-<a id="loretex.conversion.registry.snapshot_transforms"></a>
+<a id="metaplasmos.conversion.registry.snapshot_transforms"></a>
 
-### loretex.conversion.registry.snapshot_transforms()
+### metaplasmos.conversion.registry.snapshot_transforms()
 
 Return a shallow copy of the current registry.
 
-Pair with [`restore_transforms()`](#loretex.conversion.registry.restore_transforms) for save/restore semantics in tests.
+Pair with [`restore_transforms()`](#metaplasmos.conversion.registry.restore_transforms) for save/restore semantics in tests.
 
-<a id="loretex.conversion.registry.restore_transforms"></a>
+<a id="metaplasmos.conversion.registry.restore_transforms"></a>
 
-### loretex.conversion.registry.restore_transforms(snapshot)
+### metaplasmos.conversion.registry.restore_transforms(snapshot)
 
 Replace the global registry with a previous snapshot.
 
-<a id="loretex.conversion.registry.get_default_registry"></a>
+<a id="metaplasmos.conversion.registry.get_default_registry"></a>
 
-### loretex.conversion.registry.get_default_registry()
+### metaplasmos.conversion.registry.get_default_registry()
 
 Return the process-local default transform registry.
 
-<a id="module-loretex.conversion.transforms"></a>
+<a id="module-metaplasmos.conversion.transforms"></a>
 
 <a id="transforms"></a>
 
@@ -1555,16 +2887,16 @@ Return the process-local default transform registry.
 
 Transformation pipeline for AST manipulation.
 
-<a id="loretex.conversion.transforms.Transform"></a>
+<a id="metaplasmos.conversion.transforms.Transform"></a>
 
-### *class* loretex.conversion.transforms.Transform(\*args, \*\*kwargs)
+### *class* metaplasmos.conversion.transforms.Transform(\*args, \*\*kwargs)
 
 Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
 
 Callable transform that returns a new Document.
 
-<a id="loretex.conversion.transforms.apply_transforms"></a>
+<a id="metaplasmos.conversion.transforms.apply_transforms"></a>
 
-### loretex.conversion.transforms.apply_transforms(document, transforms)
+### metaplasmos.conversion.transforms.apply_transforms(document, transforms)
 
 Apply transforms sequentially to the document.
