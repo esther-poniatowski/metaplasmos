@@ -1,6 +1,6 @@
 # ADR 0001: Shared document model
 
-**Status**: Accepted, 2026-12-24; amended 2026-12-24 (steps S2 and S6) and 2026-12-29 (migration principle)
+**Status**: Accepted, 2026-12-24; amended 2026-12-24 (steps S2 and S6) and 2026-12-29 (migration principle; third input and step S8)
 
 ---
 
@@ -10,7 +10,7 @@ Loretex converts Markdown into LaTeX through one parser and one generator. A pla
 
 The current model cannot serve a second writer. A paragraph holds its content as a raw Markdown string, `InlineTransformer` rewrites that string into LaTeX with regular expressions, and every visitor method returns a string. Pandoc already models the content of paragraphs and ships many writers, so it is the reference alternative.
 
-One constraint binds every option: the converter stays agnostic of its consumers. The owner of a record projects the record into a document: the owner selects, groups and numbers the parts of the document, and hands Markdown or the model to the converter. No code of the converter depends on the schema of a consumer.
+One constraint binds every option: the converter stays agnostic of its consumers. The owner of a record turns the record into a document: the owner selects, groups and numbers the parts of the document, and hands Markdown or the model to the converter. A YAML record with its template forms a third input, under the [reader of YAML records](0003-records-reader.md). No code of the converter depends on the schema of a consumer.
 
 **Questions to be addressed**:
 
@@ -146,15 +146,15 @@ Scores run from `--` (worst) through `0` (neutral) to `++` (best). Each driver s
 
 ### Final Answers
 
-1. **Structure of the shared model.** A typed model owned by Loretex carries the shared model: block and inline nodes, generic visitors, and writers of its own.
+1. **Structure of the shared model.** A typed model owned by the converter carries the shared model: block and inline nodes, generic visitors, and writers of its own.
 2. **Reader of Obsidian Markdown.** A Markdown reader built on Merismos reads the [11 kinds defined by Merismos](../internals/design-assessment.md#^merismos-kinds). The reader recognizes the remaining constructs itself, such as paragraphs, lists and tables.
-3. **Order of the change.** The eight steps of the [migration](#^migration) change the structure in dependency order. Each step has a gate, and each step that must keep the output compares the outputs of the consumer specifications with a pinned baseline.
+3. **Order of the change.** The nine steps of the [migration](#^migration) change the structure in dependency order. Each step has a gate, and each step that must keep the output compares the outputs of the consumer specifications with a pinned baseline.
 
 ---
 
 ## Implications
 
-**Dependency graph.** The graph is acyclic, and Merismos does not depend on Loretex. The membership rule of each unit follows:
+**Dependency graph.** The graph is acyclic, and Merismos does not depend on the converter. The membership rule of each unit follows:
 
 - `model` holds the types that describe a document independently of any format, and depends on no other unit;
 - `readers.markdown` depends on `model` and on Merismos, through its Markdown segmenter, its span kinds and its syntax file, pinned to the contract `merismos:span-kinds@1`;
@@ -177,6 +177,7 @@ No node name carries the vocabulary of a consumer. The consumer builds keep call
 | S5 consumer conventions read into typed nodes | S1 | substitutions optional for maintained consumers | parity of each consumer when its pin is raised |
 | S6 rename to Metaplasmos | the choice of the [name](0002-tool-name.md) | the specification files of the maintained consumers renamed, without an alias | each consumer build passes after its pin is raised |
 | S7 Pandoc JSON writer | a request for a format outside the existing writers | optional | a round trip through Pandoc |
+| S8 reader of YAML records | S3, S4 | the reader `readers.records` of the [third input](0003-records-reader.md) | the public fixtures of that record convert to LaTeX and to Markdown |
 
 **Dialect of S4.** The Markdown writer produces Obsidian Markdown, the dialect of the reader. The writer keeps the syntax of each link: a Markdown link stays a Markdown link, and a wikilink stays a wikilink. Most consumers write Markdown links.
 
@@ -185,7 +186,6 @@ No node name carries the vocabulary of a consumer. The consumer builds keep call
 **Open questions.**
 
 - Whether Merismos exposes list items and paragraphs as kinds of a new contract version; the question belongs to the owner of Merismos.
-- Whether the model needs a package of its own; the need arises when a producer of the model, not of Markdown, appears.
 
 ---
 
@@ -194,6 +194,7 @@ No node name carries the vocabulary of a consumer. The consumer builds keep call
 ### Related Decisions
 
 - [Tool name](0002-tool-name.md): relates to step S6 of this record, since that step applies the chosen name.
+- [Reader of YAML records](0003-records-reader.md): relates by adding a third input and step S8, and by stating that the model needs no package of its own.
 
 ### References and Resources
 
