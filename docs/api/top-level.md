@@ -67,25 +67,37 @@ contract in `read.records.templates` renders into Markdown.
         `False`.
   * [**RecordError**](conversion.md#metaplasmos.conversion.records.RecordError) – If the record or its template cannot be rendered.
 
-<a id="metaplasmos.api.SpecResult"></a>
+<a id="metaplasmos.api.DocumentResult"></a>
 
-### *class* metaplasmos.api.SpecResult(chapter_outputs, auxiliary_outputs, main_output)
+### *class* metaplasmos.api.DocumentResult(part_outputs, auxiliary_outputs, main_output)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Result of a spec-based batch conversion.
+Files that a spec build writes for one document.
 
-<a id="metaplasmos.api.SpecResult.chapter_outputs"></a>
+<a id="metaplasmos.api.DocumentResult.part_outputs"></a>
 
-#### chapter_outputs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]*
+#### part_outputs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]*
 
-<a id="metaplasmos.api.SpecResult.auxiliary_outputs"></a>
+<a id="metaplasmos.api.DocumentResult.auxiliary_outputs"></a>
 
 #### auxiliary_outputs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]*
 
-<a id="metaplasmos.api.SpecResult.main_output"></a>
+<a id="metaplasmos.api.DocumentResult.main_output"></a>
 
 #### main_output *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+<a id="metaplasmos.api.SpecResult"></a>
+
+### *class* metaplasmos.api.SpecResult(documents)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Result of a spec-based batch conversion: the files of each document, in order.
+
+<a id="metaplasmos.api.SpecResult.documents"></a>
+
+#### documents *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[DocumentResult](#metaplasmos.api.DocumentResult)]*
 
 <a id="metaplasmos.api.PlannedOutput"></a>
 
@@ -107,21 +119,23 @@ One fully rendered file awaiting its filesystem write.
 
 ### metaplasmos.api.convert_spec(spec_input, \*, force=False)
 
-Convert chapters from a YAML specification file (or pre-loaded dict).
+Convert the documents of a YAML specification file (or pre-loaded dict).
 
-The spec is a job file: the paths written in it are relative to its own folder.
+The spec is a job file: the paths written in it are relative to its own folder. Every file
+of every document is rendered and checked before the first one is written.
 
 * **Parameters:**
   * **spec_input** (*Path* *|* [*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Either the path to a YAML spec file, or an already-loaded spec dict.
-  * **force** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Allow an output to overwrite an input of the run: a chapter source, the template or the
-    spec itself.
+  * **force** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Allow an output to overwrite an input of the run: a source, the template of a record,
+    an assembly template or the spec itself.
 * **Returns:**
-  Paths of generated chapter files and, optionally, the assembled main file.
+  Paths of the part files, title files and main file of each document.
 * **Return type:**
   [SpecResult](#metaplasmos.api.SpecResult)
 * **Raises:**
-  [**OverwriteError**](conversion.md#metaplasmos.conversion.exceptions.OverwriteError) – If an output resolves to an input of the run and `force` is `False`; nothing is
-      written.
+  * [**OverwriteError**](conversion.md#metaplasmos.conversion.exceptions.OverwriteError) – If an output resolves to an input of the run and `force` is `False`; nothing is
+        written.
+  * [**ConversionError**](conversion.md#metaplasmos.conversion.exceptions.ConversionError) – If two outputs of the spec share a path; nothing is written.
 
 <a id="module-metaplasmos.cli"></a>
 
@@ -180,13 +194,13 @@ Convert Markdown notes to LaTeX files according to the specification and write L
 the specified output directory.
 
 * **Parameters:**
-  **spec_path** (*Path*) – Path to the YAML specification file defining global conversion parameters and chapter
-  definitions.
+  **spec_path** (*Path*) – Path to the YAML specification file defining the shared conversion settings and the
+  documents with their parts.
 
 > **See also**
 >
 > `metaplasmos.params.SpecParams`
-> : Class representing the global parameters and chapter definitions extracted from the spec.
+> : Class representing the shared settings and the documents extracted from the spec.
 >
 > [`metaplasmos.utils.io.load_yaml_spec`](utils.md#metaplasmos.utils.io.load_yaml_spec)
 > : Function to load and parse the YAML specification file.

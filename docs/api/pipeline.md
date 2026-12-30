@@ -12,7 +12,7 @@ Document assembly utilities for generating a main LaTeX file.
 
 <a id="metaplasmos.pipeline.assembly.AssemblyPlan"></a>
 
-### *class* metaplasmos.pipeline.assembly.AssemblyPlan(output_dir, chapter_outputs, template_path, main_output, template_vars)
+### *class* metaplasmos.pipeline.assembly.AssemblyPlan(output_dir, part_outputs, template_path, main_output, template_vars)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -22,9 +22,9 @@ Plan describing how to assemble a main LaTeX document.
 
 #### output_dir *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
 
-<a id="metaplasmos.pipeline.assembly.AssemblyPlan.chapter_outputs"></a>
+<a id="metaplasmos.pipeline.assembly.AssemblyPlan.part_outputs"></a>
 
-#### chapter_outputs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]*
+#### part_outputs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]*
 
 <a id="metaplasmos.pipeline.assembly.AssemblyPlan.template_path"></a>
 
@@ -40,9 +40,9 @@ Plan describing how to assemble a main LaTeX document.
 
 <a id="metaplasmos.pipeline.assembly.build_inputs"></a>
 
-### metaplasmos.pipeline.assembly.build_inputs(chapter_outputs, \*, main_output)
+### metaplasmos.pipeline.assembly.build_inputs(part_outputs, \*, main_output)
 
-Build a sequence of input{…} lines for chapter outputs.
+Build a sequence of input{…} lines for the part outputs of a document.
 
 <a id="metaplasmos.pipeline.assembly.render_assembly"></a>
 

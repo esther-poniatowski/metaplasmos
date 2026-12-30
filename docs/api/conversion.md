@@ -10,8 +10,8 @@
 
 Settings of one conversion: the blocks `read` and `write` of a specification.
 
-A specification, a chapter of it and the configuration file of `convert-file` share one
-schema:
+A specification, each of its documents and parts, and the configuration file of
+`convert-file` share one schema:
 
 ```default
 read:          # how the Markdown source is read into the document model
@@ -194,7 +194,7 @@ Main converter orchestrating the transformation.
 
 <a id="metaplasmos.conversion.engine.MarkdownToLaTeXConverter.convert_string"></a>
 
-#### convert_string(source, overrides=None, to='latex', literals=())
+#### convert_string(source, overrides=None, to='latex', literals=(), selection=None)
 
 Convert a Markdown string to LaTeX, or read and write it again as Markdown.
 
@@ -205,20 +205,23 @@ Convert a Markdown string to LaTeX, or read and write it again as Markdown.
   * **literals** (*Sequence* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Values behind the markers of a rendered record, as
     [`RenderedRecord`](#metaplasmos.conversion.records.RenderedRecord) holds them; empty for a
     Markdown source.
+  * **selection** ([*HeadingSelection*](#metaplasmos.conversion.transforms.HeadingSelection) *,* *optional*) – Heading that the conversion keeps with its subtree; `None` keeps the whole source.
 * **Returns:**
   Converted text.
 * **Return type:**
   [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+* **Raises:**
+  [**SelectionError**](#metaplasmos.conversion.exceptions.SelectionError) – If `selection` names no heading of the source, or more than one.
 
 <a id="metaplasmos.conversion.engine.MarkdownToLaTeXConverter.convert_markdown"></a>
 
-#### convert_markdown(source, overrides=None, literals=())
+#### convert_markdown(source, overrides=None, literals=(), selection=None)
 
 Read a Markdown source and write its model as Obsidian Markdown.
 
 <a id="metaplasmos.conversion.engine.MarkdownToLaTeXConverter.convert_result"></a>
 
-#### convert_result(source, overrides=None, literals=())
+#### convert_result(source, overrides=None, literals=(), selection=None)
 
 Convert source once and return its body with rendered heading metadata.
 
@@ -272,6 +275,14 @@ Additional context passed to the exception.
 Bases: [`MetaplasmosError`](#metaplasmos.conversion.exceptions.MetaplasmosError)
 
 Raised when conversion fails.
+
+<a id="metaplasmos.conversion.exceptions.SelectionError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.SelectionError(message, \*\*context)
+
+Bases: [`ConversionError`](#metaplasmos.conversion.exceptions.ConversionError)
+
+Raised when the heading path of a part names no heading, or more than one.
 
 <a id="metaplasmos.conversion.exceptions.OverwriteError"></a>
 
@@ -2840,13 +2851,48 @@ Read Markdown blocks into the document model; an `InlineParser` reads their text
 
 #### parse(source, settings=None)
 
-Read a Markdown source into a document.
+Read a Markdown source into a document titled by its first heading.
+
+The reading runs [`read_body()`](#metaplasmos.conversion.parser.MarkdownParser.read_body), then [`take_first_heading()`](#metaplasmos.conversion.parser.MarkdownParser.take_first_heading).
 
 * **Parameters:**
   * **source** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Markdown source.
   * **settings** ([*ReadConfig*](#metaplasmos.conversion.read_config.ReadConfig) *,* *optional*) – Settings of the reader; the default reads with the default settings.
 * **Returns:**
   Document that holds the blocks of the source, titled by its first heading.
+* **Return type:**
+  [Document](#metaplasmos.conversion.nodes.Document)
+
+<a id="metaplasmos.conversion.parser.MarkdownParser.read_body"></a>
+
+#### read_body(source, settings=None)
+
+Read a Markdown source into a document without a title.
+
+A step between this reading and [`take_first_heading()`](#metaplasmos.conversion.parser.MarkdownParser.take_first_heading), such as the selection of a
+part, sees every heading of the source.
+
+* **Parameters:**
+  * **source** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Markdown source.
+  * **settings** ([*ReadConfig*](#metaplasmos.conversion.read_config.ReadConfig) *,* *optional*) – Settings of the reader; the default reads with the default settings.
+* **Returns:**
+  Document that holds every block of the source and its front matter.
+* **Return type:**
+  [Document](#metaplasmos.conversion.nodes.Document)
+
+<a id="metaplasmos.conversion.parser.MarkdownParser.take_first_heading"></a>
+
+#### *static* take_first_heading(document, settings=None)
+
+Title a document by its first heading, and drop that heading if the settings ask.
+
+* **Parameters:**
+  * **document** ([*Document*](#metaplasmos.conversion.nodes.Document)) – Document that [`read_body()`](#metaplasmos.conversion.parser.MarkdownParser.read_body) returns, possibly reduced to a part.
+  * **settings** ([*ReadConfig*](#metaplasmos.conversion.read_config.ReadConfig) *,* *optional*) – Settings of the reader, whose `headings.drop_first_heading` removes the first
+    heading from the body.
+* **Returns:**
+  Document titled by its first heading; a dropped heading stays in
+  `dropped_heading` for a writer of the source format.
 * **Return type:**
   [Document](#metaplasmos.conversion.nodes.Document)
 
@@ -2882,7 +2928,7 @@ Treatment of the source before the blocks are read.
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Projection of the headings of one source into the model of one chapter.
+Projection of the headings of one source into the model of one part.
 
 * **Parameters:**
   * **anchor_level** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Level of the source heading that becomes level 1 of the model; a heading above it
@@ -3397,7 +3443,7 @@ Return the process-local default transform registry.
 
 ## Transforms
 
-Transformation pipeline for AST manipulation.
+Transformation pipeline for AST manipulation, and the selection of a part of a document.
 
 <a id="metaplasmos.conversion.transforms.Transform"></a>
 
@@ -3412,3 +3458,62 @@ Callable transform that returns a new Document.
 ### metaplasmos.conversion.transforms.apply_transforms(document, transforms)
 
 Apply transforms sequentially to the document.
+
+<a id="metaplasmos.conversion.transforms.HeadingSelection"></a>
+
+### *class* metaplasmos.conversion.transforms.HeadingSelection(path, level=1)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Heading of a source that a part keeps, together with its subtree.
+
+* **Parameters:**
+  * **path** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,*  *...* *]*) – Texts of the headings from the outermost one to the selected one, as Obsidian joins
+    them with `#` in a link to a nested heading. Each text after the first names a
+    heading below the previous one, at any depth.
+  * **level** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *None*) – Level that the selected heading takes, from 1 for the top section; `None` keeps the
+    level of the heading in the source.
+
+<a id="metaplasmos.conversion.transforms.HeadingSelection.path"></a>
+
+#### path *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]*
+
+<a id="metaplasmos.conversion.transforms.HeadingSelection.level"></a>
+
+#### level *: [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= 1*
+
+<a id="metaplasmos.conversion.transforms.HeadingSelection.label"></a>
+
+#### *property* label *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Heading path as a spec writes it.
+
+<a id="metaplasmos.conversion.transforms.select_heading"></a>
+
+### metaplasmos.conversion.transforms.select_heading(document, selection)
+
+Keep one heading of a document and its subtree, and shift their levels.
+
+The subtree of a heading runs to the next heading whose level number is less than or equal
+to its own. Every heading of the subtree shifts by the number of levels that brings the
+selected heading to `selection.level`.
+
+* **Parameters:**
+  * **document** ([*Document*](#metaplasmos.conversion.nodes.Document)) – Document read without its title, before its first heading is taken.
+  * **selection** ([*HeadingSelection*](#metaplasmos.conversion.transforms.HeadingSelection)) – Heading path and level of the part.
+* **Returns:**
+  Document that holds the selected heading and its subtree.
+* **Return type:**
+  [Document](#metaplasmos.conversion.nodes.Document)
+* **Raises:**
+  [**SelectionError**](#metaplasmos.conversion.exceptions.SelectionError) – If no heading or more than one heading matches the path.
+
+### Examples
+
+```pycon
+>>> from metaplasmos.conversion.parser import MarkdownParser
+>>> body = MarkdownParser().read_body("# A\n\n## B\n\nText.\n\n## C\n")
+>>> part = select_heading(body, HeadingSelection(("A", "B")))
+>>> [(node.level, node.text) for node in part.children if isinstance(node, Section)]
+[(1, 'B')]
+```
