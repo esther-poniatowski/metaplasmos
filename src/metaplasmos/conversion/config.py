@@ -1,7 +1,7 @@
 """Settings of one conversion: the blocks ``read`` and ``write`` of a specification.
 
-A specification, a chapter of it and the configuration file of ``convert-file`` share one
-schema::
+A specification, each of its documents and parts, and the configuration file of
+``convert-file`` share one schema::
 
     read:          # how the Markdown source is read into the document model
       headings: {anchor_level: 2}

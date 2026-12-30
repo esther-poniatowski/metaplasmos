@@ -9,5 +9,5 @@ targets and metadata.
 Modules
 -------
 metaplasmos.config.params
-    Classes representing specification parameters and chapter definitions.
+    Classes representing a specification, its documents and their parts.
 """

@@ -7,10 +7,11 @@ Metaplasmos reads its settings from two blocks of a YAML file:
 - `read` changes how the Markdown source is read into the document model, whatever the output format;
 - `write` holds the settings of each writer: `write.latex` for the LaTeX that the LaTeX writer produces, and `write.markdown` for the Obsidian Markdown that the Markdown writer produces.
 
-The two blocks appear in three places with one schema:
+The two blocks appear in four places with one schema:
 
-- at the top level of a spec, for every chapter;
-- in a chapter entry of a spec, where they override the top-level blocks key by key;
+- at the top level of a spec, for every part of every document;
+- in a document entry of a spec, where they override the top-level blocks key by key;
+- in a part entry of a document, where they override the blocks of the document key by key;
 - in the settings file that `metaplasmos convert-file --config` reads.
 
 Every group and every key is optional, and an omitted key keeps its default. The dataclasses `ReadConfig` (`src/metaplasmos/conversion/read_config.py`), `LaTeXConfig` (`src/metaplasmos/conversion/latex_config.py`) and `MarkdownConfig` (`src/metaplasmos/conversion/markdown_config.py`) define the defaults. An unknown block, group or key stops the conversion with an error that names it.
@@ -25,11 +26,12 @@ write:
   latex:
     math:
       block_style: brackets
-chapters:
-  - file: intro.md
-    read:
-      headings:
-        drop_first_heading: true
+documents:
+  - parts:
+      - file: intro.md
+        read:
+          headings:
+            drop_first_heading: true
 ```
 
 When a group concerns both reading and writing, such as `headings`, the group has the same name in both blocks, with different keys in each.
@@ -63,7 +65,7 @@ Controls the projection of the source headings into the document model.
 
 A heading at `anchor_level` receives level 1 in the model, and each deeper level increments the level. A heading above the anchor also receives level 1. The writer then selects the command of each level, such as `write.latex.headings.commands[1]`.
 
-The first heading titles the document whether it stays in the body or not, so a chapter `title` output receives it in both cases. For a chapter with `select`, the first heading is the selected heading.
+The first heading titles the document whether it stays in the body or not, so a title file receives it in both cases. For a part with `select`, the first heading is the selected heading.
 
 ```yaml
 read:
@@ -175,7 +177,7 @@ See [[My Note]] or [[My Note|alias]].
 
 ### `read.records`
 
-Names the record template of each record contract. A YAML record names its contract in its field `_schema`, such as `example:term@1`. The reader of records reads each chapter whose `file` ends in `.yml` or `.yaml`, and each input of `convert-file` with such a suffix. The record template renders the record into Markdown, and the Markdown reader reads that Markdown with the other settings of `read`. [ADR 0003](../adr/0003-records-reader.md) explains why a template, and no code of Metaplasmos, turns a record into Markdown.
+Names the record template of each record contract. A YAML record names its contract in its field `_schema`, such as `example:term@1`. The reader of records reads each part whose `file` ends in `.yml` or `.yaml`, and each input of `convert-file` with such a suffix. The record template renders the record into Markdown, and the Markdown reader reads that Markdown with the other settings of `read`. [ADR 0003](../adr/0003-records-reader.md) explains why a template, and no code of Metaplasmos, turns a record into Markdown.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -186,7 +188,7 @@ Each entry of `templates` names the file of a record template in one of two form
 - a path, which resolves against the folder of the spec, or against the folder of the `--config` file of `convert-file`;
 - the form `{package: <name>, path: <file>}`, whose `path` resolves against the folder of an installed package, such as a package that provides default templates for its records.
 
-The package must be a folder on disk, not a compressed archive. The `read` block of a chapter replaces each entry of `templates` that it names, and keeps the others.
+The package must be a folder on disk, not a compressed archive. The `read` block of a document or a part replaces each entry of `templates` that it names, and keeps the others.
 
 ```yaml
 read:
@@ -194,8 +196,9 @@ read:
     templates:
       example:term@1: templates/term.md.j2
       example:procedure@1: {package: example_templates, path: templates/procedure.md.j2}
-chapters:
-  - file: glossary/fixed-point.yml
+documents:
+  - parts:
+      - file: glossary/fixed-point.yml
 ```
 
 A record is a YAML mapping. Metaplasmos rejects a record without a string `_schema`, and a record whose contract has no entry in `templates`. `convert-file` therefore needs a `--config` file that names the record template.
@@ -587,35 +590,54 @@ write:
         replacement: '\\lead{\1} '
 ```
 
-A chapter that declares `substitutions` replaces the global list, since lists are not merged. An invalid pattern stops the conversion before any file is written.
+A document or a part that declares `substitutions` replaces the list that it inherits, since the merge combines maps key by key and replaces lists. An invalid pattern stops the conversion before any file is written.
+
+---
+
+### `write.latex.title_file`
+
+Controls the title file of a part. A title file holds the first heading of the part, rendered as LaTeX, and a part writes its title file when it names a `title_output`. A spec, a document or a part may set the group. The group of a part overrides that of its document key by key, and the group of a document overrides that of the spec. A settings file of `convert-file` that sets the group stops the conversion with an error.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `template` | `str` | none | Template of the title file, in which `{title}` stands for the first heading. Other braces are doubled, as Python string formatting requires. |
+
+```yaml
+write:
+  latex:
+    title_file:
+      template: "\\title{{{title}}}\n"
+```
 
 ---
 
 ### `write.latex.assembly`
 
-Controls the main LaTeX file, which inputs the chapter files into a template. This group belongs to the spec alone. When a chapter or a settings file of `convert-file` sets it, the conversion stops with an error.
+Controls the main LaTeX file of each document. The main file inputs the part files into a template. A spec or a document may set the group, and the group of a document overrides that of the spec key by key. When a part or a settings file of `convert-file` sets the group, the conversion stops with an error.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `template` | `str` | none | Path, relative to the spec folder, of a LaTeX template that contains the `{{content}}` placeholder. |
-| `main_output` | `str` | `<output_dir>/main.tex` when `template` is set | Path of the main file, relative to `output_dir`. |
 | `bibliography` | `str \| list` | none | Bibliography snippet inserted as `{{bibliography}}`. A list of strings is joined by newlines. |
 | `template_vars` | `map` | `{}` | Extra key-value pairs available as `{{key}}` placeholders. |
 | `document_font` | `str` | `"\\renewcommand{\\familydefault}{\\sfdefault}"` | LaTeX command setting the default document font, inserted as `{{document_font}}`. |
 | `callout_title_font` | `str` | `"\\sffamily\\bfseries"` | LaTeX font command for callout title text, inserted as `{{callout_title_font}}`. |
 | `callout_body_font` | `str` | `"\\sffamily"` | LaTeX font command for callout body text, inserted as `{{callout_body_font}}`. |
 
-The spec-level keys `title`, `author` and `date` describe the document, not its LaTeX form, so they stay outside `write`. The template receives them as `{{title}}`, `{{author}}` and `{{date}}`.
+The key `main_output` of a document gives the path of the main file, `main` by default. The LaTeX writer appends `.tex` to that path. The keys `title`, `author` and `date` of a document describe the document, not its LaTeX form, so they stay outside `write`. The template receives them as `{{title}}`, `{{author}}` and `{{date}}`.
 
 ```yaml
-title: Lecture Notes
 write:
   latex:
     assembly:
       template: ./templates/main.tex
-      main_output: main.tex
       bibliography: "\\bibliography{refs}"
       document_font: "\\renewcommand{\\familydefault}{\\sfdefault}"
+documents:
+  - title: Lecture Notes
+    main_output: main
+    parts:
+      - file: notes/intro.md
 ```
 
 Metaplasmos ships a default callouts style file and icons under `metaplasmos/latex/`. The `metaplasmos-callouts.sty` file and the `icons/` folder must be available to LaTeX at compile time (e.g., alongside `main.tex` or on the LaTeX search path).

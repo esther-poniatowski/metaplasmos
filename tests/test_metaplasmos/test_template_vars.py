@@ -20,16 +20,17 @@ def test_template_variables_and_bibliography(tmp_path: Path) -> None:
         "\n".join(
             [
                 f"output_dir: {output_dir}",
-                "title: Doc",
-                "author: Me",
                 "write:",
                 "  latex:",
                 "    assembly:",
                 f"      template: {template}",
-                f"      main_output: {main_output}",
                 "      bibliography: \\\\bibliography{refs}",
-                "chapters:",
-                f"  - file: {chapter_md}",
+                "documents:",
+                "  - title: Doc",
+                "    author: Me",
+                f"    main_output: {output_dir / 'main'}",
+                "    parts:",
+                f"      - file: {chapter_md}",
             ]
         ),
         encoding="utf-8",

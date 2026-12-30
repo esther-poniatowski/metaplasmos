@@ -25,7 +25,7 @@ def test_markdown_parser_reads_an_unclosed_fence_to_the_end() -> None:
     assert document.children == [CodeBlock(language="python", content="print('hello')")]
 
 
-def test_convert_spec_preserves_relative_chapter_layout(tmp_path: Path) -> None:
+def test_convert_spec_preserves_relative_part_layout(tmp_path: Path) -> None:
     template = tmp_path / "main.tex"
     template.write_text("{{content}}", encoding="utf-8")
     chapters_dir = tmp_path / "chapters"
@@ -43,9 +43,10 @@ def test_convert_spec_preserves_relative_chapter_layout(tmp_path: Path) -> None:
                 "  latex:",
                 "    assembly:",
                 "      template: ./main.tex",
-                "      main_output: main.tex",
-                "chapters:",
-                "  - file: chapters/part1/intro.md",
+                "documents:",
+                "  - main_output: main",
+                "    parts:",
+                "      - file: chapters/part1/intro.md",
             ]
         ),
         encoding="utf-8",
@@ -55,14 +56,14 @@ def test_convert_spec_preserves_relative_chapter_layout(tmp_path: Path) -> None:
 
     expected_output = tmp_path / "tex" / "chapters" / "part1" / "intro.tex"
     assert expected_output.exists()
-    assert result.chapter_outputs == [expected_output]
+    assert result.documents[0].part_outputs == [expected_output]
     main_text = (tmp_path / "tex" / "main.tex").read_text(encoding="utf-8")
     assert "\\input{chapters/part1/intro.tex}" in main_text
 
 
-def test_spec_validation_rejects_unknown_chapter_keys(tmp_path: Path) -> None:
-    spec = {"chapters": [{"file": "chapter.md", "mystery": True}]}
-    with pytest.raises(SpecValidationError, match="Unknown chapter key"):
+def test_spec_validation_rejects_unknown_part_keys(tmp_path: Path) -> None:
+    spec = {"documents": [{"parts": [{"file": "chapter.md", "mystery": True}]}]}
+    with pytest.raises(SpecValidationError, match="Unknown part key"):
         convert_spec(spec)
 
 

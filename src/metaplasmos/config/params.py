@@ -3,8 +3,11 @@ Module= `metaplasmos.config.params`
 
 Structured representations of specification parameters for the metaplasmos package.
 
-This module defines immutable data classes for storing and validating the parameters used in the
-Markdown-to-LaTeX conversion pipeline.
+A spec lists its documents, and each document lists its parts. A part converts one source,
+whole or reduced to a selected heading, into one output file. The paths of the outputs are
+written without a suffix, and each writer appends its own. The forms of each writer, such as the
+template of a title file and the assembly of a main file, sit in the group ``write.<writer>`` of
+the spec, of a document or of a part, and merge key by key in this order.
 
 Notes
 -----
@@ -17,10 +20,11 @@ attrs. https://www.attrs.org/en/stable/
     Library for creating classes with automatic attribute management and validation.
 """
 from pathlib import Path
-from typing import List
+from typing import Any, List, Mapping
 
 import attr
 from metaplasmos.config.exceptions import SpecValidationError
+from metaplasmos.conversion._settings import deep_merge
 from metaplasmos.conversion.transforms import HeadingSelection
 
 # Presentation defaults for template assembly (Fix 6: centralised here, not in api.py)
@@ -28,38 +32,78 @@ DEFAULT_DOCUMENT_FONT: str = r"\renewcommand{\familydefault}{\sfdefault}"
 DEFAULT_CALLOUT_TITLE_FONT: str = r"\sffamily\bfseries"
 DEFAULT_CALLOUT_BODY_FONT: str = r"\sffamily"
 
+OUTPUT_SUFFIXES: Mapping[str, str] = {"latex": ".tex", "markdown": ".md"}
+"""Suffix that each writer appends to the path of an output, by writer."""
+
+DEFAULT_MAIN_OUTPUT = "main"
+"""Path of the main file of a document without ``main_output``, inside its output folder."""
+
+ASSEMBLY_KEYS = frozenset(
+    {
+        "template",
+        "template_vars",
+        "bibliography",
+        "document_font",
+        "callout_title_font",
+        "callout_body_font",
+    }
+)
+"""Keys of the group ``write.latex.assembly``, which only the main LaTeX file uses."""
+
+TITLE_FILE_KEYS = frozenset({"template"})
+"""Keys of the group ``write.latex.title_file``, which only the title file of a part uses."""
+
+SPEC_KEYS = frozenset({"output_dir", "read", "write", "documents"})
+DOCUMENT_KEYS = frozenset(
+    {"output_dir", "title", "author", "date", "main_output", "read", "write", "parts"}
+)
+PART_KEYS = frozenset({"file", "output", "title_output", "select", "read", "write"})
+
+_FORMER_SPEC_KEYS = frozenset({"chapters", "title", "author", "date"})
+"""Top-level keys of the format before the list of documents."""
+
 
 @attr.s(auto_attribs=True, frozen=True)
 class TitleOutput:
-    """Declared title fragment derived from a chapter's first heading."""
+    """
+    Title file of a part, which holds the first heading of the part.
+
+    Parameters
+    ----------
+    output : Path
+        Path of the title file without the suffix of a writer.
+    template : str
+        Template of the LaTeX writer, from the group ``write.latex.title_file``, in which
+        ``{title}`` stands for the first heading of the part rendered as LaTeX.
+    """
 
     output: Path
     template: str
 
 
 @attr.s(auto_attribs=True, frozen=True)
-class Chapter:
+class Part:
     """
-    Structured representation of a single Markdown-to-LaTeX conversion unit.
+    One source of a document, whole or selected, converted into one output file.
 
     Parameters
     ----------
-    md_path : Path
-        Path to the source Markdown file.
-    tex_output : Path
-        Path to the output LaTeX file to be written.
+    source : Path
+        Path of the source: a Markdown file, or a YAML record.
+    output : Path
+        Path of the output without the suffix of a writer.
     settings : dict
-        Overrides of the reader and writer settings for this chapter: its blocks ``read`` and
-        ``write``.
+        Overrides of the reader and writer settings for this part: its blocks ``read`` and
+        ``write``, without the forms of the writers.
     title : TitleOutput | None
-        Optional title fragment written apart from the chapter body.
+        Title file of the part, or ``None`` without ``title_output``.
     selection : HeadingSelection | None
-        Heading of the source that the chapter keeps with its subtree, from the key
-        ``select``; ``None`` keeps the whole source.
+        Heading of the source that the part keeps with its subtree, from the key ``select``;
+        ``None`` keeps the whole source.
     """
 
-    md_path: Path
-    tex_output: Path
+    source: Path
+    output: Path
     settings: dict
     title: TitleOutput | None
     selection: HeadingSelection | None = None
@@ -67,98 +111,88 @@ class Chapter:
     @classmethod
     def from_dict(
         cls,
-        chapter_dict: dict,
+        part_dict: dict,
         output_dir: Path,
         *,
         base_dir: Path | None = None,
-    ):
+        forms: Mapping[str, Any] | None = None,
+    ) -> "Part":
         """
-        Create a Chapter object from a chapter dictionary.
+        Create a part from its entry in the list ``parts`` of a document.
 
         Parameters
         ----------
-        chapter_dict : dict
-            Dictionary describing the chapter entry in the specification.
+        part_dict : dict
+            Entry of the part in the specification.
         output_dir : Path
-            Output directory for generated LaTeX files.
+            Output folder of the document.
+        base_dir : Path | None
+            Folder of the specification, against which a relative source resolves.
+        forms : Mapping[str, Any] | None
+            Forms of the LaTeX writer that the document gives its parts, before the forms of
+            the part override them.
 
         Returns
         -------
-        Chapter
-            Fully initialized Chapter instance.
-        """
-        if not isinstance(chapter_dict, dict):
-            raise SpecValidationError("Chapter entries must be dictionaries.")
-        if "file" not in chapter_dict or not isinstance(chapter_dict["file"], str):
-            raise SpecValidationError("Each chapter requires a string 'file' path.")
-        allowed_keys = {"file", "read", "write", "output", "title", "select"}
-        unknown = sorted(key for key in chapter_dict if key not in allowed_keys)
-        if unknown:
-            raise SpecValidationError(f"Unknown chapter key(s): {', '.join(unknown)}")
+        Part
+            Fully initialized part.
 
-        source_ref = Path(chapter_dict["file"])
-        md = _resolve_spec_path(source_ref, base_dir)
-        settings = _settings_blocks(chapter_dict, "Chapter")
-        output_ref = chapter_dict.get("output")
-        if output_ref is not None and not isinstance(output_ref, str):
-            raise SpecValidationError("Chapter output must be a string path.")
-        tex_output = (
-            _resolve_output_path(Path(output_ref), output_dir)
+        Raises
+        ------
+        ~metaplasmos.config.exceptions.SpecValidationError
+            If the entry holds an unknown key, lacks its source, writes an output path with
+            the suffix of a writer, or declares a title file without a title template.
+        """
+        if not isinstance(part_dict, dict):
+            raise SpecValidationError("Part entries must be dictionaries.")
+        if "file" not in part_dict or not isinstance(part_dict["file"], str):
+            raise SpecValidationError("Each part requires a string 'file' path.")
+        unknown = sorted(key for key in part_dict if key not in PART_KEYS)
+        if unknown:
+            raise SpecValidationError(f"Unknown part key(s): {', '.join(unknown)}")
+
+        source_ref = Path(part_dict["file"])
+        settings, part_forms = _split_forms(_settings_blocks(part_dict, "Part"), "part")
+        if "assembly" in part_forms:
+            raise SpecValidationError(
+                "write.latex.assembly belongs to a spec or a document, not to a part."
+            )
+        output_ref = _output_ref(part_dict, "output")
+        output = (
+            _resolve_output_path(output_ref, output_dir)
             if output_ref is not None
             else output_dir / _default_output_relpath(source_ref)
         )
-        title_data = chapter_dict.get("title")
-        title = None
-        if title_data is not None:
-            if not isinstance(title_data, dict):
-                raise SpecValidationError("Chapter title must be a mapping.")
-            unknown_title_keys = sorted(
-                key for key in title_data if key not in {"output", "template"}
-            )
-            if unknown_title_keys:
-                raise SpecValidationError(
-                    f"Unknown chapter title key(s): {', '.join(unknown_title_keys)}"
-                )
-            title_output = title_data.get("output")
-            title_template = title_data.get("template")
-            if not isinstance(title_output, str) or not isinstance(title_template, str):
-                raise SpecValidationError(
-                    "Chapter title requires string output and template fields."
-                )
-            if "{title}" not in title_template:
-                raise SpecValidationError(
-                    "Chapter title template must contain the {title} placeholder."
-                )
-            title = TitleOutput(
-                output=_resolve_output_path(Path(title_output), output_dir),
-                template=title_template,
-            )
+        title_form = deep_merge(
+            (forms or {}).get("title_file", {}), part_forms.get("title_file", {})
+        )
         return cls(
-            md_path=md,
-            tex_output=tex_output,
+            source=_resolve_spec_path(source_ref, base_dir),
+            output=output,
             settings=settings,
-            title=title,
-            selection=_selection(chapter_dict.get("select")),
+            title=_title_output(part_dict, output_dir, title_form),
+            selection=_selection(part_dict.get("select")),
         )
 
 
 @attr.s(auto_attribs=True, frozen=True)
-class SpecParams:
+class DocumentParams:
     """
-    Structured representation of a YAML specification file.
+    One document of a spec: its parts, its settings, its metadata and its main file.
 
     Parameters
     ----------
     output_dir : Path
-        Directory to write all LaTeX output files.
-    chapters : List[Chapter]
-        List of Chapter objects to be processed.
+        Output folder of the document, by default the output folder of the spec.
+    parts : List[Part]
+        Parts of the document, in their order.
     settings : dict
-        Reader and writer settings of every chapter: the blocks ``read`` and ``write``.
+        Reader and writer settings of every part: the blocks ``read`` and ``write`` of the
+        spec, overridden key by key by those of the document, without the forms of the writers.
+    main_output : Path | None
+        Path of the main LaTeX file without its suffix; ``None`` without an assembly template.
     template_path : Path | None
         Path to a LaTeX template file containing the {{content}} placeholder.
-    main_output : Path | None
-        Path to the assembled main .tex output file.
     template_vars : dict
         Extra variables available to templates.
     bibliography : str | None
@@ -176,16 +210,13 @@ class SpecParams:
     document_font : str | None
         LaTeX command to set the default document font
         (e.g. "\\renewcommand{\\familydefault}{\\sfdefault}").
-    base_dir : Path | None
-        Folder of the specification, against which a relative path of a setting resolves, such
-        as a template of ``read.records``; ``None`` keeps such a path as written.
     """
 
     output_dir: Path
-    chapters: List[Chapter]
+    parts: List[Part]
     settings: dict
-    template_path: Path | None
     main_output: Path | None
+    template_path: Path | None
     template_vars: dict
     bibliography: str | None
     title: str | None
@@ -194,45 +225,62 @@ class SpecParams:
     callout_title_font: str | None
     callout_body_font: str | None
     document_font: str | None
-    base_dir: Path | None = None
 
     @classmethod
-    def from_spec(cls, spec: dict, *, base_dir: Path | None = None):
+    def from_dict(
+        cls,
+        document_dict: dict,
+        *,
+        output_dir: Path,
+        settings: dict,
+        forms: Mapping[str, Any],
+        base_dir: Path | None = None,
+    ) -> "DocumentParams":
         """
-        Create a SpecParams object from a YAML specification.
+        Create a document from its entry in the list ``documents`` of a spec.
 
         Parameters
         ----------
-        spec : dict
-            Dictionary loaded from the YAML specification file.
+        document_dict : dict
+            Entry of the document in the specification.
+        output_dir : Path
+            Output folder of the spec, which a document without ``output_dir`` takes.
+        settings : dict
+            Blocks ``read`` and ``write`` of the spec, without the forms of the writers.
+        forms : Mapping[str, Any]
+            Forms of the LaTeX writer at the spec level.
+        base_dir : Path | None
+            Folder of the specification, against which a relative path resolves.
 
         Returns
         -------
-        SpecParams
-            Fully initialized specification object.
+        DocumentParams
+            Fully initialized document.
+
+        Raises
+        ------
+        ~metaplasmos.config.exceptions.SpecValidationError
+            If the entry holds an unknown key, lacks its list ``parts``, holds a value of a
+            wrong type, or names a main file without an assembly template.
         """
-        if not isinstance(spec, dict):
-            raise SpecValidationError("Spec must be a dictionary.")
+        if not isinstance(document_dict, dict):
+            raise SpecValidationError("Document entries must be dictionaries.")
+        unknown = sorted(key for key in document_dict if key not in DOCUMENT_KEYS)
+        if unknown:
+            raise SpecValidationError(f"Unknown document key(s): {', '.join(unknown)}")
+        if "parts" not in document_dict:
+            raise SpecValidationError("Each document requires a list 'parts'.")
+        output_dir_raw = document_dict.get("output_dir")
+        if output_dir_raw is not None:
+            if not isinstance(output_dir_raw, str):
+                raise SpecValidationError("Document output_dir must be a string.")
+            output_dir = _resolve_spec_path(Path(output_dir_raw), base_dir)
+        own_settings, own_forms = _split_forms(
+            _settings_blocks(document_dict, "Document"), "document"
+        )
+        document_forms = deep_merge(forms, own_forms)
+        assembly = document_forms.get("assembly", {})
 
-        allowed_keys = {
-            "output_dir",
-            "chapters",
-            "read",
-            "write",
-            "title",
-            "author",
-            "date",
-        }
-        unknown_keys = sorted(key for key in spec if key not in allowed_keys)
-        if unknown_keys:
-            raise SpecValidationError(f"Unknown spec key(s): {', '.join(unknown_keys)}")
-
-        output_dir_raw = spec.get("output_dir", "./tex")
-        if not isinstance(output_dir_raw, str):
-            raise SpecValidationError("output_dir must be a string.")
-        output_dir = _resolve_spec_path(Path(output_dir_raw), base_dir)
-        settings = _settings_blocks(spec, "Spec")
-        assembly = _pop_assembly(settings)
         template_path = assembly.get("template")
         if template_path is not None:
             if not isinstance(template_path, str):
@@ -240,11 +288,14 @@ class SpecParams:
             template_path = _resolve_spec_path(Path(template_path), base_dir)
             if not template_path.exists():
                 raise SpecValidationError(f"template not found: {template_path}")
-        main_output = assembly.get("main_output")
-        if main_output is not None:
-            if not isinstance(main_output, str):
-                raise SpecValidationError("main_output must be a string path.")
-            main_output = _resolve_output_path(Path(main_output), output_dir)
+        main_ref = _output_ref(document_dict, "main_output")
+        if main_ref is not None and template_path is None:
+            raise SpecValidationError(
+                "Document main_output requires the template of write.latex.assembly."
+            )
+        main_output = None
+        if template_path is not None:
+            main_output = _resolve_output_path(main_ref or Path(DEFAULT_MAIN_OUTPUT), output_dir)
         template_vars = assembly.get("template_vars") or {}
         if not isinstance(template_vars, dict):
             raise SpecValidationError("template_vars must be a dictionary.")
@@ -253,93 +304,208 @@ class SpecParams:
             bibliography = "\n".join(str(item) for item in bibliography)
         if bibliography is not None and not isinstance(bibliography, str):
             raise SpecValidationError("bibliography must be a string or list of strings.")
-        title = spec.get("title")
-        author = spec.get("author")
-        date = spec.get("date")
-        callout_title_font = assembly.get("callout_title_font")
-        callout_body_font = assembly.get("callout_body_font")
-        document_font = assembly.get("document_font")
-        for label, value in (
-            ("title", title),
-            ("author", author),
-            ("date", date),
-            ("callout_title_font", callout_title_font),
-            ("callout_body_font", callout_body_font),
-            ("document_font", document_font),
-        ):
+        values = {
+            "title": document_dict.get("title"),
+            "author": document_dict.get("author"),
+            "date": document_dict.get("date"),
+            "callout_title_font": assembly.get("callout_title_font"),
+            "callout_body_font": assembly.get("callout_body_font"),
+            "document_font": assembly.get("document_font"),
+        }
+        for label, value in values.items():
             if value is not None and not isinstance(value, str):
                 raise SpecValidationError(f"{label} must be a string.")
-        chapters_raw = spec.get("chapters", [])
-        if not isinstance(chapters_raw, list):
-            raise SpecValidationError("chapters must be a list.")
-        chapters = [
-            Chapter.from_dict(ch, output_dir, base_dir=base_dir)
-            for ch in chapters_raw
+        parts_raw = document_dict["parts"]
+        if not isinstance(parts_raw, list):
+            raise SpecValidationError("parts must be a list.")
+        parts = [
+            Part.from_dict(part, output_dir, base_dir=base_dir, forms=document_forms)
+            for part in parts_raw
         ]
         return cls(
             output_dir=output_dir,
-            chapters=chapters,
-            settings=settings,
-            template_path=template_path,
+            parts=parts,
+            settings=deep_merge(settings, own_settings),
             main_output=main_output,
+            template_path=template_path,
             template_vars=template_vars,
             bibliography=bibliography,
-            title=title,
-            author=author,
-            date=date,
-            callout_title_font=callout_title_font,
-            callout_body_font=callout_body_font,
-            document_font=document_font,
-            base_dir=base_dir,
+            **values,
         )
 
 
-ASSEMBLY_KEYS = frozenset(
-    {
-        "template",
-        "main_output",
-        "template_vars",
-        "bibliography",
-        "document_font",
-        "callout_title_font",
-        "callout_body_font",
-    }
-)
-"""Keys of the group ``write.latex.assembly``, which only the main LaTeX file uses."""
+@attr.s(auto_attribs=True, frozen=True)
+class SpecParams:
+    """
+    Structured representation of a YAML specification file.
+
+    Parameters
+    ----------
+    output_dir : Path
+        Output folder of the spec, which each document without its own takes.
+    documents : List[DocumentParams]
+        Documents of the spec, in their order.
+    base_dir : Path | None
+        Folder of the specification, against which a relative path of a setting resolves, such
+        as a template of ``read.records``; ``None`` keeps such a path as written.
+    """
+
+    output_dir: Path
+    documents: List[DocumentParams]
+    base_dir: Path | None = None
+
+    @classmethod
+    def from_spec(cls, spec: dict, *, base_dir: Path | None = None) -> "SpecParams":
+        """
+        Create a SpecParams object from a YAML specification.
+
+        Parameters
+        ----------
+        spec : dict
+            Dictionary loaded from the YAML specification file.
+        base_dir : Path | None
+            Folder of the specification.
+
+        Returns
+        -------
+        SpecParams
+            Fully initialized specification object.
+
+        Raises
+        ------
+        ~metaplasmos.config.exceptions.SpecValidationError
+            If the spec is of the former format, or holds an unknown key or an invalid value.
+        """
+        if not isinstance(spec, dict):
+            raise SpecValidationError("Spec must be a dictionary.")
+        unknown_keys = sorted(key for key in spec if key not in SPEC_KEYS)
+        if unknown_keys and "documents" not in spec and _FORMER_SPEC_KEYS & set(spec):
+            raise SpecValidationError(
+                f"Unknown spec key(s): {', '.join(unknown_keys)}. A spec of a former format "
+                "holds them; the script scripts/migrate_spec.py rewrites it into a list "
+                "'documents'."
+            )
+        if unknown_keys:
+            raise SpecValidationError(f"Unknown spec key(s): {', '.join(unknown_keys)}")
+
+        output_dir_raw = spec.get("output_dir", "./tex")
+        if not isinstance(output_dir_raw, str):
+            raise SpecValidationError("output_dir must be a string.")
+        output_dir = _resolve_spec_path(Path(output_dir_raw), base_dir)
+        settings, forms = _split_forms(_settings_blocks(spec, "Spec"), "spec")
+        documents_raw = spec.get("documents", [])
+        if not isinstance(documents_raw, list):
+            raise SpecValidationError("documents must be a list.")
+        documents = [
+            DocumentParams.from_dict(
+                document,
+                output_dir=output_dir,
+                settings=settings,
+                forms=forms,
+                base_dir=base_dir,
+            )
+            for document in documents_raw
+        ]
+        return cls(output_dir=output_dir, documents=documents, base_dir=base_dir)
 
 
-def _pop_assembly(settings: dict) -> dict:
-    """Remove the group ``write.latex.assembly`` from the spec settings and return it.
+_FORM_GROUPS: Mapping[str, frozenset[str]] = {
+    "assembly": ASSEMBLY_KEYS,
+    "title_file": TITLE_FILE_KEYS,
+}
+"""Groups of ``write.latex`` that hold the forms of the LaTeX writer, with their keys."""
 
-    The group belongs to the spec alone: the settings of a chapter, which convert one source,
-    reject it as an unknown group.
+
+def _split_forms(settings: dict, owner: str) -> tuple[dict, dict]:
+    """Remove the forms of the LaTeX writer from the settings of an owner and return both.
+
+    The forms describe the files that a spec writes beside the parts, so the conversion
+    settings of a part never see them.
+
+    Returns
+    -------
+    tuple[dict, dict]
+        The settings without the forms, then the forms by group name.
 
     Raises
     ------
     SpecValidationError
-        If the group is not a mapping or holds an unknown key.
+        If a group of forms is not a mapping or holds an unknown key.
     """
     write = settings.get("write")
     if not isinstance(write, dict):
-        return {}
+        return settings, {}
     latex = write.get("latex")
-    if not isinstance(latex, dict) or "assembly" not in latex:
-        return {}
+    if not isinstance(latex, dict) or not any(group in latex for group in _FORM_GROUPS):
+        return settings, {}
     latex = dict(latex)
-    assembly = latex.pop("assembly") or {}
-    settings["write"] = {**write, "latex": latex}
-    if not isinstance(assembly, dict):
-        raise SpecValidationError("write.latex.assembly must be a dictionary.")
-    unknown = sorted(key for key in assembly if key not in ASSEMBLY_KEYS)
-    if unknown:
+    forms: dict[str, dict] = {}
+    for group, keys in _FORM_GROUPS.items():
+        if group not in latex:
+            continue
+        values = latex.pop(group) or {}
+        if not isinstance(values, dict):
+            raise SpecValidationError(f"write.latex.{group} must be a dictionary.")
+        unknown = sorted(key for key in values if key not in keys)
+        if unknown:
+            hint = "; main_output is a key of the document" if "main_output" in unknown else ""
+            raise SpecValidationError(
+                f"Unknown {owner} write.latex.{group} key(s): {', '.join(unknown)}{hint}"
+            )
+        forms[group] = values
+    return {**settings, "write": {**write, "latex": latex}}, forms
+
+
+def _title_output(part_dict: dict, output_dir: Path, form: Mapping[str, Any]) -> TitleOutput | None:
+    """Read the title file of a part: its path, and the template that its forms give.
+
+    Raises
+    ------
+    SpecValidationError
+        If the part declares ``title_output`` without a title template, or if the template is
+        not a string with the ``{title}`` placeholder.
+    """
+    title_ref = _output_ref(part_dict, "title_output")
+    if title_ref is None:
+        return None
+    template = form.get("template")
+    if template is None:
         raise SpecValidationError(
-            f"Unknown write.latex.assembly key(s): {', '.join(unknown)}"
+            "Part title_output requires the template of write.latex.title_file."
         )
-    return assembly
+    if not isinstance(template, str):
+        raise SpecValidationError("write.latex.title_file.template must be a string.")
+    if "{title}" not in template:
+        raise SpecValidationError(
+            "write.latex.title_file.template must contain the {title} placeholder."
+        )
+    return TitleOutput(output=_resolve_output_path(title_ref, output_dir), template=template)
+
+
+def _output_ref(data: dict, key: str) -> Path | None:
+    """Read an output path of a spec, written without the suffix of a writer.
+
+    Raises
+    ------
+    SpecValidationError
+        If the path is not a string, or ends with the suffix that a writer appends.
+    """
+    value = data.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise SpecValidationError(f"{key} must be a string path.")
+    path = Path(value)
+    if path.suffix in OUTPUT_SUFFIXES.values():
+        raise SpecValidationError(
+            f"{key} {value!r} is written without the suffix {path.suffix!r}, "
+            "which the writer appends."
+        )
+    return path
 
 
 def _selection(data: object) -> HeadingSelection | None:
-    """Read the key ``select`` of a chapter: a heading path and the level of the heading.
+    """Read the key ``select`` of a part: a heading path and the level of the heading.
 
     Raises
     ------
@@ -350,28 +516,28 @@ def _selection(data: object) -> HeadingSelection | None:
     if data is None:
         return None
     if not isinstance(data, dict):
-        raise SpecValidationError("Chapter select must be a mapping.")
+        raise SpecValidationError("Part select must be a mapping.")
     unknown = sorted(key for key in data if key not in {"heading", "level"})
     if unknown:
-        raise SpecValidationError(f"Unknown chapter select key(s): {', '.join(unknown)}")
+        raise SpecValidationError(f"Unknown part select key(s): {', '.join(unknown)}")
     heading = data.get("heading")
     if not isinstance(heading, str):
-        raise SpecValidationError("Chapter select requires a string 'heading' path.")
+        raise SpecValidationError("Part select requires a string 'heading' path.")
     path = tuple(text.strip() for text in heading.split("#"))
     if not all(path):
         raise SpecValidationError(
-            f"Chapter select heading {heading!r} joins an empty heading text with '#'."
+            f"Part select heading {heading!r} joins an empty heading text with '#'."
         )
     level = data.get("level", 1)
     if level == "source":
         return HeadingSelection(path=path, level=None)
     if isinstance(level, bool) or not isinstance(level, int) or level < 1:
-        raise SpecValidationError("Chapter select level must be a positive integer or 'source'.")
+        raise SpecValidationError("Part select level must be a positive integer or 'source'.")
     return HeadingSelection(path=path, level=level)
 
 
 def _settings_blocks(data: dict, owner: str) -> dict:
-    """Return the blocks ``read`` and ``write`` of a spec or of a chapter, when present.
+    """Return the blocks ``read`` and ``write`` of a spec, a document or a part, when present.
 
     Raises
     ------
@@ -404,10 +570,10 @@ def _resolve_output_path(path: Path, output_dir: Path) -> Path:
 
 
 def _default_output_relpath(source_ref: Path) -> Path:
-    """Derive the output path of a chapter without a declared output.
+    """Derive the output path of a part without a declared output, without a suffix.
 
     A relative source keeps its folders. An absolute source keeps its file name only.
     """
     if source_ref.is_absolute():
-        return Path(source_ref.name).with_suffix(".tex")
-    return source_ref.with_suffix(".tex")
+        return Path(source_ref.name).with_suffix("")
+    return source_ref.with_suffix("")

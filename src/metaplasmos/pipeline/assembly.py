@@ -16,20 +16,20 @@ class AssemblyPlan:
     """Plan describing how to assemble a main LaTeX document."""
 
     output_dir: Path
-    chapter_outputs: list[Path]
+    part_outputs: list[Path]
     template_path: Path
     main_output: Path
     template_vars: dict[str, str]
 
 
-def build_inputs(chapter_outputs: list[Path], *, main_output: Path) -> str:
+def build_inputs(part_outputs: list[Path], *, main_output: Path) -> str:
     """
-    Build a sequence of \\input{...} lines for chapter outputs.
+    Build a sequence of \\input{...} lines for the part outputs of a document.
     """
     lines = []
     base_dir = main_output.parent
-    for chapter in chapter_outputs:
-        relative = os.path.relpath(Path(chapter).resolve(), base_dir.resolve())
+    for part in part_outputs:
+        relative = os.path.relpath(Path(part).resolve(), base_dir.resolve())
         lines.append(f"\\input{{{Path(relative).as_posix()}}}")
     return "\n".join(lines)
 
@@ -37,7 +37,7 @@ def build_inputs(chapter_outputs: list[Path], *, main_output: Path) -> str:
 def render_assembly(plan: AssemblyPlan) -> str:
     """Render an assembly plan without writing its target file."""
     template_text = load_template(plan.template_path)
-    inputs = build_inputs(plan.chapter_outputs, main_output=plan.main_output)
+    inputs = build_inputs(plan.part_outputs, main_output=plan.main_output)
     context = TemplateContext(content=inputs, values=plan.template_vars)
     return render_template(template_text, context)
 

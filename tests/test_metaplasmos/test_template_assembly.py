@@ -25,9 +25,10 @@ def test_convert_spec_with_template(tmp_path: Path) -> None:
                 "  latex:",
                 "    assembly:",
                 f"      template: {template}",
-                f"      main_output: {main_output}",
-                "chapters:",
-                f"  - file: {chapter_md}",
+                "documents:",
+                f"  - main_output: {output_dir / 'main'}",
+                "    parts:",
+                f"      - file: {chapter_md}",
             ]
         ),
         encoding="utf-8",
@@ -39,5 +40,5 @@ def test_convert_spec_with_template(tmp_path: Path) -> None:
     assert main_output.exists()
     main_text = main_output.read_text(encoding="utf-8")
     assert "\\input{chapter.tex}" in main_text
-    assert result.chapter_outputs == [output_dir / "chapter.tex"]
-    assert result.main_output == main_output
+    assert result.documents[0].part_outputs == [output_dir / "chapter.tex"]
+    assert result.documents[0].main_output == main_output

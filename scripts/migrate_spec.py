@@ -1,11 +1,15 @@
 """
-Rewrite a specification from the block ``conversion`` to the blocks ``read`` and ``write``.
+Rewrite a specification of a former format into a specification with a list of documents.
 
-The keys of the main LaTeX file, such as ``template`` and ``main_output``, move from the top
-level into ``write.latex.assembly``.
+The script applies two rewrites, each only to a specification that needs it:
 
-The rewritten specification converts every chapter to the same LaTeX as the original one. The
-script reproduces three rules of the former reading:
+1. a specification with the block ``conversion`` gains the blocks ``read`` and ``write``; the
+   keys of the main LaTeX file, such as ``template`` and ``main_output``, move from the top
+   level into ``write.latex.assembly``;
+2. a specification with the list ``chapters`` becomes a specification with one document.
+
+The first rewrite converts every chapter to the same LaTeX as the original one. It reproduces
+three rules of the former reading:
 
 - a chapter took its anchor from its own ``conversion.headings.anchor_level``, else from its
   ``anchor_level``, else from the top-level ``anchor_level`` (default 1); the
@@ -14,12 +18,20 @@ script reproduces three rules of the former reading:
 - ``labels.label_prefix`` was joined to the label by ``labels.label_separator``, which the
   new prefix now carries itself.
 
+The second rewrite writes the same files as the original specification:
+
+- the chapters become the ``parts`` of the document, and ``title``, ``author``, ``date`` and
+  ``write.latex.assembly.main_output`` move into the document;
+- the key ``title`` of a chapter becomes the path ``title_output`` of its part and the template
+  ``write.latex.title_file.template`` of the part;
+- the script removes a final ``.tex`` from each output path, since the LaTeX writer appends it.
+
 Usage::
 
     python scripts/migrate_spec.py metaplasmos.yml            # print the rewritten specification
     python scripts/migrate_spec.py metaplasmos.yml --write    # replace the file; drops comments
 
-Exit status: 0 on success, 2 when the file is no specification of the former format.
+Exit status: 0 on success, 2 when the file is no specification of a former format.
 """
 
 from __future__ import annotations
@@ -171,13 +183,14 @@ def _attach(owner: dict[str, Any], read: dict[str, Any], latex: dict[str, Any]) 
         owner["write"] = {"latex": latex}
 
 
-def migrate_spec(spec: dict[str, Any]) -> dict[str, Any]:
+def migrate_settings_blocks(spec: dict[str, Any]) -> dict[str, Any]:
     """
-    Rewrite a specification of the former format.
+    Rewrite a specification with the block ``conversion`` into the blocks ``read`` and ``write``.
 
     Examples
     --------
-    >>> migrate_spec({"anchor_level": 2, "conversion": {"headings": {"emit_first": False}}})
+    >>> former = {"anchor_level": 2, "conversion": {"headings": {"emit_first": False}}}
+    >>> migrate_settings_blocks(former)
     {'read': {'headings': {'drop_first_heading': True, 'anchor_level': 2}, \
 'inline': {'marked_spans': {}}}}
 
@@ -238,10 +251,127 @@ def migrate_spec(spec: dict[str, Any]) -> dict[str, Any]:
     return migrated
 
 
+def has_settings_former(spec: dict[str, Any]) -> bool:
+    """
+    Tell whether a specification holds a key of the format before the blocks ``read`` and ``write``.
+
+    Examples
+    --------
+    >>> has_settings_former({"conversion": {}, "chapters": []})
+    True
+    >>> has_settings_former({"read": {}, "chapters": [{"file": "a.md"}]})
+    False
+    """
+    former_keys = {*SETTINGS_ALIASES, *ASSEMBLY_KEYS, "anchor_level"}
+    if any(key in spec for key in former_keys):
+        return True
+    chapter_keys = {*SETTINGS_ALIASES, "anchor_level"}
+    return any(
+        isinstance(chapter, dict) and any(key in chapter for key in chapter_keys)
+        for chapter in spec.get("chapters") or []
+    )
+
+
+def _strip_tex(value: Any) -> Any:
+    """
+    Remove a final ``.tex`` from an output path, which the LaTeX writer now appends.
+
+    Examples
+    --------
+    >>> _strip_tex("out/intro.tex"), _strip_tex("intro.ltx")
+    ('out/intro', 'intro.ltx')
+    """
+    if isinstance(value, str) and value.endswith(".tex"):
+        return value[: -len(".tex")]
+    return value
+
+
+def _migrate_part(chapter: dict[str, Any]) -> dict[str, Any]:
+    """Rewrite a chapter entry into a part entry, keeping the order of its keys."""
+    part: dict[str, Any] = {}
+    template = None
+    for key, value in chapter.items():
+        if key == "output":
+            part["output"] = _strip_tex(value)
+        elif key == "title" and isinstance(value, dict):
+            if "output" in value:
+                part["title_output"] = _strip_tex(value["output"])
+            template = value.get("template")
+        else:
+            part[key] = copy.deepcopy(value)
+    if template is not None:
+        write = part.setdefault("write", {})
+        latex = write.setdefault("latex", {})
+        latex["title_file"] = {"template": template}
+    return part
+
+
+def migrate_documents(spec: dict[str, Any]) -> dict[str, Any]:
+    """
+    Rewrite a specification with the list ``chapters`` into a specification with one document.
+
+    Examples
+    --------
+    >>> migrate_documents({"title": "T", "chapters": [{"file": "a.md", "output": "a.tex"}]})
+    {'documents': [{'title': 'T', 'parts': [{'file': 'a.md', 'output': 'a'}]}]}
+
+    Raises
+    ------
+    MigrationError
+        If ``chapters`` or ``write.latex.assembly`` is not of the expected type.
+    """
+    spec = copy.deepcopy(spec)
+    chapters = spec.pop("chapters", [])
+    if not isinstance(chapters, list):
+        raise MigrationError("'chapters' must be a list")
+    document: dict[str, Any] = {}
+    for key in ("title", "author", "date"):
+        if key in spec:
+            document[key] = spec.pop(key)
+    latex = spec.get("write", {}).get("latex", {}) if isinstance(spec.get("write"), dict) else {}
+    assembly = latex.get("assembly") if isinstance(latex, dict) else None
+    if assembly is not None:
+        if not isinstance(assembly, dict):
+            raise MigrationError("'write.latex.assembly' must be a mapping")
+        if "main_output" in assembly:
+            document["main_output"] = _strip_tex(assembly.pop("main_output"))
+        if not assembly:
+            latex.pop("assembly")
+            if not latex:
+                spec["write"].pop("latex")
+                if not spec["write"]:
+                    spec.pop("write")
+    document["parts"] = [_migrate_part(chapter) for chapter in chapters]
+    spec["documents"] = [document]
+    return spec
+
+
+def migrate_spec(spec: dict[str, Any]) -> dict[str, Any]:
+    """
+    Rewrite a specification of any former format into a specification with a list of documents.
+
+    Examples
+    --------
+    >>> migrate_spec({"template": "main.tex", "chapters": [{"file": "a.md"}]})
+    {'write': {'latex': {'assembly': {'template': 'main.tex'}}}, \
+'documents': [{'parts': [{'file': 'a.md'}]}]}
+
+    Raises
+    ------
+    MigrationError
+        If the specification already lists its documents, or holds a value of a wrong type.
+    """
+    if "documents" in spec:
+        raise MigrationError("the specification already lists its documents")
+    if has_settings_former(spec):
+        spec = migrate_settings_blocks(spec)
+    return migrate_documents(spec)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Print or write the rewritten specification, and return the exit status."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0].strip())
-    parser.add_argument("spec", type=Path, help="specification of the former format")
+    parser.add_argument("spec", type=Path, help="specification of a former format")
     parser.add_argument("--write", action="store_true", help="replace the file; drops comments")
     args = parser.parse_args(argv)
     try:

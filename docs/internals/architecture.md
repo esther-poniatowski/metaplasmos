@@ -60,7 +60,7 @@ The system is designed for:
   - Simple placeholder replacement (`{{content}}`, `{{title}}`, etc.).
 
 - `assembly.py`:
-  - Generates `main.tex` from a template and `\input{...}` lines for chapter files.
+  - Generates the main file of each document from a template and `\input{...}` lines for its part files.
   - Template placeholders include `{{content}}`, `{{title}}`, `{{author}}`, `{{date}}`, `{{bibliography}}`, plus `{{document_font}}`, `{{callout_title_font}}`, and `{{callout_body_font}}`.
 
 ### 3. Public API (`metaplasmos.api`)
@@ -96,8 +96,8 @@ The system is designed for:
    - Document model → LaTeX (`generator.py`).
 
 6. **Output**
-   - Write `*.tex` chapter files.
-   - Optionally assemble `main.tex` using a template.
+   - Write the `*.tex` part files of each document.
+   - Optionally assemble the main file of each document using a template.
 
 ## Extensibility Points
 

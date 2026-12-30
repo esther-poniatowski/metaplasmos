@@ -67,17 +67,11 @@ Body.
                     "headings": {"environments": {"Abstract": "abstract"}},
                     "cross_references": {"template": "\\ref{{{label}}}"},
                     "citations": {"cite_template": "\\citep{{{keys}}}"},
+                    "title_file": {"template": "\\title{{{title}}}\n"},
                 }
             },
-            "chapters": [
-                {
-                    "file": "abstract.md",
-                    "output": "abstract.tex",
-                    "title": {
-                        "output": "title.tex",
-                        "template": "\\title{{{title}}}\n",
-                    },
-                }
+            "documents": [
+                {"parts": [{"file": "abstract.md", "output": "abstract", "title_output": "title"}]}
             ],
         },
     )
@@ -90,8 +84,8 @@ Body.
     second = convert_spec(spec)
 
     body = first_body.decode()
-    assert first.chapter_outputs == [body_path]
-    assert first.auxiliary_outputs == [title_path]
+    assert first.documents[0].part_outputs == [body_path]
+    assert first.documents[0].auxiliary_outputs == [title_path]
     assert second == first
     assert body_path.read_bytes() == first_body
     assert title_path.read_bytes() == first_title
@@ -120,13 +114,18 @@ def test_later_conversion_failure_preserves_previous_outputs(tmp_path: Path) -> 
         tmp_path / "metaplasmos.yml",
         {
             "output_dir": "out",
-            "chapters": [
-                {"file": "good.md", "output": "good.tex"},
+            "documents": [
                 {
-                    "file": "bad.md",
-                    "output": "bad.tex",
-                    "title": {"output": "bad-title.tex", "template": "{title}"},
-                },
+                    "parts": [
+                        {"file": "good.md", "output": "good"},
+                        {
+                            "file": "bad.md",
+                            "output": "bad",
+                            "title_output": "bad-title",
+                            "write": {"latex": {"title_file": {"template": "{title}"}}},
+                        },
+                    ]
+                }
             ],
         },
     )
@@ -190,15 +189,9 @@ def test_title_rendering_failure_preserves_previous_outputs(tmp_path: Path) -> N
         tmp_path / "metaplasmos.yml",
         {
             "output_dir": "out",
-            "chapters": [
-                {
-                    "file": "source.md",
-                    "output": "body.tex",
-                    "title": {
-                        "output": "title.tex",
-                        "template": "{title} {",
-                    },
-                }
+            "write": {"latex": {"title_file": {"template": "{title} {"}}},
+            "documents": [
+                {"parts": [{"file": "source.md", "output": "body", "title_output": "title"}]}
             ],
         },
     )
@@ -220,15 +213,9 @@ def test_duplicate_declared_outputs_fail_before_writing(tmp_path: Path) -> None:
         tmp_path / "metaplasmos.yml",
         {
             "output_dir": "out",
-            "chapters": [
-                {
-                    "file": "source.md",
-                    "output": "same.tex",
-                    "title": {
-                        "output": "same.tex",
-                        "template": "\\title{{{title}}}\n",
-                    },
-                }
+            "write": {"latex": {"title_file": {"template": "\\title{{{title}}}\n"}}},
+            "documents": [
+                {"parts": [{"file": "source.md", "output": "same", "title_output": "same"}]}
             ],
         },
     )
@@ -244,7 +231,7 @@ def test_cli_resolves_paths_from_the_specification_directory(tmp_path: Path) -> 
     source.write_text("# Relative\n\nBody.\n", encoding="utf-8")
     spec = _write_spec(
         tmp_path / "metaplasmos.yml",
-        {"output_dir": "out", "chapters": [{"file": "chapter.md"}]},
+        {"output_dir": "out", "documents": [{"parts": [{"file": "chapter.md"}]}]},
     )
 
     result = CliRunner().invoke(app, ["convert", "--spec", str(spec)])
@@ -254,20 +241,11 @@ def test_cli_resolves_paths_from_the_specification_directory(tmp_path: Path) -> 
 
 
 def test_unknown_title_field_is_rejected(tmp_path: Path) -> None:
-    spec = {
-        "chapters": [
-            {
-                "file": "chapter.md",
-                "title": {
-                    "output": "title.tex",
-                    "template": "{title}",
-                    "mystery": True,
-                },
-            }
-        ]
-    }
+    title_file = {"template": "{title}", "mystery": True}
+    part = {"file": "chapter.md", "title_output": "title", "write": {"latex": {"title_file": title_file}}}
+    spec = {"documents": [{"parts": [part]}]}
 
-    with pytest.raises(SpecValidationError, match="Unknown chapter title key"):
+    with pytest.raises(SpecValidationError, match="Unknown part write.latex.title_file key"):
         convert_spec(spec)
 
 
@@ -299,7 +277,7 @@ def test_replacement_preserves_existing_output_permissions(tmp_path: Path) -> No
         tmp_path / "metaplasmos.yml",
         {
             "output_dir": "out",
-            "chapters": [{"file": "source.md", "output": "source.tex"}],
+            "documents": [{"parts": [{"file": "source.md", "output": "source"}]}],
         },
     )
 

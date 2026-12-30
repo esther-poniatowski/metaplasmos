@@ -115,14 +115,17 @@ def test_spec_selects_a_part_and_its_title(tmp_path: Path) -> None:
     spec = tmp_path / "spec.yml"
     spec.write_text(
         "output_dir: out\n"
-        "chapters:\n"
-        "  - file: notes.md\n"
-        "    select:\n"
-        "      heading: 'Methods#Estimation'\n"
-        "    output: estimation.tex\n"
-        "    title:\n"
-        "      output: estimation-title.tex\n"
-        "      template: '\\title{{{title}}}'\n",
+        "write:\n"
+        "  latex:\n"
+        "    title_file:\n"
+        "      template: '\\title{{{title}}}'\n"
+        "documents:\n"
+        "  - parts:\n"
+        "      - file: notes.md\n"
+        "        select:\n"
+        "          heading: 'Methods#Estimation'\n"
+        "        output: estimation\n"
+        "        title_output: estimation-title\n",
         encoding="utf-8",
     )
     convert_spec(spec)
@@ -140,7 +143,9 @@ def test_spec_selection_error_names_the_source(tmp_path: Path) -> None:
     shutil.copy(FIXTURES / "selection" / "notes.md", tmp_path / "notes.md")
     spec = {
         "output_dir": str(tmp_path / "out"),
-        "chapters": [{"file": str(tmp_path / "notes.md"), "select": {"heading": "Estimation"}}],
+        "documents": [
+            {"parts": [{"file": str(tmp_path / "notes.md"), "select": {"heading": "Estimation"}}]}
+        ],
     }
     with pytest.raises(SelectionError, match=r"notes\.md: 2 headings match"):
         convert_spec(spec)
@@ -158,11 +163,12 @@ def test_record_is_selected_after_rendering(tmp_path: Path) -> None:
         "  records:\n"
         "    templates:\n"
         "      example:procedure@1: templates/procedure.md.j2\n"
-        "chapters:\n"
-        "  - file: procedure.yml\n"
-        "    select:\n"
-        "      heading: 'Calibrate a sensor#Compare'\n"
-        "    output: compare.tex\n",
+        "documents:\n"
+        "  - parts:\n"
+        "      - file: procedure.yml\n"
+        "        select:\n"
+        "          heading: 'Calibrate a sensor#Compare'\n"
+        "        output: compare\n",
         encoding="utf-8",
     )
     convert_spec(spec)
@@ -176,7 +182,7 @@ def test_record_is_selected_after_rendering(tmp_path: Path) -> None:
     ("select", "message"),
     [
         ("Methods", "must be a mapping"),
-        ({"heading": "Methods", "depth": 1}, "Unknown chapter select key"),
+        ({"heading": "Methods", "depth": 1}, "Unknown part select key"),
         ({"level": 1}, "requires a string 'heading'"),
         ({"heading": "Methods##Estimation"}, "joins an empty heading text"),
         ({"heading": "Methods", "level": 0}, "positive integer or 'source'"),
@@ -187,12 +193,11 @@ def test_record_is_selected_after_rendering(tmp_path: Path) -> None:
 def test_spec_rejects_an_invalid_select(select: object, message: str) -> None:
     """The key ``select`` accepts a heading path and a positive level or ``source``."""
     with pytest.raises(SpecValidationError, match=message):
-        SpecParams.from_spec({"chapters": [{"file": "notes.md", "select": select}]})
+        SpecParams.from_spec({"documents": [{"parts": [{"file": "notes.md", "select": select}]}]})
 
 
 def test_spec_reads_a_select() -> None:
-    """The key ``select`` becomes the heading path and the level of the chapter."""
-    params = SpecParams.from_spec(
-        {"chapters": [{"file": "a.md", "select": {"heading": " A # B ", "level": "source"}}]}
-    )
-    assert params.chapters[0].selection == HeadingSelection(("A", "B"), None)
+    """The key ``select`` becomes the heading path and the level of the part."""
+    part = {"file": "a.md", "select": {"heading": " A # B ", "level": "source"}}
+    params = SpecParams.from_spec({"documents": [{"parts": [part]}]})
+    assert params.documents[0].parts[0].selection == HeadingSelection(("A", "B"), None)

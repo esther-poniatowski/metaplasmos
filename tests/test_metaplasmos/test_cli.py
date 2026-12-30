@@ -36,7 +36,7 @@ def test_cli_runs_on_spec(tmp_path):
     the file without errors.
     """
     spec_file = tmp_path / "spec.yml"
-    spec_file.write_text("output_dir: ./out\nread:\n  headings:\n    anchor_level: 1\nchapters: []")
+    spec_file.write_text("output_dir: ./out\nread:\n  headings:\n    anchor_level: 1\ndocuments: []")
     result = runner.invoke(app, ["convert", "--spec", str(spec_file)])
     assert result.exit_code == 0
 
@@ -158,7 +158,9 @@ def test_cli_spec_paths_are_relative_to_the_spec_folder(tmp_path, monkeypatch):
     md.mkdir(parents=True)
     (md / "intro.md").write_text("# Intro", encoding="utf-8")
     spec = md / "metaplasmos.yml"
-    spec.write_text("output_dir: ../tex\nchapters:\n  - file: intro.md\n", encoding="utf-8")
+    spec.write_text(
+        "output_dir: ../tex\ndocuments:\n  - parts:\n      - file: intro.md\n", encoding="utf-8"
+    )
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     monkeypatch.chdir(elsewhere)
@@ -167,22 +169,25 @@ def test_cli_spec_paths_are_relative_to_the_spec_folder(tmp_path, monkeypatch):
     assert (tmp_path / "doc" / "tex" / "intro.tex").is_file()
 
 
-def test_cli_convert_refuses_an_output_on_a_chapter_source(tmp_path):
+def test_cli_convert_refuses_an_output_on_an_input(tmp_path):
     """
-    Test that a spec whose output names a chapter source is refused, and writes nothing.
+    Test that a spec whose output names an input, here its assembly template, is refused, and
+    writes nothing.
     """
     (tmp_path / "intro.md").write_text("# Intro", encoding="utf-8")
-    (tmp_path / "other.md").write_text("# Other", encoding="utf-8")
+    (tmp_path / "layout.tex").write_text("{{content}}", encoding="utf-8")
     spec = tmp_path / "metaplasmos.yml"
     spec.write_text(
-        "output_dir: .\nchapters:\n  - file: other.md\n  - file: intro.md\n    output: other.md\n",
+        "output_dir: .\n"
+        "write:\n  latex:\n    assembly:\n      template: layout.tex\n"
+        "documents:\n  - parts:\n      - file: intro.md\n        output: layout\n",
         encoding="utf-8",
     )
     result = runner.invoke(app, ["convert", "--spec", str(spec)])
     assert result.exit_code == 2
-    assert str(tmp_path / "other.md") in result.stderr
-    assert (tmp_path / "other.md").read_text(encoding="utf-8") == "# Other"
-    assert not (tmp_path / "intro.tex").exists()
+    assert str(tmp_path / "layout.tex") in result.stderr
+    assert (tmp_path / "layout.tex").read_text(encoding="utf-8") == "{{content}}"
+    assert not (tmp_path / "main.tex").exists()
 
 
 def test_cli_invalid_spec_is_a_usage_error(tmp_path):
@@ -190,7 +195,7 @@ def test_cli_invalid_spec_is_a_usage_error(tmp_path):
     Test that a spec failing validation stops with status 2 and a message, not a traceback.
     """
     spec = tmp_path / "metaplasmos.yml"
-    spec.write_text("chapters: [{nofile: x}]\n", encoding="utf-8")
+    spec.write_text("documents: [{parts: [{nofile: x}]}]\n", encoding="utf-8")
     result = runner.invoke(app, ["convert", "--spec", str(spec)])
     assert result.exit_code == 2
     assert "metaplasmos: error:" in result.stderr

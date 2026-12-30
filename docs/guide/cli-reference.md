@@ -36,7 +36,7 @@ metaplasmos convert-file term.yml --config settings.yaml --to markdown
 
 ### `metaplasmos convert`
 
-Convert multiple chapters from a YAML spec. The spec defines document structure, conversion rules, and optional template assembly. The spec is a job file for one document, not a configuration file: the paths written in it are relative to the folder of the spec, so that a document keeps its spec beside its Markdown.
+Convert the documents of a YAML spec. The spec lists the documents and their parts, the conversion settings, and the optional template assembly of each document. The spec is a job file, not a configuration file. Its paths are relative to the folder of the spec, so a set of documents keeps its spec beside its Markdown.
 
 ```sh
 metaplasmos convert --spec spec.yml
@@ -46,7 +46,7 @@ metaplasmos convert -s spec.yml
 | Option | Short | Description | Default |
 | ------ | ----- | ----------- | ------- |
 | `--spec PATH` | `-s` | Path to the YAML spec file. | Required |
-| `--force` | | Overwrite an input of the run, such as a chapter source, if an output of the spec names it. | off |
+| `--force` | | Overwrite an input of the run, such as a source or a template, if an output of the spec names it. | off |
 
 ### `metaplasmos info`
 

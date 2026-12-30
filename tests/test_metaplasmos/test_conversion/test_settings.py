@@ -84,28 +84,35 @@ def test_round_trip_keeps_every_block() -> None:
     assert ConversionConfig.from_dict(config.to_dict()) == config
 
 
-@pytest.mark.parametrize("key", ["conversion", "rules", "anchor_level"])
+@pytest.mark.parametrize("key", ["conversion", "rules", "anchor_level", "chapters"])
 def test_former_spec_keys_are_rejected(tmp_path: Path, key: str) -> None:
-    """A specification of the former format stops with an error that names the key."""
+    """A specification of a former format stops with an error that names the key and the script."""
     (tmp_path / "a.md").write_text("# A\n", encoding="utf-8")
     spec = {"output_dir": "out", key: {} if key != "anchor_level" else 2}
     spec["chapters"] = [{"file": "a.md"}]
     path = tmp_path / "metaplasmos.yml"
     path.write_text(yaml.safe_dump(spec), encoding="utf-8")
-    with pytest.raises(SpecValidationError, match=key):
+    with pytest.raises(SpecValidationError, match=rf"{key}.*migrate_spec\.py"):
         convert_spec(path)
 
 
-def test_chapter_blocks_override_the_spec_blocks(tmp_path: Path) -> None:
-    """The blocks of a chapter override those of the specification, key by key."""
-    (tmp_path / "a.md").write_text("## A\n", encoding="utf-8")
-    (tmp_path / "b.md").write_text("## B\n", encoding="utf-8")
+def test_part_blocks_override_the_document_and_spec_blocks(tmp_path: Path) -> None:
+    """The blocks of a document override those of the spec, and those of a part override both."""
+    (tmp_path / "a.md").write_text("### A\n", encoding="utf-8")
+    (tmp_path / "b.md").write_text("### B\n", encoding="utf-8")
+    (tmp_path / "c.md").write_text("### C\n", encoding="utf-8")
     spec = {
         "output_dir": "out",
-        "read": {"headings": {"anchor_level": 2}},
-        "chapters": [
-            {"file": "a.md"},
-            {"file": "b.md", "read": {"headings": {"anchor_level": 1}}},
+        "read": {"headings": {"anchor_level": 3}},
+        "documents": [
+            {"parts": [{"file": "a.md"}]},
+            {
+                "read": {"headings": {"anchor_level": 2}},
+                "parts": [
+                    {"file": "b.md"},
+                    {"file": "c.md", "read": {"headings": {"anchor_level": 1}}},
+                ],
+            },
         ],
     }
     path = tmp_path / "metaplasmos.yml"
@@ -113,6 +120,7 @@ def test_chapter_blocks_override_the_spec_blocks(tmp_path: Path) -> None:
     convert_spec(path)
     assert (tmp_path / "out" / "a.tex").read_text(encoding="utf-8") == "\\section{A}"
     assert (tmp_path / "out" / "b.tex").read_text(encoding="utf-8") == "\\subsection{B}"
+    assert (tmp_path / "out" / "c.tex").read_text(encoding="utf-8") == "\\subsubsection{C}"
 
 
 def test_cli_anchor_overrides_the_settings_file(tmp_path: Path) -> None:
@@ -133,15 +141,19 @@ def test_cli_anchor_overrides_the_settings_file(tmp_path: Path) -> None:
     [
         ({"template": "main.tex"}, "template"),
         ({"write": {"latex": {"assembly": {"mystery": 1}}}}, "assembly key"),
-        ({"chapters": [{"file": "a.md", "write": {"latex": {"assembly": {}}}}]}, "assembly"),
+        ({"documents": [{"write": {"latex": {"assembly": {"main_output": "m"}}}, "parts": []}]}, "key of the document"),
+        (
+            {"documents": [{"parts": [{"file": "a.md", "write": {"latex": {"assembly": {}}}}]}]},
+            "not to a part",
+        ),
     ],
 )
-def test_assembly_keys_belong_to_the_spec_writer_block(
+def test_assembly_keys_belong_to_the_spec_or_document_writer_block(
     tmp_path: Path, spec_extra: dict, message: str
 ) -> None:
-    """The keys of the main file sit in write.latex.assembly of the spec, and nowhere else."""
+    """The keys of the main file sit in write.latex.assembly of the spec or of a document."""
     (tmp_path / "a.md").write_text("# A\n", encoding="utf-8")
-    spec = {"output_dir": "out", "chapters": [{"file": "a.md"}], **spec_extra}
+    spec = {"output_dir": "out", "documents": [{"parts": [{"file": "a.md"}]}], **spec_extra}
     path = tmp_path / "metaplasmos.yml"
     path.write_text(yaml.safe_dump(spec), encoding="utf-8")
     with pytest.raises((SpecValidationError, ValueError), match=message):

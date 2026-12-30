@@ -26,9 +26,10 @@ output_dir: ./tex
 read:
   headings:
     anchor_level: 1
-chapters:
-  - file: notes/intro.md
-  - file: notes/chapter1.md
+documents:
+  - parts:
+      - file: notes/intro.md
+      - file: notes/methods.md
 ```
 
 ```bash
@@ -55,12 +56,13 @@ write:
   latex:
     assembly:
       template: ./templates/main.tex
-      main_output: main.tex
-chapters:
-  - file: notes/intro.md
+documents:
+  - main_output: main
+    parts:
+      - file: notes/intro.md
 ```
 
-Result: `main.tex` contains `\input{intro.tex}`.
+Result: `main.tex` contains `\input{notes/intro.tex}`.
 
 ## 4. Template Variables
 
@@ -82,22 +84,21 @@ Spec:
 ```yaml
 output_dir: ./tex
 
-title: My Document
-author: Me
-date: 2026-02-03
-
 write:
   latex:
     assembly:
       template: ./templates/main.tex
-      main_output: main.tex
       bibliography: "\\bibliography{refs}"
 
-chapters:
-  - file: notes/intro.md
+documents:
+  - title: My Document
+    author: Me
+    date: 2026-02-03
+    parts:
+      - file: notes/intro.md
 ```
 
-## 5. Reader and Writer Settings (Global + Per Chapter)
+## 5. Reader and Writer Settings (Global + Per Part)
 
 ```yaml
 output_dir: ./tex
@@ -109,11 +110,12 @@ write:
     callouts:
       environment_map:
         note: notebox
-chapters:
-  - file: notes/intro.md
-    read:
-      headings:
-        anchor_level: 2
+documents:
+  - parts:
+      - file: notes/intro.md
+        read:
+          headings:
+            anchor_level: 2
 ```
 
 ## 6. Callouts + Fonts

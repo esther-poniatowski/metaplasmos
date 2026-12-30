@@ -25,7 +25,7 @@ class ParsingConfig:
 
 @dataclass(frozen=True)
 class ReadHeadingConfig:
-    """Projection of the headings of one source into the model of one chapter.
+    """Projection of the headings of one source into the model of one part.
 
     Parameters
     ----------

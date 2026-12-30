@@ -32,7 +32,7 @@ Markdown is commonly used to draft and organize content for its simplicity, whil
 
 - **Content–typesetting separation** — authors write in Markdown; LaTeX templates handle formatting and compiling.
 - **Declarative builds** — an external YAML spec defines document structure and conversion rules, eliminating manual editing.
-- **Scalable to large projects** — partial builds, hierarchical ordering, and incremental chapter additions are supported natively.
+- **Scalable to large projects** — partial builds, hierarchical ordering, and incremental additions of parts are supported natively.
 - **Customizable formatting** — extended Markdown syntax converts to LaTeX with fine control over rendering behavior.
 
 ---
@@ -62,7 +62,7 @@ Convert a single Markdown file:
 metaplasmos convert-file notes.md --output notes.tex
 ```
 
-Convert multiple chapters from a YAML spec:
+Convert the documents of a YAML spec, each assembled from parts:
 
 ```sh
 metaplasmos convert --spec spec.yml

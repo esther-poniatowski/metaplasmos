@@ -25,19 +25,11 @@ def _write_temp_spec(
     spec["output_dir"] = str(output_dir)
     assembly = spec.setdefault("write", {}).setdefault("latex", {}).setdefault("assembly", {})
     assembly["template"] = str(template_path)
-    assembly["main_output"] = str(main_output)
-    chapters = spec.get("chapters") or []
-    updated_chapters = []
-    for chapter in chapters:
-        if not isinstance(chapter, dict):
-            continue
-        entry = dict(chapter)
-        file_value = entry.get("file")
-        if isinstance(file_value, str):
-            entry["file"] = str(working_dir / file_value)
-        updated_chapters.append(entry)
-    if updated_chapters:
-        spec["chapters"] = updated_chapters
+    for document in spec.get("documents") or []:
+        document["main_output"] = str(main_output.with_suffix(""))
+        for part in document.get("parts") or []:
+            if isinstance(part, dict) and isinstance(part.get("file"), str):
+                part["file"] = str(working_dir / part["file"])
     spec_path = output_dir / "spec.yml"
     spec_path.write_text(yaml.safe_dump(spec, sort_keys=False), encoding="utf-8")
     return spec_path
@@ -114,7 +106,7 @@ def test_complex_pipeline_to_pdf(tmp_path: Path) -> None:
     )
 
     result = convert_spec(spec_path)
-    assert result.chapter_outputs, "Expected chapter outputs to be generated."
+    assert result.documents[0].part_outputs, "Expected part outputs to be generated."
     assert main_output.exists()
 
     if not assets_ready:

@@ -125,21 +125,22 @@ def test_spec_resolves_templates_against_its_folder(records: Path) -> None:
         "output_dir: out\n"
         "read:\n  records:\n    templates:\n"
         "      example:term@1: templates/term.md.j2\n"
-        "chapters:\n  - file: term.yml\n",
+        "documents:\n  - parts:\n      - file: term.yml\n",
         encoding="utf-8",
     )
     result = convert_spec(spec)
-    latex = result.chapter_outputs[0].read_text(encoding="utf-8")
+    latex = result.documents[0].part_outputs[0].read_text(encoding="utf-8")
     assert latex.startswith("\\section{Fixed point}")
 
 
 def test_spec_refuses_to_overwrite_a_template(records: Path) -> None:
+    shutil.copy(records / "templates" / "term.md.j2", records / "templates" / "term.tex")
     spec = records / "spec.yml"
     spec.write_text(
         "output_dir: out\n"
         "read:\n  records:\n    templates:\n"
-        "      example:term@1: templates/term.md.j2\n"
-        "chapters:\n  - file: term.yml\n    output: ../templates/term.md.j2\n",
+        "      example:term@1: templates/term.tex\n"
+        "documents:\n  - parts:\n      - file: term.yml\n        output: ../templates/term\n",
         encoding="utf-8",
     )
     with pytest.raises(OverwriteError):
@@ -213,14 +214,15 @@ def test_consumer_template_replaces_the_default_of_a_package(
         "output_dir: out\n"
         "read:\n  records:\n    templates:\n"
         "      example:term@1: {package: example_templates, path: templates/term.md.j2}\n"
-        "chapters:\n"
-        "  - file: term.yml\n    output: default.tex\n"
-        "  - file: term.yml\n    output: consumer.tex\n"
-        "    read:\n      records:\n        templates:\n"
-        "          example:term@1: templates/term.md.j2\n",
+        "documents:\n"
+        "  - parts:\n"
+        "      - file: term.yml\n        output: default\n"
+        "      - file: term.yml\n        output: consumer\n"
+        "        read:\n          records:\n            templates:\n"
+        "              example:term@1: templates/term.md.j2\n",
         encoding="utf-8",
     )
-    default, consumer = convert_spec(spec).chapter_outputs
+    default, consumer = convert_spec(spec).documents[0].part_outputs
     assert default.read_text(encoding="utf-8").strip() == "Default: Fixed point"
     assert consumer.read_text(encoding="utf-8").startswith("\\section{Fixed point}")
 

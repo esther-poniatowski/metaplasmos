@@ -16,7 +16,7 @@ Usage, from the repository root and in the environment of the package::
 A specs file holds the list ``specs`` of specification paths, relative to the specs file, and
 may hold the commit ``baseline``; the option ``--baseline`` takes precedence over it. The option
 ``--migrate`` rewrites each specification with ``scripts/migrate_spec.py`` before the run of the
-working tree, for a baseline that predates the blocks ``read`` and ``write``.
+working tree, for a baseline that predates the list ``documents``.
 
 Exit status: 0 when every output agrees, 1 when a line differs, 2 when the harness cannot run
 or when the difference planted by ``--plant`` goes unreported.
@@ -82,18 +82,33 @@ def check_output_paths(spec: dict) -> None:
     """
     Refuse a specification whose outputs could leave the output folder of the harness.
 
+    The check reads the three formats of a specification: the top-level keys of the main file,
+    the group ``write.latex.assembly`` with a list ``chapters``, and the list ``documents``.
+
     Raises
     ------
     HarnessError
-        If ``main_output``, a chapter output or a chapter title output is absolute or climbs
-        out of the output folder with ``..``.
+        If a main output, a part or chapter output, or a title output is absolute or climbs out
+        of the output folder with ``..``, or if a document sets its own ``output_dir``, which
+        the harness cannot redirect.
     """
+    latex = (spec.get("write") or {}).get("latex") or {}
+    assembly = (latex.get("assembly") or {}) if isinstance(latex, dict) else {}
     paths = [("main_output", spec.get("main_output"))]
+    if isinstance(assembly, dict):
+        paths.append(("write.latex.assembly.main_output", assembly.get("main_output")))
     for index, chapter in enumerate(spec.get("chapters") or []):
         paths.append((f"chapters[{index}].output", chapter.get("output")))
         title = chapter.get("title")
         if isinstance(title, dict):
             paths.append((f"chapters[{index}].title.output", title.get("output")))
+    for d_index, document in enumerate(spec.get("documents") or []):
+        if document.get("output_dir") is not None:
+            raise HarnessError(f"documents[{d_index}].output_dir cannot be redirected by the harness")
+        paths.append((f"documents[{d_index}].main_output", document.get("main_output")))
+        for p_index, part in enumerate(document.get("parts") or []):
+            for key in ("output", "title_output"):
+                paths.append((f"documents[{d_index}].parts[{p_index}].{key}", part.get(key)))
     for key, value in paths:
         if value is None:
             continue

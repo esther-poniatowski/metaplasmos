@@ -90,13 +90,13 @@ def convert(
     Arguments
     ---------
     spec_path : Path
-        Path to the YAML specification file defining global conversion parameters and chapter
-        definitions.
+        Path to the YAML specification file defining the shared conversion settings and the
+        documents with their parts.
 
     See Also
     --------
     metaplasmos.params.SpecParams
-        Class representing the global parameters and chapter definitions extracted from the spec.
+        Class representing the shared settings and the documents extracted from the spec.
     metaplasmos.utils.io.load_yaml_spec
         Function to load and parse the YAML specification file.
     metaplasmos.utils.io.ensure_output_dir
@@ -111,12 +111,11 @@ def convert(
         raise _fail(error, USAGE_ERROR) from error
     except MetaplasmosError as error:
         raise _fail(error, error.exit_code) from error
-    for output in result.chapter_outputs:
-        typer.echo(f"[SUCCESS] Generated {output}")
-    for output in result.auxiliary_outputs:
-        typer.echo(f"[SUCCESS] Generated {output}")
-    if result.main_output is not None:
-        typer.echo(f"[SUCCESS] Generated {result.main_output.name}")
+    for document in result.documents:
+        for output in [*document.part_outputs, *document.auxiliary_outputs]:
+            typer.echo(f"[SUCCESS] Generated {output}")
+        if document.main_output is not None:
+            typer.echo(f"[SUCCESS] Generated {document.main_output.name}")
 
 
 @app.command("convert-file")

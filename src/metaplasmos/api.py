@@ -17,6 +17,8 @@ from metaplasmos.config.params import (
     DEFAULT_CALLOUT_BODY_FONT,
     DEFAULT_CALLOUT_TITLE_FONT,
     DEFAULT_DOCUMENT_FONT,
+    OUTPUT_SUFFIXES,
+    DocumentParams,
     SpecParams,
 )
 from metaplasmos.conversion import (
@@ -136,12 +138,19 @@ def convert_file(
 
 
 @dataclass(frozen=True)
-class SpecResult:
-    """Result of a spec-based batch conversion."""
+class DocumentResult:
+    """Files that a spec build writes for one document."""
 
-    chapter_outputs: list[Path]
+    part_outputs: list[Path]
     auxiliary_outputs: list[Path]
     main_output: Path | None
+
+
+@dataclass(frozen=True)
+class SpecResult:
+    """Result of a spec-based batch conversion: the files of each document, in order."""
+
+    documents: list[DocumentResult]
 
 
 @dataclass(frozen=True)
@@ -154,28 +163,31 @@ class PlannedOutput:
 
 def convert_spec(spec_input: Path | dict[str, Any], *, force: bool = False) -> SpecResult:
     """
-    Convert chapters from a YAML specification file (or pre-loaded dict).
+    Convert the documents of a YAML specification file (or pre-loaded dict).
 
-    The spec is a job file: the paths written in it are relative to its own folder.
+    The spec is a job file: the paths written in it are relative to its own folder. Every file
+    of every document is rendered and checked before the first one is written.
 
     Parameters
     ----------
     spec_input : Path | dict
         Either the path to a YAML spec file, or an already-loaded spec dict.
     force : bool
-        Allow an output to overwrite an input of the run: a chapter source, the template or the
-        spec itself.
+        Allow an output to overwrite an input of the run: a source, the template of a record,
+        an assembly template or the spec itself.
 
     Returns
     -------
     SpecResult
-        Paths of generated chapter files and, optionally, the assembled main file.
+        Paths of the part files, title files and main file of each document.
 
     Raises
     ------
     OverwriteError
         If an output resolves to an input of the run and ``force`` is ``False``; nothing is
         written.
+    ConversionError
+        If two outputs of the spec share a path; nothing is written.
     """
     if isinstance(spec_input, dict):
         spec = spec_input
@@ -185,67 +197,84 @@ def convert_spec(spec_input: Path | dict[str, Any], *, force: bool = False) -> S
         base_dir = Path(spec_input).resolve().parent
     params = SpecParams.from_spec(spec, base_dir=base_dir)
 
-    planned, chapter_outputs, auxiliary_outputs, inputs = _convert_chapters(params)
-    main_output = _plan_main(params, chapter_outputs, planned)
+    planned: list[PlannedOutput] = []
+    inputs: list[Path] = []
+    documents: list[DocumentResult] = []
+    for document in params.documents:
+        part_outputs, auxiliary_outputs = _convert_parts(
+            document, params.base_dir, planned, inputs
+        )
+        main_output = _plan_main(document, part_outputs, planned)
+        if document.template_path is not None:
+            inputs.append(document.template_path)
+        documents.append(DocumentResult(part_outputs, auxiliary_outputs, main_output))
     _validate_unique_outputs(planned)
-    if params.template_path is not None:
-        inputs.append(params.template_path)
     if not isinstance(spec_input, dict):
         inputs.append(Path(spec_input))
     check_overwrites((output.path for output in planned), inputs, force)
     _write_outputs(planned)
-
-    return SpecResult(
-        chapter_outputs=chapter_outputs,
-        auxiliary_outputs=auxiliary_outputs,
-        main_output=main_output,
-    )
+    return SpecResult(documents=documents)
 
 
-def _convert_chapters(
-    params: SpecParams,
-) -> tuple[list[PlannedOutput], list[Path], list[Path], list[Path]]:
-    """Render every chapter and title fragment without changing output files.
+def _with_suffix(path: Path, writer: str) -> Path:
+    """Append the suffix of a writer to an output path, after any suffix that the path keeps."""
+    return path.with_name(path.name + OUTPUT_SUFFIXES[writer])
+
+
+def _convert_parts(
+    document: DocumentParams,
+    base_dir: Path | None,
+    planned: list[PlannedOutput],
+    inputs: list[Path],
+) -> tuple[list[Path], list[Path]]:
+    """Render every part and title file of a document without changing output files.
+
+    Parameters
+    ----------
+    document : DocumentParams
+        Document whose parts are rendered.
+    base_dir : Path | None
+        Folder of the spec, against which a relative template of a record resolves.
+    planned : list[PlannedOutput]
+        Outputs of the run, to which the rendered files are appended.
+    inputs : list[Path]
+        Files read by the run, to which each source and the template of each record are
+        appended.
 
     Returns
     -------
-    tuple[list[PlannedOutput], list[Path], list[Path], list[Path]]
-        Planned outputs, chapter files, title files, and the files read: each chapter source and
-        the template of each record.
+    tuple[list[Path], list[Path]]
+        Part files, then title files, each with the suffix of the LaTeX writer.
     """
-    config = ConversionConfig.from_dict(params.settings)
+    config = ConversionConfig.from_dict(document.settings)
     converter = MarkdownToLaTeXConverter(config=config)
 
-    planned: list[PlannedOutput] = []
-    chapter_outputs: list[Path] = []
+    part_outputs: list[Path] = []
     auxiliary_outputs: list[Path] = []
-    inputs: list[Path] = []
-    for chapter in params.chapters:
-        settings = config.with_overrides(chapter.settings) if chapter.settings else config
-        source = _read_source(chapter.md_path, settings.read, params.base_dir)
-        inputs.extend(_source_inputs(chapter.md_path, source))
+    for part in document.parts:
+        settings = config.with_overrides(part.settings) if part.settings else config
+        source = _read_source(part.source, settings.read, base_dir)
+        inputs.extend(_source_inputs(part.source, source))
         try:
             result = converter.convert_result(
-                source.markdown, chapter.settings, source.literals, chapter.selection
+                source.markdown, part.settings, source.literals, part.selection
             )
         except SelectionError as error:
-            raise SelectionError(f"{chapter.md_path}: {error}") from error
-        planned.append(PlannedOutput(chapter.tex_output, result.latex))
-        chapter_outputs.append(chapter.tex_output)
-        if chapter.title is not None:
+            raise SelectionError(f"{part.source}: {error}") from error
+        output = _with_suffix(part.output, "latex")
+        planned.append(PlannedOutput(output, result.latex))
+        part_outputs.append(output)
+        if part.title is not None:
             if result.first_heading is None:
-                raise ConversionError(
-                    f"{chapter.md_path}: a declared title output requires a heading"
-                )
+                raise ConversionError(f"{part.source}: a declared title output requires a heading")
             try:
-                title_text = chapter.title.template.format(title=result.first_heading)
+                title_text = part.title.template.format(title=result.first_heading)
             except (KeyError, ValueError) as error:
-                raise ConversionError(
-                    f"{chapter.md_path}: invalid title template: {error}"
-                ) from error
-            planned.append(PlannedOutput(chapter.title.output, title_text))
-            auxiliary_outputs.append(chapter.title.output)
-    return planned, chapter_outputs, auxiliary_outputs, inputs
+                raise ConversionError(f"{part.source}: invalid title template: {error}") from error
+            title_output = _with_suffix(part.title.output, "latex")
+            planned.append(PlannedOutput(title_output, title_text))
+            auxiliary_outputs.append(title_output)
+    return part_outputs, auxiliary_outputs
 
 
 def _read_source(path: Path, settings: ReadConfig, base_dir: Path | None) -> RenderedRecord:
@@ -297,43 +326,43 @@ def _validate_unique_outputs(planned: list[PlannedOutput]) -> None:
         seen.add(target)
 
 
-def _build_template_vars(params: SpecParams) -> dict[str, str]:
-    """Layer 2: build template variables from spec params (pure).
+def _build_template_vars(document: DocumentParams) -> dict[str, str]:
+    """Layer 2: build the template variables of a document from its parameters (pure).
 
-    Font defaults are drawn from ``SpecParams`` field defaults rather than
+    Font defaults are drawn from the constants of ``metaplasmos.config.params`` rather than
     being hardcoded here (Fix 6).
     """
-    document_font = params.document_font or DEFAULT_DOCUMENT_FONT
-    callout_title_font = params.callout_title_font or DEFAULT_CALLOUT_TITLE_FONT
-    callout_body_font = params.callout_body_font or DEFAULT_CALLOUT_BODY_FONT
+    document_font = document.document_font or DEFAULT_DOCUMENT_FONT
+    callout_title_font = document.callout_title_font or DEFAULT_CALLOUT_TITLE_FONT
+    callout_body_font = document.callout_body_font or DEFAULT_CALLOUT_BODY_FONT
     template_vars: dict[str, str] = {
         "document_font": document_font,
-        "title": f"{{{params.title}}}" if params.title else "",
-        "author": f"{{{params.author}}}" if params.author else "",
-        "date": f"{{{params.date}}}" if params.date else "",
-        "bibliography": params.bibliography or "",
+        "title": f"{{{document.title}}}" if document.title else "",
+        "author": f"{{{document.author}}}" if document.author else "",
+        "date": f"{{{document.date}}}" if document.date else "",
+        "bibliography": document.bibliography or "",
         "callout_title_font": (
             f"\\renewcommand{{\\metaplasmoscallouttitlefont}}{{{callout_title_font}}}"
         ),
         "callout_body_font": (f"\\renewcommand{{\\metaplasmoscalloutbodyfont}}{{{callout_body_font}}}"),
     }
-    template_vars.update({str(key): str(value) for key, value in params.template_vars.items()})
+    template_vars.update({str(key): str(value) for key, value in document.template_vars.items()})
     return template_vars
 
 
 def _plan_main(
-    params: SpecParams,
-    chapter_outputs: list[Path],
+    document: DocumentParams,
+    part_outputs: list[Path],
     planned: list[PlannedOutput],
 ) -> Path | None:
-    """Plan the assembled main file from the chapters, if the spec names a template.
+    """Plan the assembled main file of a document, if the document has an assembly template.
 
     Parameters
     ----------
-    params : SpecParams
-        Parameters of the batch conversion.
-    chapter_outputs : list[Path]
-        Paths of the chapter files, in the order of the document.
+    document : DocumentParams
+        Document whose main file is planned.
+    part_outputs : list[Path]
+        Paths of the part files, in the order of the document.
     planned : list[PlannedOutput]
         Outputs of the run, to which the rendered main file is appended.
 
@@ -342,16 +371,15 @@ def _plan_main(
     Path | None
         Path of the main file, or ``None`` without a template.
     """
-    if params.template_path is None:
+    if document.template_path is None or document.main_output is None:
         return None
-    main_output = params.main_output or (params.output_dir / "main.tex")
-    template_vars = _build_template_vars(params)
+    main_output = _with_suffix(document.main_output, "latex")
     plan = AssemblyPlan(
-        output_dir=params.output_dir,
-        chapter_outputs=chapter_outputs,
-        template_path=params.template_path,
+        output_dir=document.output_dir,
+        part_outputs=part_outputs,
+        template_path=document.template_path,
         main_output=main_output,
-        template_vars=template_vars,
+        template_vars=_build_template_vars(document),
     )
     planned.append(PlannedOutput(main_output, render_assembly(plan)))
     return main_output
