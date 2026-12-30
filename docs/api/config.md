@@ -46,9 +46,21 @@ type validation. Construction from raw dictionaries is supported via class metho
 
 <a id="metaplasmos.config.params.OUTPUT_SUFFIXES"></a>
 
-### metaplasmos.config.params.OUTPUT_SUFFIXES *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'latex': '.tex', 'markdown': '.md'}*
+### metaplasmos.config.params.OUTPUT_SUFFIXES *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['latex', 'markdown'], [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'latex': '.tex', 'markdown': '.md'}*
 
 Suffix that each writer appends to the path of an output, by writer.
+
+<a id="metaplasmos.config.params.WRITERS"></a>
+
+### metaplasmos.config.params.WRITERS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['latex', 'markdown'], ...]* *= ('latex', 'markdown')*
+
+Writers that the key `format` of a document may name.
+
+<a id="metaplasmos.config.params.DEFAULT_FORMAT"></a>
+
+### metaplasmos.config.params.DEFAULT_FORMAT *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['latex', 'markdown'], ...]* *= ('latex',)*
+
+Writers of a document without `format`.
 
 <a id="metaplasmos.config.params.DEFAULT_MAIN_OUTPUT"></a>
 
@@ -66,11 +78,11 @@ Keys of the group `write.latex.assembly`, which only the main LaTeX file uses.
 
 ### metaplasmos.config.params.TITLE_FILE_KEYS *= frozenset({'template'})*
 
-Keys of the group `write.latex.title_file`, which only the title file of a part uses.
+Keys of the group `write.<writer>.title_file`, which only the title file of a part uses.
 
 <a id="metaplasmos.config.params.TitleOutput"></a>
 
-### *class* metaplasmos.config.params.TitleOutput(output, template)
+### *class* metaplasmos.config.params.TitleOutput(output, templates)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -78,16 +90,17 @@ Title file of a part, which holds the first heading of the part.
 
 * **Parameters:**
   * **output** (*Path*) – Path of the title file without the suffix of a writer.
-  * **template** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Template of the LaTeX writer, from the group `write.latex.title_file`, in which
-    `{title}` stands for the first heading of the part rendered as LaTeX.
+  * **templates** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Template of each writer of the document that writes the title file, from its group
+    `write.<writer>.title_file`, in which `{title}` stands for the first heading of the
+    part written by that writer.
 
 <a id="metaplasmos.config.params.TitleOutput.output"></a>
 
 #### output *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
 
-<a id="metaplasmos.config.params.TitleOutput.template"></a>
+<a id="metaplasmos.config.params.TitleOutput.templates"></a>
 
-#### template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+#### templates *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
 
 <a id="metaplasmos.config.params.Part"></a>
 
@@ -128,7 +141,7 @@ One source of a document, whole or selected, converted into one output file.
 
 <a id="metaplasmos.config.params.Part.from_dict"></a>
 
-#### *classmethod* from_dict(part_dict, output_dir, \*, base_dir=None, forms=None)
+#### *classmethod* from_dict(part_dict, output_dir, \*, base_dir=None, forms=None, formats=('latex',))
 
 Create a part from its entry in the list `parts` of a document.
 
@@ -136,8 +149,9 @@ Create a part from its entry in the list `parts` of a document.
   * **part_dict** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Entry of the part in the specification.
   * **output_dir** (*Path*) – Output folder of the document.
   * **base_dir** (*Path* *|* *None*) – Folder of the specification, against which a relative source resolves.
-  * **forms** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Any* *]*  *|* *None*) – Forms of the LaTeX writer that the document gives its parts, before the forms of
-    the part override them.
+  * **forms** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Any* *]*  *|* *None*) – Forms of each writer that the document gives its parts, by writer and group, before
+    the forms of the part override them.
+  * **formats** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*OutputFormat*](conversion.md#metaplasmos.conversion.engine.OutputFormat) *,*  *...* *]*) – Writers of the document, whose title templates the part uses.
 * **Returns:**
   Fully initialized part.
 * **Return type:**
@@ -148,7 +162,7 @@ Create a part from its entry in the list `parts` of a document.
 
 <a id="metaplasmos.config.params.DocumentParams"></a>
 
-### *class* metaplasmos.config.params.DocumentParams(output_dir, parts, settings, main_output, template_path, template_vars, bibliography, title, author, date, callout_title_font, callout_body_font, document_font)
+### *class* metaplasmos.config.params.DocumentParams(output_dir, parts, settings, formats, main_output, template_path, template_vars, bibliography, title, author, date, callout_title_font, callout_body_font, document_font)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -159,6 +173,8 @@ One document of a spec: its parts, its settings, its metadata and its main file.
   * **parts** ([*List*](conversion.md#metaplasmos.conversion.nodes.List) *[*[*Part*](#metaplasmos.config.params.Part) *]*) – Parts of the document, in their order.
   * **settings** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Reader and writer settings of every part: the blocks `read` and `write` of the
     spec, overridden key by key by those of the document, without the forms of the writers.
+  * **formats** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*OutputFormat*](conversion.md#metaplasmos.conversion.engine.OutputFormat) *,*  *...* *]*) – Writers of the document, from the key `format`, in their order; each writes every
+    part.
   * **main_output** (*Path* *|* *None*) – Path of the main LaTeX file without its suffix; `None` without an assembly template.
   * **template_path** (*Path* *|* *None*) – Path to a LaTeX template file containing the {{content}} placeholder.
   * **template_vars** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Extra variables available to templates.
@@ -182,6 +198,10 @@ One document of a spec: its parts, its settings, its metadata and its main file.
 <a id="metaplasmos.config.params.DocumentParams.settings"></a>
 
 #### settings *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
+
+<a id="metaplasmos.config.params.DocumentParams.formats"></a>
+
+#### formats *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['latex', 'markdown'], ...]*
 
 <a id="metaplasmos.config.params.DocumentParams.main_output"></a>
 
@@ -233,7 +253,7 @@ Create a document from its entry in the list `documents` of a spec.
   * **document_dict** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Entry of the document in the specification.
   * **output_dir** (*Path*) – Output folder of the spec, which a document without `output_dir` takes.
   * **settings** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Blocks `read` and `write` of the spec, without the forms of the writers.
-  * **forms** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Any* *]*) – Forms of the LaTeX writer at the spec level.
+  * **forms** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Any* *]*) – Forms of each writer at the spec level, by writer and group.
   * **base_dir** (*Path* *|* *None*) – Folder of the specification, against which a relative path resolves.
 * **Returns:**
   Fully initialized document.

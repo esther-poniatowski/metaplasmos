@@ -67,25 +67,42 @@ contract in `read.records.templates` renders into Markdown.
         `False`.
   * [**RecordError**](conversion.md#metaplasmos.conversion.records.RecordError) – If the record or its template cannot be rendered.
 
-<a id="metaplasmos.api.DocumentResult"></a>
+<a id="metaplasmos.api.WriterOutputs"></a>
 
-### *class* metaplasmos.api.DocumentResult(part_outputs, auxiliary_outputs, main_output)
+### *class* metaplasmos.api.WriterOutputs(part_outputs, auxiliary_outputs, main_output)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Files that a spec build writes for one document.
+Files that one writer writes for one document.
 
-<a id="metaplasmos.api.DocumentResult.part_outputs"></a>
+* **Parameters:**
+  * **part_outputs** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[**Path* *]*) – Part files, in the order of the parts.
+  * **auxiliary_outputs** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[**Path* *]*) – Title files of the parts.
+  * **main_output** (*Path* *|* *None*) – Main file, or `None` when the writer assembles none.
+
+<a id="metaplasmos.api.WriterOutputs.part_outputs"></a>
 
 #### part_outputs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]*
 
-<a id="metaplasmos.api.DocumentResult.auxiliary_outputs"></a>
+<a id="metaplasmos.api.WriterOutputs.auxiliary_outputs"></a>
 
 #### auxiliary_outputs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]*
 
-<a id="metaplasmos.api.DocumentResult.main_output"></a>
+<a id="metaplasmos.api.WriterOutputs.main_output"></a>
 
 #### main_output *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+<a id="metaplasmos.api.DocumentResult"></a>
+
+### *class* metaplasmos.api.DocumentResult(outputs)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Files that a spec build writes for one document, by writer in the order of its format.
+
+<a id="metaplasmos.api.DocumentResult.outputs"></a>
+
+#### outputs *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['latex', 'markdown'], [WriterOutputs](#metaplasmos.api.WriterOutputs)]*
 
 <a id="metaplasmos.api.SpecResult"></a>
 
@@ -129,7 +146,8 @@ of every document is rendered and checked before the first one is written.
   * **force** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Allow an output to overwrite an input of the run: a source, the template of a record,
     an assembly template or the spec itself.
 * **Returns:**
-  Paths of the part files, title files and main file of each document.
+  Paths of the part files, title files and main file that each writer of each document
+  writes.
 * **Return type:**
   [SpecResult](#metaplasmos.api.SpecResult)
 * **Raises:**
@@ -190,8 +208,8 @@ Display package version and platform information.
 
 ### metaplasmos.cli.convert(spec_path=<typer.models.OptionInfo object>, force=<typer.models.OptionInfo object>)
 
-Convert Markdown notes to LaTeX files according to the specification and write LaTeX files to
-the specified output directory.
+Convert the documents of a specification, and write each part with each writer of the
+format of its document, into the output folder of the document.
 
 * **Parameters:**
   **spec_path** (*Path*) – Path to the YAML specification file defining the shared conversion settings and the

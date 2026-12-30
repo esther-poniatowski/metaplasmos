@@ -170,15 +170,19 @@ alias of [`Literal`](https://docs.python.org/3/library/typing.html#typing.Litera
 
 <a id="metaplasmos.conversion.engine.ConversionResult"></a>
 
-### *class* metaplasmos.conversion.engine.ConversionResult(latex, first_heading)
+### *class* metaplasmos.conversion.engine.ConversionResult(text, first_heading)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Rendered body and first-heading metadata from one parsed document.
+Body and first heading of one source, both written by one writer.
 
-<a id="metaplasmos.conversion.engine.ConversionResult.latex"></a>
+* **Parameters:**
+  * **text** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Body of the source, written by the writer.
+  * **first_heading** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Text of the first heading, written by the same writer; `None` without a heading.
 
-#### latex *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+<a id="metaplasmos.conversion.engine.ConversionResult.text"></a>
+
+#### text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 <a id="metaplasmos.conversion.engine.ConversionResult.first_heading"></a>
 
@@ -221,9 +225,22 @@ Read a Markdown source and write its model as Obsidian Markdown.
 
 <a id="metaplasmos.conversion.engine.MarkdownToLaTeXConverter.convert_result"></a>
 
-#### convert_result(source, overrides=None, literals=(), selection=None)
+#### convert_result(source, overrides=None, literals=(), selection=None, \*, to='latex')
 
-Convert source once and return its body with rendered heading metadata.
+Convert a source once into its body and first heading, both written by one writer.
+
+* **Parameters:**
+  * **source** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Markdown source content.
+  * **overrides** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*object*](https://docs.python.org/3/builtins/functions.html#object) *]* *,* *optional*) – Partial conversion configuration overrides.
+  * **literals** (*Sequence* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Values behind the markers of a rendered record; empty for a Markdown source.
+  * **selection** ([*HeadingSelection*](#metaplasmos.conversion.transforms.HeadingSelection) *,* *optional*) – Heading that the conversion keeps with its subtree; `None` keeps the whole source.
+  * **to** ([*OutputFormat*](#metaplasmos.conversion.engine.OutputFormat)) – Writer of the body and of the first heading: `"latex"` or `"markdown"`.
+* **Returns:**
+  Body and first heading, written by the writer.
+* **Return type:**
+  [ConversionResult](#metaplasmos.conversion.engine.ConversionResult)
+* **Raises:**
+  [**SelectionError**](#metaplasmos.conversion.exceptions.SelectionError) – If `selection` names no heading of the source, or more than one.
 
 <a id="metaplasmos.conversion.engine.convert_string"></a>
 
