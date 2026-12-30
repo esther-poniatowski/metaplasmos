@@ -253,7 +253,7 @@ The fields `title`, `author`, `date` and `main_output` of `SpecParams` move into
 - An embed inside a source stays a link in the output, since resolved embeds are deferred.
 - A heading path cannot name a heading whose text contains `#`.
 - The check of the gates of S9 and S12 in Obsidian confirms two claims. An embed written as a Markdown link with a relative path renders, `../` included, and a heading path that skips levels resolves. The same check refutes the escape `%23`, and the amendment of answer 2 stops the build in its place.
-- That Obsidian decodes `%20` in an embed is stated from memory. A throwaway note in the ignored output folder of the fixture tests it, since the tracked file names hold no space. That `^`, `[`, `]` and `|` break a link as `#` does is stated from the warning of Obsidian, from memory.
+- A throwaway note in the ignored output folder of the fixture confirms that Obsidian decodes `%20` in an embed. The note stays out of the fixture, whose tracked file names hold no space. That `^`, `[`, `]` and `|` break a link as `#` does is stated from the warning of Obsidian, from memory.
 
 ---
 
