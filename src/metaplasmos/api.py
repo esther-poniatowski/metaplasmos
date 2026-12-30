@@ -13,14 +13,7 @@ import stat
 import tempfile
 from typing import Any, Iterable, Mapping
 
-from metaplasmos.config.params import (
-    DEFAULT_CALLOUT_BODY_FONT,
-    DEFAULT_CALLOUT_TITLE_FONT,
-    DEFAULT_DOCUMENT_FONT,
-    OUTPUT_SUFFIXES,
-    DocumentParams,
-    SpecParams,
-)
+from metaplasmos.config.params import OUTPUT_SUFFIXES, DocumentParams, SpecParams
 from metaplasmos.conversion import (
     ConversionConfig,
     ConversionError,
@@ -32,7 +25,6 @@ from metaplasmos.conversion import (
 from metaplasmos.conversion.engine import OutputFormat
 from metaplasmos.conversion.read_config import ReadConfig
 from metaplasmos.conversion.records import RecordsReader, RenderedRecord, is_record
-from metaplasmos.pipeline import AssemblyPlan, render_assembly
 from metaplasmos.utils.io import load_yaml_spec
 
 # ---------------------------------------------------------------------------
@@ -224,10 +216,9 @@ def convert_spec(spec_input: Path | dict[str, Any], *, force: bool = False) -> S
             part_outputs, auxiliary_outputs = _convert_parts(
                 document, writer, params.base_dir, planned, inputs
             )
-            main_output = _plan_main(document, part_outputs, planned) if writer == "latex" else None
+            main_output = _plan_main(document, writer, part_outputs, planned)
             outputs[writer] = WriterOutputs(part_outputs, auxiliary_outputs, main_output)
-        if document.template_path is not None:
-            inputs.append(document.template_path)
+        inputs.extend(assembly.template for assembly in document.assemblies.values())
         documents.append(DocumentResult(outputs))
     _validate_unique_outputs(planned)
     if not isinstance(spec_input, dict):
@@ -351,62 +342,36 @@ def _validate_unique_outputs(planned: list[PlannedOutput]) -> None:
         seen.add(target)
 
 
-def _build_template_vars(document: DocumentParams) -> dict[str, str]:
-    """Layer 2: build the template variables of a document from its parameters (pure).
-
-    Font defaults are drawn from the constants of ``metaplasmos.config.params`` rather than
-    being hardcoded here (Fix 6).
-    """
-    document_font = document.document_font or DEFAULT_DOCUMENT_FONT
-    callout_title_font = document.callout_title_font or DEFAULT_CALLOUT_TITLE_FONT
-    callout_body_font = document.callout_body_font or DEFAULT_CALLOUT_BODY_FONT
-    template_vars: dict[str, str] = {
-        "document_font": document_font,
-        "title": f"{{{document.title}}}" if document.title else "",
-        "author": f"{{{document.author}}}" if document.author else "",
-        "date": f"{{{document.date}}}" if document.date else "",
-        "bibliography": document.bibliography or "",
-        "callout_title_font": (
-            f"\\renewcommand{{\\metaplasmoscallouttitlefont}}{{{callout_title_font}}}"
-        ),
-        "callout_body_font": (f"\\renewcommand{{\\metaplasmoscalloutbodyfont}}{{{callout_body_font}}}"),
-    }
-    template_vars.update({str(key): str(value) for key, value in document.template_vars.items()})
-    return template_vars
-
-
 def _plan_main(
     document: DocumentParams,
+    writer: OutputFormat,
     part_outputs: list[Path],
     planned: list[PlannedOutput],
 ) -> Path | None:
-    """Plan the assembled main file of a document, if the document has an assembly template.
+    """Plan the main file that one writer assembles for a document, if its assembly is set.
 
     Parameters
     ----------
     document : DocumentParams
         Document whose main file is planned.
+    writer : OutputFormat
+        Writer of the main file, whose assembly inputs or embeds the part files.
     part_outputs : list[Path]
-        Paths of the part files, in the order of the document.
+        Paths of the part files of the writer, in the order of the document.
     planned : list[PlannedOutput]
         Outputs of the run, to which the rendered main file is appended.
 
     Returns
     -------
     Path | None
-        Path of the main file, or ``None`` without a template.
+        Path of the main file, or ``None`` when the writer has no assembly template.
     """
-    if document.template_path is None or document.main_output is None:
+    assembly = document.assemblies.get(writer)
+    if assembly is None or document.main_output is None:
         return None
-    main_output = _with_suffix(document.main_output, "latex")
-    plan = AssemblyPlan(
-        output_dir=document.output_dir,
-        part_outputs=part_outputs,
-        template_path=document.template_path,
-        main_output=main_output,
-        template_vars=_build_template_vars(document),
-    )
-    planned.append(PlannedOutput(main_output, render_assembly(plan)))
+    main_output = _with_suffix(document.main_output, writer)
+    text = assembly.render(part_outputs, main_output, document.metadata)
+    planned.append(PlannedOutput(main_output, text))
     return main_output
 
 

@@ -1,0 +1,26 @@
+# One document whose main LaTeX file inputs its parts and whose main Markdown note embeds them.
+# The paths hold folders, so that the embeds need '../' and a subfolder.
+output_dir: ./out
+documents:
+  - format: [latex, markdown]
+    title: Embedded report
+    author: A. Author
+    main_output: report/main
+    write:
+      latex:
+        assembly:
+          template: templates/main.tex
+      markdown:
+        assembly:
+          template: templates/main.md
+          template_vars:
+            status: draft
+    parts:
+      - file: notes/intro.md
+        output: part-one/intro
+      - file: notes/methods.md
+        select:
+          heading: "Methods#Estimation"
+        output: estimation
+      - file: notes/closing.md
+        output: report/closing

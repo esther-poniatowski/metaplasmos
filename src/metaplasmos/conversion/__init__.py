@@ -1,7 +1,9 @@
 """Conversion engine public API."""
 
 from .config import ConversionConfig
+from .latex_assembly import LaTeXAssembly
 from .latex_config import LaTeXConfig
+from .markdown_assembly import MarkdownAssembly
 from .markdown_config import MarkdownConfig
 from .markdown_writer import MarkdownWriter
 from .read_config import ReadConfig
@@ -95,6 +97,7 @@ __all__ = [
     "InvalidImageError",
     "InvalidListError",
     "InvalidMathBlockError",
+    "LaTeXAssembly",
     "LaTeXConfig",
     "LaTeXGenerator",
     "LeadIn",
@@ -104,6 +107,7 @@ __all__ = [
     "ListItem",
     "MetaplasmosError",
     "MarkdownParser",
+    "MarkdownAssembly",
     "MarkdownConfig",
     "MarkdownToLaTeXConverter",
     "MarkdownWriter",

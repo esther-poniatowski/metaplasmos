@@ -1,0 +1,3 @@
+# Closing
+
+A closing paragraph.

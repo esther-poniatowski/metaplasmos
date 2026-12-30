@@ -1,13 +1,10 @@
-"""Pipeline utilities for metaplasmos document assembly."""
+"""Rendering of templates, shared by the assembly of each writer."""
 
-from .assembly import AssemblyPlan, assemble, render_assembly
-from .templates import TemplateContext, load_template, render_template
+from .templates import DocumentMetadata, TemplateContext, load_template, render_template
 
 __all__ = [
-    "AssemblyPlan",
+    "DocumentMetadata",
     "TemplateContext",
-    "assemble",
     "load_template",
     "render_template",
-    "render_assembly",
 ]

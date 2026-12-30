@@ -35,6 +35,16 @@ conda run -n metaplasmos python -m pytest tests/test_metaplasmos/test_conversion
 
 A change that raises the pin also copies the case file of the new release.
 
+### Embeds and Heading Paths
+
+Two behaviours of Obsidian need a manual check: the rendering of the embeds of a main note, and the resolution of a heading path that skips a level. The fixture `tests/fixtures/embeds/` serves as the vault of this check. Convert its spec, then open the folder as a vault in Obsidian and follow `obsidian-check.md`:
+
+```bash
+conda run -n metaplasmos metaplasmos convert --spec tests/fixtures/embeds/spec.yml
+```
+
+Git ignores the folder `out/` of the conversion and the folder `.obsidian/` of the vault. Repeat the check after a change to the Markdown assembly or to the selection of a heading.
+
 ## Checking Output Parity
 
 A refactoring of the converter must leave its LaTeX output unchanged. Two checks compare the output of the working tree with a pinned baseline.

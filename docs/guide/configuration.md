@@ -647,6 +647,33 @@ Metaplasmos ships a default callouts style file and icons under `metaplasmos/lat
 
 ---
 
+### `write.markdown.assembly`
+
+Controls the main Markdown note of each document. The main note embeds the part notes into a template, with one Markdown link `![](PATH)` per part and a blank line between two embeds. A spec or a document may set the group, and the group of a document overrides that of the spec key by key. When a part or a settings file of `convert-file` sets the group, the conversion stops with an error.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `template` | `str` | none | Path, relative to the spec folder, of a Markdown template that contains the `{{content}}` placeholder. |
+| `template_vars` | `map` | `{}` | Extra key-value pairs available as `{{key}}` placeholders. |
+
+The main note takes the path `main_output` of its document, and the Markdown writer appends `.md` to that path. PATH is the path of the part relative to the main note, in which Metaplasmos writes a space as `%20`. When PATH holds `#`, `^`, `[`, `]` or `|`, the run stops, since no link of Obsidian reaches such a note. The placeholders `{{title}}`, `{{author}}` and `{{date}}` receive the plain text of the keys of the document, or an empty text when a key is absent.
+
+```yaml
+write:
+  markdown:
+    assembly:
+      template: ./templates/main.md
+      template_vars:
+        status: draft
+documents:
+  - format: markdown
+    title: Lecture Notes
+    parts:
+      - file: notes/intro.md
+```
+
+---
+
 ## Markdown Writer Settings: `write.markdown`
 
 The Markdown writer produces Obsidian Markdown, the dialect of the reader. A document read, written and read again therefore yields the same regions. Each link keeps its syntax: a Markdown link stays a Markdown link, and a wikilink stays a wikilink. A spec build writes Markdown for each document whose `format` names `markdown`. The command `convert-file --to markdown` and the Python API also use the writer.

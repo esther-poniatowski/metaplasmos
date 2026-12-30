@@ -69,7 +69,7 @@ Each entry in `documents` accepts the keys below and requires only `parts`.
 | `title` | `str` | none | Document title, available in the main template as `{{title}}`. |
 | `author` | `str` | none | Document author, available in the main template as `{{author}}`. |
 | `date` | `str` | none | Document date, available in the main template as `{{date}}`. |
-| `main_output` | `str` | `main` when the assembly sets a template | Path of the main file, relative to the `output_dir` of the document. The key requires the template of `write.latex.assembly` and the writer `latex` in the `format`. |
+| `main_output` | `str` | `main` when an assembly sets a template | Path of the main file of each writer that assembles one, relative to the `output_dir` of the document. The key requires a writer of the `format` whose group `write.<writer>.assembly` sets a template. |
 | `read` | `map` | `{}` | Reader settings of the parts of this document. These settings override the spec-level `read` block key by key. |
 | `write` | `map` | `{}` | Writer settings and forms of this document. These settings override the spec-level `write` block key by key. |
 | `parts` | `list` | required | Parts of the document, in order, with the [part keys](#part-entry-keys). |
@@ -109,7 +109,7 @@ documents:
                 note: notebox
 ```
 
-A title file is an auxiliary output, and template assembly adds only part outputs to the generated `\input{...}` sequence. A title template set at the spec or at a document serves each part that names a `title_output`.
+A title file is an auxiliary output, and template assembly inputs or embeds only part outputs. A title template set at the spec or at a document serves each part that names a `title_output`.
 
 ### Writers of a Document
 
@@ -161,7 +161,12 @@ documents:
 
 ## Template Assembly
 
-When the group `write.latex.assembly` sets a `template`, Metaplasmos writes a main LaTeX file for each document whose `format` names `latex`. The main file holds one `\input{...}` statement per part. The [configuration guide](configuration.md#writelatexassembly) lists the keys of the group.
+A writer of the `format` writes a main file for the document when its group `write.<writer>.assembly` sets a `template`. The main file takes the path `main_output` of the document, with the suffix of the writer. The placeholder `{{content}}` of the template receives the parts in their order:
+
+- the main LaTeX file inputs each part with one `\input{...}` statement;
+- the main Markdown note embeds each part with one Markdown link `![](PATH)`, and a blank line separates two embeds.
+
+Both writers write the path of each part relative to the main file. In PATH, Metaplasmos writes a space as `%20`. Obsidian reads the characters `#`, `^`, `[`, `]` and `|` in a link as its own syntax, and decodes no escape of them. Therefore, when the Markdown writer assembles a main note, a part whose PATH holds any of these characters stops the run. The [configuration guide](configuration.md#writelatexassembly) lists the keys of each group.
 
 ```yaml
 output_dir: ./tex
@@ -180,6 +185,24 @@ documents:
 ```
 
 The template must contain a `{{content}}` placeholder where `\input` statements are inserted. Additional built-in placeholders: `{{title}}`, `{{author}}`, `{{date}}`, `{{bibliography}}`, `{{document_font}}`, `{{callout_title_font}}`, `{{callout_body_font}}`. Custom placeholders defined in `write.latex.assembly.template_vars` are also replaced.
+
+A main Markdown note takes its template from `write.markdown.assembly`. Its placeholders are `{{content}}`, `{{title}}`, `{{author}}`, `{{date}}` and those of `write.markdown.assembly.template_vars`. The Markdown writer writes the title, the author and the date as plain text, whereas the LaTeX writer wraps each of them in braces:
+
+```yaml
+write:
+  markdown:
+    assembly:
+      template: ./templates/main.md
+documents:
+  - format: [latex, markdown]
+    title: "Lecture Notes"
+    main_output: notes/lecture-notes
+    parts:
+      - file: notes/intro.md
+        output: part-one/intro
+```
+
+With the template `# {{title}}` followed by `{{content}}`, the note `notes/lecture-notes.md` reads `# Lecture Notes`, then `![](../part-one/intro.md)`.
 
 An example template ships at `config/template.tex`.
 

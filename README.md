@@ -47,7 +47,7 @@ Markdown is commonly used to draft and organize content for its simplicity, whil
 - [x] **Customizable admonitions**: Translate Markdown callouts (`> [!NOTE]`, `> [!WARNING]`, ...) into configurable LaTeX environments.
 - [x] **Selective exclusions**: Omit specific content (e.g., YAML front matter) from the conversion output.
 - [x] **Batch or partial builds**: Process full documents or selected subsets of notes.
-- [x] **Template assembly**: Generate a `main.tex` with `\input{...}` statements from a template with configurable placeholders.
+- [x] **Template assembly**: Generate a `main.tex` with `\input{...}` statements, or a main Markdown note with embeds, from a template with configurable placeholders.
 - [x] **Custom AST transforms**: Register and apply user-defined transforms via a plugin registry.
 - [x] **YAML records**: Convert a `.yml` or `.yaml` file through the Jinja2 template that the settings map to its `_schema` contract.
 - [x] **Obsidian Markdown output**: Write the document model as Obsidian Markdown, with each link in the syntax of its source.

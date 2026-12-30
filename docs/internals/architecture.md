@@ -7,7 +7,7 @@ This document describes how Metaplasmos is structured and how its components int
 Metaplasmos is organized into a small set of modules, each with a single responsibility:
 
 - `metaplasmos.conversion`: Markdown → LaTeX engine (block parser, inline parser, document model, generator).
-- `metaplasmos.pipeline`: Template rendering and `main.tex` assembly.
+- `metaplasmos.pipeline`: Rendering of the templates of main files, shared by the assembly of each writer.
 - `metaplasmos.api`: Public API (simple entry points).
 - `metaplasmos.config`: Spec parsing and validation.
 - `metaplasmos.cli`: Command-line interface.
@@ -43,6 +43,10 @@ The system is designed for:
 - `markdown_writer.py`:
   - Markdown writer: a visitor that writes the document model as Obsidian Markdown. The reader reads the written Markdown back into the same model.
 
+- `latex_assembly.py`, `markdown_assembly.py`:
+  - Assembly of the main file of a document by each writer: the LaTeX writer inputs the part files with `\input{...}`, and the Markdown writer embeds the part notes with `![](PATH)`.
+  - Each module fills its template through the renderer of `metaplasmos.pipeline.templates`.
+
 - `engine.py`:
   - Orchestrates parsing → transforms → generation.
   - Applies optional preprocessing (front matter stripping, math normalization).
@@ -57,11 +61,8 @@ The system is designed for:
 ### 2. Pipeline (`metaplasmos.pipeline`)
 
 - `templates.py`:
-  - Simple placeholder replacement (`{{content}}`, `{{title}}`, etc.).
-
-- `assembly.py`:
-  - Generates the main file of each document from a template and `\input{...}` lines for its part files.
-  - Template placeholders include `{{content}}`, `{{title}}`, `{{author}}`, `{{date}}`, `{{bibliography}}`, plus `{{document_font}}`, `{{callout_title_font}}`, and `{{callout_body_font}}`.
+  - Simple placeholder replacement (`{{content}}`, `{{title}}`, etc.), and the title, author and date of a document.
+  - Depends on no other unit of the package, so that the assembly of each writer can use it.
 
 ### 3. Public API (`metaplasmos.api`)
 
@@ -116,7 +117,7 @@ The system is designed for:
 ## Design Principles Applied
 
 - **Single Responsibility**: each module has a dedicated task.
-- **Modularity**: conversion engine and pipeline are independent.
+- **Modularity**: the template renderer of the pipeline depends on no other unit, and the conversion engine depends on the pipeline only through it.
 - **Flexibility**: config-driven rules, template variables, transform registry.
 - **Robustness**: spec validation and optional missing-asset warnings.
 - **Ease of use**: minimal API surface + CLI.

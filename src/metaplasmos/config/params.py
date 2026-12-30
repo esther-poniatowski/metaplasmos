@@ -20,18 +20,23 @@ attrs. https://www.attrs.org/en/stable/
     Library for creating classes with automatic attribute management and validation.
 """
 from pathlib import Path
-from typing import Any, List, Mapping, cast
+from typing import Any, List, Mapping, TypeAlias, cast
 
 import attr
 from metaplasmos.config.exceptions import SpecValidationError
 from metaplasmos.conversion._settings import deep_merge
 from metaplasmos.conversion.engine import OutputFormat
+from metaplasmos.conversion.latex_assembly import LaTeXAssembly
+from metaplasmos.conversion.markdown_assembly import (
+    MarkdownAssembly,
+    embed_relpath,
+    link_breaking_characters,
+)
 from metaplasmos.conversion.transforms import HeadingSelection
+from metaplasmos.pipeline.templates import DocumentMetadata
 
-# Presentation defaults for template assembly (Fix 6: centralised here, not in api.py)
-DEFAULT_DOCUMENT_FONT: str = r"\renewcommand{\familydefault}{\sfdefault}"
-DEFAULT_CALLOUT_TITLE_FONT: str = r"\sffamily\bfseries"
-DEFAULT_CALLOUT_BODY_FONT: str = r"\sffamily"
+Assembly: TypeAlias = LaTeXAssembly | MarkdownAssembly
+"""Form of the main file of one writer."""
 
 OUTPUT_SUFFIXES: Mapping[OutputFormat, str] = {"latex": ".tex", "markdown": ".md"}
 """Suffix that each writer appends to the path of an output, by writer."""
@@ -45,7 +50,7 @@ DEFAULT_FORMAT: tuple[OutputFormat, ...] = ("latex",)
 DEFAULT_MAIN_OUTPUT = "main"
 """Path of the main file of a document without ``main_output``, inside its output folder."""
 
-ASSEMBLY_KEYS = frozenset(
+LATEX_ASSEMBLY_KEYS = frozenset(
     {
         "template",
         "template_vars",
@@ -56,6 +61,9 @@ ASSEMBLY_KEYS = frozenset(
     }
 )
 """Keys of the group ``write.latex.assembly``, which only the main LaTeX file uses."""
+
+MARKDOWN_ASSEMBLY_KEYS = frozenset({"template", "template_vars"})
+"""Keys of the group ``write.markdown.assembly``, which only the main Markdown note uses."""
 
 TITLE_FILE_KEYS = frozenset({"template"})
 """Keys of the group ``write.<writer>.title_file``, which only the title file of a part uses."""
@@ -203,26 +211,17 @@ class DocumentParams:
         Writers of the document, from the key ``format``, in their order; each writes every
         part.
     main_output : Path | None
-        Path of the main LaTeX file without its suffix; ``None`` without an assembly template.
-    template_path : Path | None
-        Path to a LaTeX template file containing the {{content}} placeholder.
-    template_vars : dict
-        Extra variables available to templates.
-    bibliography : str | None
-        Bibliography snippet inserted into templates.
+        Path of the main file of each assembling writer, without its suffix; ``None`` when no
+        writer of the format has an assembly template.
+    assemblies : Mapping[OutputFormat, Assembly]
+        Form of the main file of each writer of the format whose group ``assembly`` sets a
+        template, in the order of the format.
     title : str | None
-        Document title for templates.
+        Title of the document, written into the main file of each writer.
     author : str | None
-        Document author for templates.
+        Author of the document, written into the main file of each writer.
     date : str | None
-        Document date for templates.
-    callout_title_font : str | None
-        LaTeX font command for callout titles (e.g. "\\sffamily\\bfseries").
-    callout_body_font : str | None
-        LaTeX font command for callout body text (e.g. "\\sffamily").
-    document_font : str | None
-        LaTeX command to set the default document font
-        (e.g. "\\renewcommand{\\familydefault}{\\sfdefault}").
+        Date of the document, written into the main file of each writer.
     """
 
     output_dir: Path
@@ -230,15 +229,15 @@ class DocumentParams:
     settings: dict
     formats: tuple[OutputFormat, ...]
     main_output: Path | None
-    template_path: Path | None
-    template_vars: dict
-    bibliography: str | None
+    assemblies: Mapping[OutputFormat, Assembly]
     title: str | None
     author: str | None
     date: str | None
-    callout_title_font: str | None
-    callout_body_font: str | None
-    document_font: str | None
+
+    @property
+    def metadata(self) -> DocumentMetadata:
+        """Title, author and date of the document, as the main file of each writer takes them."""
+        return DocumentMetadata(title=self.title, author=self.author, date=self.date)
 
     @classmethod
     def from_dict(
@@ -275,7 +274,7 @@ class DocumentParams:
         ------
         ~metaplasmos.config.exceptions.SpecValidationError
             If the entry holds an unknown key, lacks its list ``parts``, holds a value of a
-            wrong type, or names a main file without an assembly template.
+            wrong type, or names a main file without an assembly template of its format.
         """
         if not isinstance(document_dict, dict):
             raise SpecValidationError("Document entries must be dictionaries.")
@@ -294,42 +293,26 @@ class DocumentParams:
         )
         document_forms = deep_merge(forms, own_forms)
         formats = _formats(document_dict.get("format"))
-        # A writer outside the format ignores its forms, so a LaTeX assembly set for other
-        # documents does not give a Markdown document a main file.
-        assembly = (
-            document_forms.get("latex", {}).get("assembly", {}) if "latex" in formats else {}
-        )
-
-        template_path = assembly.get("template")
-        if template_path is not None:
-            if not isinstance(template_path, str):
-                raise SpecValidationError("template must be a string path.")
-            template_path = _resolve_spec_path(Path(template_path), base_dir)
-            if not template_path.exists():
-                raise SpecValidationError(f"template not found: {template_path}")
+        # A writer outside the format ignores its forms, so an assembly set for other
+        # documents gives this document no main file of that writer.
+        assemblies = {
+            writer: assembly
+            for writer in formats
+            if (assembly := _assembly(writer, document_forms.get(writer, {}), base_dir))
+            is not None
+        }
         main_ref = _output_ref(document_dict, "main_output")
-        if main_ref is not None and template_path is None:
+        if main_ref is not None and not assemblies:
             raise SpecValidationError(
                 "Document main_output requires the assembly template of a writer of its format."
             )
         main_output = None
-        if template_path is not None:
+        if assemblies:
             main_output = _resolve_output_path(main_ref or Path(DEFAULT_MAIN_OUTPUT), output_dir)
-        template_vars = assembly.get("template_vars") or {}
-        if not isinstance(template_vars, dict):
-            raise SpecValidationError("template_vars must be a dictionary.")
-        bibliography = assembly.get("bibliography")
-        if isinstance(bibliography, list):
-            bibliography = "\n".join(str(item) for item in bibliography)
-        if bibliography is not None and not isinstance(bibliography, str):
-            raise SpecValidationError("bibliography must be a string or list of strings.")
         values = {
             "title": document_dict.get("title"),
             "author": document_dict.get("author"),
             "date": document_dict.get("date"),
-            "callout_title_font": assembly.get("callout_title_font"),
-            "callout_body_font": assembly.get("callout_body_font"),
-            "document_font": assembly.get("document_font"),
         }
         for label, value in values.items():
             if value is not None and not isinstance(value, str):
@@ -343,15 +326,15 @@ class DocumentParams:
             )
             for part in parts_raw
         ]
+        if "markdown" in assemblies and main_output is not None:
+            _check_embeddable(parts, main_output)
         return cls(
             output_dir=output_dir,
             parts=parts,
             settings=deep_merge(settings, own_settings),
             formats=formats,
             main_output=main_output,
-            template_path=template_path,
-            template_vars=template_vars,
-            bibliography=bibliography,
+            assemblies=assemblies,
             **values,
         )
 
@@ -432,8 +415,8 @@ class SpecParams:
 
 
 _FORM_GROUPS: Mapping[str, Mapping[str, frozenset[str]]] = {
-    "latex": {"assembly": ASSEMBLY_KEYS, "title_file": TITLE_FILE_KEYS},
-    "markdown": {"title_file": TITLE_FILE_KEYS},
+    "latex": {"assembly": LATEX_ASSEMBLY_KEYS, "title_file": TITLE_FILE_KEYS},
+    "markdown": {"assembly": MARKDOWN_ASSEMBLY_KEYS, "title_file": TITLE_FILE_KEYS},
 }
 """Groups of ``write.<writer>`` that hold the forms of each writer, with their keys."""
 
@@ -479,6 +462,78 @@ def _split_forms(settings: dict, owner: str) -> tuple[dict, dict]:
             forms.setdefault(writer, {})[group] = values
         new_write[writer] = block
     return {**settings, "write": new_write}, forms
+
+
+def _check_embeddable(parts: List[Part], main_output: Path) -> None:
+    """Check that the main Markdown note can embed every part of its document.
+
+    Raises
+    ------
+    SpecValidationError
+        If the path of a part relative to the main note holds a character that no link of
+        Obsidian reaches, such as ``#``.
+    """
+    suffix = OUTPUT_SUFFIXES["markdown"]
+    main_note = main_output.with_name(main_output.name + suffix)
+    for part in parts:
+        relative = embed_relpath(part.output.with_name(part.output.name + suffix), main_note)
+        unreachable = link_breaking_characters(relative)
+        if unreachable:
+            raise SpecValidationError(
+                f"Part output {relative.as_posix()!r} holds {' '.join(unreachable)}, which no "
+                "embed of the main Markdown note reaches; rename the output."
+            )
+
+
+def _assembly(
+    writer: OutputFormat, forms: Mapping[str, Any], base_dir: Path | None
+) -> Assembly | None:
+    """Read the group ``write.<writer>.assembly`` of a document into the form of its main file.
+
+    Returns
+    -------
+    Assembly | None
+        Form of the main file of the writer, or ``None`` when the group sets no template.
+
+    Raises
+    ------
+    SpecValidationError
+        If the template is not a string path to an existing file, or a value has a wrong type.
+    """
+    group = forms.get("assembly", {})
+    template_raw = group.get("template")
+    if template_raw is None:
+        return None
+    prefix = f"write.{writer}.assembly"
+    if not isinstance(template_raw, str):
+        raise SpecValidationError(f"{prefix}.template must be a string path.")
+    template = _resolve_spec_path(Path(template_raw), base_dir)
+    if not template.exists():
+        raise SpecValidationError(f"{prefix}.template not found: {template}")
+    template_vars = group.get("template_vars")
+    if template_vars is None:
+        template_vars = {}
+    if not isinstance(template_vars, dict):
+        raise SpecValidationError(f"{prefix}.template_vars must be a dictionary.")
+    variables = {str(key): str(value) for key, value in template_vars.items()}
+    if writer == "markdown":
+        return MarkdownAssembly(template=template, template_vars=variables)
+    bibliography = group.get("bibliography")
+    if isinstance(bibliography, list):
+        bibliography = "\n".join(str(item) for item in bibliography)
+    if bibliography is not None and not isinstance(bibliography, str):
+        raise SpecValidationError(f"{prefix}.bibliography must be a string or list of strings.")
+    fonts = {
+        key: group[key]
+        for key in ("document_font", "callout_title_font", "callout_body_font")
+        if group.get(key) is not None
+    }
+    for key, value in fonts.items():
+        if not isinstance(value, str):
+            raise SpecValidationError(f"{prefix}.{key} must be a string.")
+    return LaTeXAssembly(
+        template=template, template_vars=variables, bibliography=bibliography or "", **fonts
+    )
 
 
 def _formats(value: object) -> tuple[OutputFormat, ...]:

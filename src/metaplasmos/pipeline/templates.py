@@ -1,5 +1,7 @@
 """
-Template rendering utilities for LaTeX assembly.
+Rendering of the templates of main files, which the assembly of each writer shares.
+
+The module depends on no other unit of the package, so that each writer may use it.
 """
 
 from __future__ import annotations
@@ -7,6 +9,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
+
+
+@dataclass(frozen=True)
+class DocumentMetadata:
+    """Description of a document, which each writer writes into the placeholders of its main file.
+
+    Parameters
+    ----------
+    title, author, date : str | None
+        Title, author and date of the document; ``None`` when the spec leaves them out.
+    """
+
+    title: str | None = None
+    author: str | None = None
+    date: str | None = None
 
 
 @dataclass(frozen=True)
