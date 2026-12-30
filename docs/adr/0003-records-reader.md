@@ -1,6 +1,6 @@
 # ADR 0003: Reader of YAML records
 
-**Status**: Accepted, 2026-12-29
+**Status**: Accepted, 2026-12-29; amended 2026-12-30 (the work of each reader in answer 1)
 
 ---
 
@@ -103,7 +103,7 @@ The two forms score alike on dependency cost. A mapping file adds no dependency,
 
 ### Final Answers
 
-1. **Unit.** A reader of records, `readers.records`, builds the model from a YAML record and a template.
+1. **Unit.** Two readers turn a YAML record into the model. The reader of records, `readers.records`, renders the record into Markdown through its template. The Markdown reader builds the model from that Markdown. Then the reader of records restores each value passed through `escape_markdown` as literal text of the model.
 2. **Values computed first.** A producer computes every derived value, and writes it into a resolved record. A record without derived values is read as stored.
 3. **Form.** A template renders the record into Markdown with Jinja, and the Markdown reader reads the result. The converter may add filters and variables of its own to the context of a template. These filters and variables form the template contract of the converter.
 4. **Defaults.** A producer may ship default templates for its types of record. In its specification file, a consumer names the template of each type of record: a default of the producer, or a template of its own.
@@ -123,7 +123,7 @@ The two forms score alike on dependency cost. A mapping file adds no dependency,
 
 **Dependency graph.** The graph stays acyclic:
 
-- `readers.records` depends on `model`, on `readers.markdown` and on Jinja2;
+- `readers.records` depends on `model` and on Jinja2, and the converter passes its Markdown to `readers.markdown`;
 - `spec` depends on `readers.records` beside the Markdown reader;
 - the converter depends on no schema of a record;
 - the default templates of a producer depend on a version of the template contract, and their tests depend on the converter; the other code of the producer depends on no code of the converter.
