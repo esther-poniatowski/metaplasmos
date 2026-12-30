@@ -594,19 +594,22 @@ A document or a part that declares `substitutions` replaces the list that it inh
 
 ---
 
-### `write.latex.title_file`
+### `write.<writer>.title_file`
 
-Controls the title file of a part. A title file holds the first heading of the part, rendered as LaTeX, and a part writes its title file when it names a `title_output`. A spec, a document or a part may set the group. The group of a part overrides that of its document key by key, and the group of a document overrides that of the spec. A settings file of `convert-file` that sets the group stops the conversion with an error.
+Controls the title file of a part for one writer, in `write.latex.title_file` or `write.markdown.title_file`. A title file holds the first heading of the part, written by the writer of the group. A part writes the title file of a writer under two conditions: the part names a `title_output`, and the writer belongs to the `format` of its document. A spec, a document or a part may set the group. The group of a part overrides that of its document key by key, and the group of a document overrides that of the spec. A settings file of `convert-file` that sets the group stops the conversion with an error.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `template` | `str` | none | Template of the title file, in which `{title}` stands for the first heading. Other braces are doubled, as Python string formatting requires. |
+| `template` | `str` | none | Template of the title file, in which `{title}` stands for the first heading written by the writer. Other braces are doubled, as Python string formatting requires. |
 
 ```yaml
 write:
   latex:
     title_file:
       template: "\\title{{{title}}}\n"
+  markdown:
+    title_file:
+      template: "title: {title}\n"
 ```
 
 ---
@@ -646,7 +649,7 @@ Metaplasmos ships a default callouts style file and icons under `metaplasmos/lat
 
 ## Markdown Writer Settings: `write.markdown`
 
-The Markdown writer produces Obsidian Markdown, the dialect of the reader. A document read, written and read again therefore yields the same regions. Each link keeps its syntax: a Markdown link stays a Markdown link, and a wikilink stays a wikilink. Spec builds write LaTeX; the Markdown writer serves `convert-file --to markdown` and the Python API.
+The Markdown writer produces Obsidian Markdown, the dialect of the reader. A document read, written and read again therefore yields the same regions. Each link keeps its syntax: a Markdown link stays a Markdown link, and a wikilink stays a wikilink. A spec build writes Markdown for each document whose `format` names `markdown`. The command `convert-file --to markdown` and the Python API also use the writer.
 
 The writer escapes a character of literal text only where it could open or close a construct. A character of an inline construct, such as `*`, `#` or a character of a marker of `inline.marked_spans`, takes an escape at any place. A list marker, the number of an ordered item and a setext underline take an escape at the start of a line. The literal `\`, `[` and `]` take the references `&#92;`, `&#91;` and `&#93;`, since their escapes stay raw TeX. Punctuation of prose, such as `.`, `,`, `:` or `(`, stays as is, except a `(` that opens the literal text, written `&#40;`.
 

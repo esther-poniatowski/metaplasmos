@@ -56,7 +56,7 @@ def test_convert_spec_preserves_relative_part_layout(tmp_path: Path) -> None:
 
     expected_output = tmp_path / "tex" / "chapters" / "part1" / "intro.tex"
     assert expected_output.exists()
-    assert result.documents[0].part_outputs == [expected_output]
+    assert result.documents[0].outputs["latex"].part_outputs == [expected_output]
     main_text = (tmp_path / "tex" / "main.tex").read_text(encoding="utf-8")
     assert "\\input{chapters/part1/intro.tex}" in main_text
 

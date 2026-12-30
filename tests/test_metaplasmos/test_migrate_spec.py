@@ -204,7 +204,7 @@ def test_the_migrated_spec_writes_the_files_of_the_original(tmp_path: Path) -> N
     path.write_text(yaml.safe_dump(migrate_spec(CURRENT)), encoding="utf-8")
     result = convert_spec(path)
     out = tmp_path / "tex"
-    document = result.documents[0]
+    document = result.documents[0].outputs["latex"]
     assert document.part_outputs == [out / "a.tex", out / "b.ltx.tex", out / "c.tex"]
     assert document.auxiliary_outputs == [out / "a-title.tex"]
     assert document.main_output == out / "main.tex"

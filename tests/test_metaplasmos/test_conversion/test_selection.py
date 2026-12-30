@@ -93,9 +93,9 @@ def test_drop_and_title_take_the_selected_heading() -> None:
     selection = HeadingSelection(("Methods", "Estimation"))
     result = converter.convert_result(NOTES, DROP, selection=selection)
     assert result.first_heading == "Estimation"
-    assert r"\section{Estimation}" not in result.latex
-    assert r"\subsection{Bounds}" in result.latex
-    assert "Validation" not in result.latex
+    assert r"\section{Estimation}" not in result.text
+    assert r"\subsection{Bounds}" in result.text
+    assert "Validation" not in result.text
 
 
 def test_markdown_writes_the_dropped_heading_back() -> None:

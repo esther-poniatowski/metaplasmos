@@ -41,7 +41,7 @@ def test_each_document_writes_its_parts_and_main_file(sources: Path) -> None:
             ],
         },
     )
-    first, second = result.documents
+    first, second = (document.outputs["latex"] for document in result.documents)
     assert first.part_outputs == [sources / "out" / "a.tex", sources / "out" / "b.tex"]
     assert first.main_output == sources / "out" / "main.tex"
     assert second.part_outputs == [sources / "other" / "c.tex"]
@@ -57,7 +57,7 @@ def test_each_document_writes_its_parts_and_main_file(sources: Path) -> None:
 def test_a_document_without_template_writes_no_main_file(sources: Path) -> None:
     """A main file is written only when the assembly of the document sets a template."""
     result = _run(sources, {"output_dir": "out", "documents": [{"parts": [{"file": "a.md"}]}]})
-    assert result.documents[0].main_output is None
+    assert result.documents[0].outputs["latex"].main_output is None
     assert not (sources / "out" / "main.tex").exists()
 
 
@@ -67,7 +67,7 @@ def test_an_output_keeps_another_suffix_before_the_writer_suffix(sources: Path) 
         sources,
         {"output_dir": "out", "documents": [{"parts": [{"file": "a.md", "output": "a.part"}]}]},
     )
-    assert result.documents[0].part_outputs == [sources / "out" / "a.part.tex"]
+    assert result.documents[0].outputs["latex"].part_outputs == [sources / "out" / "a.part.tex"]
 
 
 def test_title_templates_override_from_spec_to_part(sources: Path) -> None:
@@ -109,7 +109,7 @@ def test_a_title_template_without_title_output_writes_no_title_file(sources: Pat
             "documents": [{"parts": [{"file": "a.md"}]}],
         },
     )
-    assert result.documents[0].auxiliary_outputs == []
+    assert result.documents[0].outputs["latex"].auxiliary_outputs == []
 
 
 def test_assembly_of_a_document_overrides_the_spec_key_by_key(sources: Path) -> None:
@@ -155,7 +155,7 @@ def test_one_check_covers_the_outputs_of_every_document(sources: Path) -> None:
         ({"parts": [{"file": "a.md", "output": "a.tex"}]}, "without the suffix '.tex'"),
         ({"parts": [{"file": "a.md", "title_output": "t.md"}]}, "without the suffix '.md'"),
         ({"parts": [{"file": "a.md", "title_output": "t"}]}, "requires the template"),
-        ({"main_output": "m", "parts": [{"file": "a.md"}]}, "requires the template"),
+        ({"main_output": "m", "parts": [{"file": "a.md"}]}, "requires the assembly template"),
         ({"main_output": "m.tex", "parts": []}, "without the suffix"),
         ({"parts": [{"file": "a.md", "title": {}}]}, "Unknown part key"),
         ({"sections": []}, "Unknown document key"),

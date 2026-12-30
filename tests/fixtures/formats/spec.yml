@@ -1,0 +1,22 @@
+# One document written by both writers: each part gives a LaTeX file and a Markdown file.
+output_dir: ./out
+read:
+  headings:
+    drop_first_heading: true
+write:
+  latex:
+    title_file:
+      template: "\\title{{{title}}}\n"
+  markdown:
+    title_file:
+      template: "title: {title}\n"
+documents:
+  - format: [latex, markdown]
+    parts:
+      - file: notes/intro.md
+        output: intro
+        title_output: intro-title
+      - file: notes/methods.md
+        select:
+          heading: "Methods#Estimation"
+        output: estimation

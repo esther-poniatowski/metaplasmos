@@ -40,7 +40,14 @@ try:
 except PackageNotFoundError:
     __version__ = "0.0.0+unknown"
 
-from metaplasmos.api import DocumentResult, SpecResult, convert_file, convert_spec, convert_string
+from metaplasmos.api import (
+    DocumentResult,
+    SpecResult,
+    WriterOutputs,
+    convert_file,
+    convert_spec,
+    convert_string,
+)
 from metaplasmos.conversion import ConversionConfig, MarkdownToLaTeXConverter
 from metaplasmos.parsers.markdown_converter import convert_markdown_to_latex
 
@@ -49,6 +56,7 @@ __all__ = [
     "DocumentResult",
     "MarkdownToLaTeXConverter",
     "SpecResult",
+    "WriterOutputs",
     "__version__",
     "convert_file",
     "convert_markdown_to_latex",

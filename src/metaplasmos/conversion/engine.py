@@ -22,9 +22,17 @@ OutputFormat = Literal["latex", "markdown"]
 
 @dataclass(frozen=True)
 class ConversionResult:
-    """Rendered body and first-heading metadata from one parsed document."""
+    """Body and first heading of one source, both written by one writer.
 
-    latex: str
+    Parameters
+    ----------
+    text : str
+        Body of the source, written by the writer.
+    first_heading : str | None
+        Text of the first heading, written by the same writer; ``None`` without a heading.
+    """
+
+    text: str
     first_heading: str | None
 
 
@@ -86,9 +94,7 @@ class MarkdownToLaTeXConverter:
         SelectionError
             If ``selection`` names no heading of the source, or more than one.
         """
-        if to == "markdown":
-            return self.convert_markdown(source, overrides, literals, selection)
-        return self.convert_result(source, overrides, literals, selection).latex
+        return self.convert_result(source, overrides, literals, selection, to=to).text
 
     def convert_markdown(
         self,
@@ -98,11 +104,7 @@ class MarkdownToLaTeXConverter:
         selection: HeadingSelection | None = None,
     ) -> str:
         """Read a Markdown source and write its model as Obsidian Markdown."""
-        config = self._config.with_overrides(overrides) if overrides else self._config
-        ast = self._read(source, config, literals, selection)
-        if self._transforms:
-            ast = apply_transforms(ast, self._transforms)
-        return ast.accept(MarkdownWriter(config.markdown))
+        return self.convert_result(source, overrides, literals, selection, to="markdown").text
 
     def convert_result(
         self,
@@ -110,24 +112,55 @@ class MarkdownToLaTeXConverter:
         overrides: Mapping[str, object] | None = None,
         literals: Sequence[str] = (),
         selection: HeadingSelection | None = None,
+        *,
+        to: OutputFormat = "latex",
     ) -> ConversionResult:
-        """Convert source once and return its body with rendered heading metadata."""
-        if overrides:
-            config = self._config.with_overrides(overrides)
-        else:
-            config = self._config
-        generator = LaTeXGenerator(config.latex) if overrides else self._generator
+        """Convert a source once into its body and first heading, both written by one writer.
+
+        Parameters
+        ----------
+        source : str
+            Markdown source content.
+        overrides : Mapping[str, object], optional
+            Partial conversion configuration overrides.
+        literals : Sequence[str]
+            Values behind the markers of a rendered record; empty for a Markdown source.
+        selection : HeadingSelection, optional
+            Heading that the conversion keeps with its subtree; ``None`` keeps the whole source.
+        to : OutputFormat
+            Writer of the body and of the first heading: ``"latex"`` or ``"markdown"``.
+
+        Returns
+        -------
+        ConversionResult
+            Body and first heading, written by the writer.
+
+        Raises
+        ------
+        SelectionError
+            If ``selection`` names no heading of the source, or more than one.
+        """
+        config = self._config.with_overrides(overrides) if overrides else self._config
         ast = self._read(source, config, literals, selection)
         # The title comes from the model as read, before the transforms, so that a transform
         # that rebuilds the document keeps it.
         title = ast.title
         if self._transforms:
             ast = apply_transforms(ast, self._transforms)
+        if to == "markdown":
+            # A writer of its own renders the heading, so that the writer of the body starts
+            # without the state of the heading, such as its footnotes.
+            heading_writer = MarkdownWriter(config.markdown)
+            first_heading = heading_writer.render_inlines(title) if title is not None else None
+            return ConversionResult(
+                text=ast.accept(MarkdownWriter(config.markdown)), first_heading=first_heading
+            )
+        generator = LaTeXGenerator(config.latex) if overrides else self._generator
         first_heading = generator.render_inlines(title) if title is not None else None
         latex = ast.accept(generator)
         for substitution in config.latex.substitutions:
             latex = re.sub(substitution.pattern, substitution.replacement, latex)
-        return ConversionResult(latex=latex, first_heading=first_heading)
+        return ConversionResult(text=latex, first_heading=first_heading)
 
     def _read(
         self,

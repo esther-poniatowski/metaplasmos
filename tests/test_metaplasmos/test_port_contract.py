@@ -84,8 +84,8 @@ Body.
     second = convert_spec(spec)
 
     body = first_body.decode()
-    assert first.documents[0].part_outputs == [body_path]
-    assert first.documents[0].auxiliary_outputs == [title_path]
+    assert first.documents[0].outputs["latex"].part_outputs == [body_path]
+    assert first.documents[0].outputs["latex"].auxiliary_outputs == [title_path]
     assert second == first
     assert body_path.read_bytes() == first_body
     assert title_path.read_bytes() == first_title

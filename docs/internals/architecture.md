@@ -48,7 +48,7 @@ The system is designed for:
   - Applies optional preprocessing (front matter stripping, math normalization).
 
 - `config.py`, `read_config.py`, `latex_config.py`:
-  - Settings of one conversion: the blocks `read` (reader settings) and `write.latex` (LaTeX writer settings) of a spec, with their defaults.
+  - Settings of one conversion: the blocks `read` (reader settings) and `write` (settings of the LaTeX and Markdown writers) of a spec, with their defaults.
   - `_settings.py` reads and writes the settings groups for both blocks.
 
 - `registry.py` / `transforms.py`:

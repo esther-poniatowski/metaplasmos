@@ -1,6 +1,6 @@
 # Usage
 
-Metaplasmos converts Markdown notes into LaTeX through two modes: single-file conversion and spec-based builds of documents. The CLI and the Python API expose the same functionality.
+Metaplasmos converts Markdown notes into LaTeX or Obsidian Markdown through two modes: single-file conversion and spec-based builds of documents. The CLI and the Python API expose the same functionality.
 
 For the full list of commands and options, see [CLI Reference](cli-reference.md). For conversion rules and formatting options, see [Configuration](configuration.md).
 
@@ -26,7 +26,7 @@ metaplasmos convert-file notes.md --config settings.yaml --anchor 2
 
 ## Spec-Based Conversion
 
-A YAML spec lists the documents of a build. Each document lists its parts, and each part converts one source, a Markdown file or a YAML record, into one LaTeX file:
+A YAML spec lists the documents of a build. Each document lists its parts, and each part converts one source, a Markdown file or a YAML record, into one file per writer of the document:
 
 ```yaml
 output_dir: ./tex
@@ -43,7 +43,7 @@ documents:
 metaplasmos convert --spec spec.yml
 ```
 
-The paths written in a spec are relative to the folder of the spec, not to the current folder. An output path is written without a suffix, since the LaTeX writer appends `.tex`. A path that keeps another suffix, such as `intro.part`, gains `.tex` after it. A path that ends in `.tex` or `.md` stops the run with an error.
+The paths written in a spec are relative to the folder of the spec, not to the current folder. An output path is written without a suffix, since each writer appends its own: `.tex` for the LaTeX writer and `.md` for the Markdown writer. A path that keeps another suffix, such as `intro.part`, gains the suffix of each writer after it. A path that ends in `.tex` or `.md` stops the run with an error.
 
 > [!IMPORTANT]
 > **Migration from the list chapters**
@@ -56,7 +56,7 @@ The paths written in a spec are relative to the folder of the spec, not to the c
 | `output_dir` | `str` | `"./tex"` | Output folder of every document without its own. |
 | `documents` | `list` | `[]` | Documents of the spec, with the [document keys](#document-entry-keys). |
 | `read` | `map` | `{}` | Reader settings of every part, as the [configuration guide](configuration.md) lists them. |
-| `write` | `map` | `{}` | Writer settings of every part under `write.latex`. The group `write.latex.title_file` holds the form of the title files, and `write.latex.assembly` holds the form of the main files. |
+| `write` | `map` | `{}` | Writer settings of every part under `write.latex` and `write.markdown`. The group `write.<writer>.title_file` holds the form of the title files of a writer, and `write.latex.assembly` holds the form of the main LaTeX files. |
 
 ### Document Entry Keys
 
@@ -65,10 +65,11 @@ Each entry in `documents` accepts the keys below and requires only `parts`.
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `output_dir` | `str` | the `output_dir` of the spec | Output folder of the parts, title files and main file of the document. |
+| `format` | `str \| list` | `latex` | Writers of the document, `latex` or `markdown`, alone or in a list, as the [writers of a document](#writers-of-a-document) describe. |
 | `title` | `str` | none | Document title, available in the main template as `{{title}}`. |
 | `author` | `str` | none | Document author, available in the main template as `{{author}}`. |
 | `date` | `str` | none | Document date, available in the main template as `{{date}}`. |
-| `main_output` | `str` | `main` when the assembly sets a template | Path of the main file, relative to the `output_dir` of the document. The key requires the template of `write.latex.assembly`. |
+| `main_output` | `str` | `main` when the assembly sets a template | Path of the main file, relative to the `output_dir` of the document. The key requires the template of `write.latex.assembly` and the writer `latex` in the `format`. |
 | `read` | `map` | `{}` | Reader settings of the parts of this document. These settings override the spec-level `read` block key by key. |
 | `write` | `map` | `{}` | Writer settings and forms of this document. These settings override the spec-level `write` block key by key. |
 | `parts` | `list` | required | Parts of the document, in order, with the [part keys](#part-entry-keys). |
@@ -83,10 +84,10 @@ Each entry in `parts` accepts:
 | --- | ---- | ------- | ----------- |
 | `file` | `str` | required | Path of the source: a Markdown file, or a YAML record that [`read.records`](configuration.md#readrecords) renders. |
 | `output` | `str` | the path of `file` without its suffix | Output path, relative to the `output_dir` of the document. Without `output`, a relative source keeps its folders, and an absolute source keeps only its file name. |
-| `title_output` | `str` | none | Path of a title file that holds the first heading of the part. The key requires the template of `write.latex.title_file`. |
+| `title_output` | `str` | none | Path of a title file that holds the first heading of the part. Each writer of the `format` with a template in `write.<writer>.title_file` writes this file, and the key requires at least one such writer. |
 | `select` | `map` | none | Heading that the part keeps with its subtree, by a `heading` path and a `level`, as the [selection of a part](#selection-of-a-part) describes. |
 | `read` | `map` | `{}` | Reader settings of this part. These settings override those of its document key by key. |
-| `write` | `map` | `{}` | Writer settings of this part, with its title template under `write.latex.title_file`. These settings override those of its document key by key. |
+| `write` | `map` | `{}` | Writer settings of this part, with its title templates under `write.<writer>.title_file`. These settings override those of its document key by key. |
 
 ```yaml
 write:
@@ -109,6 +110,33 @@ documents:
 ```
 
 A title file is an auxiliary output, and template assembly adds only part outputs to the generated `\input{...}` sequence. A title template set at the spec or at a document serves each part that names a `title_output`.
+
+### Writers of a Document
+
+The key `format` of a document names its writers, and each writer writes every part of the document. A document without `format` takes the LaTeX writer alone.
+
+```yaml
+write:
+  latex:
+    title_file:
+      template: "\\title{{{title}}}\n"
+  markdown:
+    title_file:
+      template: "title: {title}\n"
+documents:
+  - format: [latex, markdown]
+    parts:
+      - file: notes/intro.md
+        output: intro
+        title_output: intro-title
+```
+
+This document writes `intro.tex`, `intro.md`, `intro-title.tex` and `intro-title.md`. Each title file holds the first heading of the part as its own writer writes it. For example, the heading `The *first* note` gives `\title{The \textit{first} note}` and `title: The *first* note`.
+
+- A writer outside the `format` ignores its forms. Therefore, a Markdown document writes no main LaTeX file, even when the spec sets `write.latex.assembly`.
+- A writer of the `format` writes a title file only when its title template is set.
+- When `read.headings.drop_first_heading` drops the first heading, the Markdown writer writes the heading back, so the setting changes the LaTeX output only.
+- A Markdown output at the path of its source counts as an overwrite of an input. For example, a Markdown part without `output`, in the folder of its source, takes the path of its source, and the run stops unless `--force` is set.
 
 Metaplasmos converts every part of every document and renders every declared output before changing a target file. Therefore, a conversion or template-rendering failure preserves the previous output files. Metaplasmos also rejects duplicate target paths across all documents of the spec before writing. Metaplasmos then stages every output beside its target and replaces the targets one at a time. A failure while Metaplasmos replaces the targets can therefore leave some targets new and others old.
 
@@ -133,7 +161,7 @@ documents:
 
 ## Template Assembly
 
-When the group `write.latex.assembly` sets a `template`, Metaplasmos writes a main file for each document. The main file holds one `\input{...}` statement per part. The [configuration guide](configuration.md#writelatexassembly) lists the keys of the group.
+When the group `write.latex.assembly` sets a `template`, Metaplasmos writes a main LaTeX file for each document whose `format` names `latex`. The main file holds one `\input{...}` statement per part. The [configuration guide](configuration.md#writelatexassembly) lists the keys of the group.
 
 ```yaml
 output_dir: ./tex

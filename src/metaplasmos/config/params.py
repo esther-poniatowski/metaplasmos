@@ -20,11 +20,12 @@ attrs. https://www.attrs.org/en/stable/
     Library for creating classes with automatic attribute management and validation.
 """
 from pathlib import Path
-from typing import Any, List, Mapping
+from typing import Any, List, Mapping, cast
 
 import attr
 from metaplasmos.config.exceptions import SpecValidationError
 from metaplasmos.conversion._settings import deep_merge
+from metaplasmos.conversion.engine import OutputFormat
 from metaplasmos.conversion.transforms import HeadingSelection
 
 # Presentation defaults for template assembly (Fix 6: centralised here, not in api.py)
@@ -32,8 +33,14 @@ DEFAULT_DOCUMENT_FONT: str = r"\renewcommand{\familydefault}{\sfdefault}"
 DEFAULT_CALLOUT_TITLE_FONT: str = r"\sffamily\bfseries"
 DEFAULT_CALLOUT_BODY_FONT: str = r"\sffamily"
 
-OUTPUT_SUFFIXES: Mapping[str, str] = {"latex": ".tex", "markdown": ".md"}
+OUTPUT_SUFFIXES: Mapping[OutputFormat, str] = {"latex": ".tex", "markdown": ".md"}
 """Suffix that each writer appends to the path of an output, by writer."""
+
+WRITERS: tuple[OutputFormat, ...] = tuple(OUTPUT_SUFFIXES)
+"""Writers that the key ``format`` of a document may name."""
+
+DEFAULT_FORMAT: tuple[OutputFormat, ...] = ("latex",)
+"""Writers of a document without ``format``."""
 
 DEFAULT_MAIN_OUTPUT = "main"
 """Path of the main file of a document without ``main_output``, inside its output folder."""
@@ -51,11 +58,11 @@ ASSEMBLY_KEYS = frozenset(
 """Keys of the group ``write.latex.assembly``, which only the main LaTeX file uses."""
 
 TITLE_FILE_KEYS = frozenset({"template"})
-"""Keys of the group ``write.latex.title_file``, which only the title file of a part uses."""
+"""Keys of the group ``write.<writer>.title_file``, which only the title file of a part uses."""
 
 SPEC_KEYS = frozenset({"output_dir", "read", "write", "documents"})
 DOCUMENT_KEYS = frozenset(
-    {"output_dir", "title", "author", "date", "main_output", "read", "write", "parts"}
+    {"output_dir", "format", "title", "author", "date", "main_output", "read", "write", "parts"}
 )
 PART_KEYS = frozenset({"file", "output", "title_output", "select", "read", "write"})
 
@@ -72,13 +79,14 @@ class TitleOutput:
     ----------
     output : Path
         Path of the title file without the suffix of a writer.
-    template : str
-        Template of the LaTeX writer, from the group ``write.latex.title_file``, in which
-        ``{title}`` stands for the first heading of the part rendered as LaTeX.
+    templates : Mapping[str, str]
+        Template of each writer of the document that writes the title file, from its group
+        ``write.<writer>.title_file``, in which ``{title}`` stands for the first heading of the
+        part written by that writer.
     """
 
     output: Path
-    template: str
+    templates: Mapping[str, str]
 
 
 @attr.s(auto_attribs=True, frozen=True)
@@ -116,6 +124,7 @@ class Part:
         *,
         base_dir: Path | None = None,
         forms: Mapping[str, Any] | None = None,
+        formats: tuple[OutputFormat, ...] = DEFAULT_FORMAT,
     ) -> "Part":
         """
         Create a part from its entry in the list ``parts`` of a document.
@@ -129,8 +138,10 @@ class Part:
         base_dir : Path | None
             Folder of the specification, against which a relative source resolves.
         forms : Mapping[str, Any] | None
-            Forms of the LaTeX writer that the document gives its parts, before the forms of
-            the part override them.
+            Forms of each writer that the document gives its parts, by writer and group, before
+            the forms of the part override them.
+        formats : tuple[OutputFormat, ...]
+            Writers of the document, whose title templates the part uses.
 
         Returns
         -------
@@ -153,24 +164,23 @@ class Part:
 
         source_ref = Path(part_dict["file"])
         settings, part_forms = _split_forms(_settings_blocks(part_dict, "Part"), "part")
-        if "assembly" in part_forms:
-            raise SpecValidationError(
-                "write.latex.assembly belongs to a spec or a document, not to a part."
-            )
+        for writer, groups in part_forms.items():
+            if "assembly" in groups:
+                raise SpecValidationError(
+                    f"write.{writer}.assembly belongs to a spec or a document, not to a part."
+                )
         output_ref = _output_ref(part_dict, "output")
         output = (
             _resolve_output_path(output_ref, output_dir)
             if output_ref is not None
             else output_dir / _default_output_relpath(source_ref)
         )
-        title_form = deep_merge(
-            (forms or {}).get("title_file", {}), part_forms.get("title_file", {})
-        )
+        merged_forms = deep_merge(forms or {}, part_forms)
         return cls(
             source=_resolve_spec_path(source_ref, base_dir),
             output=output,
             settings=settings,
-            title=_title_output(part_dict, output_dir, title_form),
+            title=_title_output(part_dict, output_dir, merged_forms, formats),
             selection=_selection(part_dict.get("select")),
         )
 
@@ -189,6 +199,9 @@ class DocumentParams:
     settings : dict
         Reader and writer settings of every part: the blocks ``read`` and ``write`` of the
         spec, overridden key by key by those of the document, without the forms of the writers.
+    formats : tuple[OutputFormat, ...]
+        Writers of the document, from the key ``format``, in their order; each writes every
+        part.
     main_output : Path | None
         Path of the main LaTeX file without its suffix; ``None`` without an assembly template.
     template_path : Path | None
@@ -215,6 +228,7 @@ class DocumentParams:
     output_dir: Path
     parts: List[Part]
     settings: dict
+    formats: tuple[OutputFormat, ...]
     main_output: Path | None
     template_path: Path | None
     template_vars: dict
@@ -248,7 +262,7 @@ class DocumentParams:
         settings : dict
             Blocks ``read`` and ``write`` of the spec, without the forms of the writers.
         forms : Mapping[str, Any]
-            Forms of the LaTeX writer at the spec level.
+            Forms of each writer at the spec level, by writer and group.
         base_dir : Path | None
             Folder of the specification, against which a relative path resolves.
 
@@ -279,7 +293,12 @@ class DocumentParams:
             _settings_blocks(document_dict, "Document"), "document"
         )
         document_forms = deep_merge(forms, own_forms)
-        assembly = document_forms.get("assembly", {})
+        formats = _formats(document_dict.get("format"))
+        # A writer outside the format ignores its forms, so a LaTeX assembly set for other
+        # documents does not give a Markdown document a main file.
+        assembly = (
+            document_forms.get("latex", {}).get("assembly", {}) if "latex" in formats else {}
+        )
 
         template_path = assembly.get("template")
         if template_path is not None:
@@ -291,7 +310,7 @@ class DocumentParams:
         main_ref = _output_ref(document_dict, "main_output")
         if main_ref is not None and template_path is None:
             raise SpecValidationError(
-                "Document main_output requires the template of write.latex.assembly."
+                "Document main_output requires the assembly template of a writer of its format."
             )
         main_output = None
         if template_path is not None:
@@ -319,13 +338,16 @@ class DocumentParams:
         if not isinstance(parts_raw, list):
             raise SpecValidationError("parts must be a list.")
         parts = [
-            Part.from_dict(part, output_dir, base_dir=base_dir, forms=document_forms)
+            Part.from_dict(
+                part, output_dir, base_dir=base_dir, forms=document_forms, formats=formats
+            )
             for part in parts_raw
         ]
         return cls(
             output_dir=output_dir,
             parts=parts,
             settings=deep_merge(settings, own_settings),
+            formats=formats,
             main_output=main_output,
             template_path=template_path,
             template_vars=template_vars,
@@ -409,15 +431,15 @@ class SpecParams:
         return cls(output_dir=output_dir, documents=documents, base_dir=base_dir)
 
 
-_FORM_GROUPS: Mapping[str, frozenset[str]] = {
-    "assembly": ASSEMBLY_KEYS,
-    "title_file": TITLE_FILE_KEYS,
+_FORM_GROUPS: Mapping[str, Mapping[str, frozenset[str]]] = {
+    "latex": {"assembly": ASSEMBLY_KEYS, "title_file": TITLE_FILE_KEYS},
+    "markdown": {"title_file": TITLE_FILE_KEYS},
 }
-"""Groups of ``write.latex`` that hold the forms of the LaTeX writer, with their keys."""
+"""Groups of ``write.<writer>`` that hold the forms of each writer, with their keys."""
 
 
 def _split_forms(settings: dict, owner: str) -> tuple[dict, dict]:
-    """Remove the forms of the LaTeX writer from the settings of an owner and return both.
+    """Remove the forms of the writers from the settings of an owner and return both.
 
     The forms describe the files that a spec writes beside the parts, so the conversion
     settings of a part never see them.
@@ -425,7 +447,7 @@ def _split_forms(settings: dict, owner: str) -> tuple[dict, dict]:
     Returns
     -------
     tuple[dict, dict]
-        The settings without the forms, then the forms by group name.
+        The settings without the forms, then the forms by writer and group name.
 
     Raises
     ------
@@ -435,51 +457,91 @@ def _split_forms(settings: dict, owner: str) -> tuple[dict, dict]:
     write = settings.get("write")
     if not isinstance(write, dict):
         return settings, {}
-    latex = write.get("latex")
-    if not isinstance(latex, dict) or not any(group in latex for group in _FORM_GROUPS):
-        return settings, {}
-    latex = dict(latex)
-    forms: dict[str, dict] = {}
-    for group, keys in _FORM_GROUPS.items():
-        if group not in latex:
+    new_write = dict(write)
+    forms: dict[str, dict[str, dict]] = {}
+    for writer, groups in _FORM_GROUPS.items():
+        block = write.get(writer)
+        if not isinstance(block, dict) or not any(group in block for group in groups):
             continue
-        values = latex.pop(group) or {}
-        if not isinstance(values, dict):
-            raise SpecValidationError(f"write.latex.{group} must be a dictionary.")
-        unknown = sorted(key for key in values if key not in keys)
-        if unknown:
-            hint = "; main_output is a key of the document" if "main_output" in unknown else ""
-            raise SpecValidationError(
-                f"Unknown {owner} write.latex.{group} key(s): {', '.join(unknown)}{hint}"
-            )
-        forms[group] = values
-    return {**settings, "write": {**write, "latex": latex}}, forms
+        block = dict(block)
+        for group, keys in groups.items():
+            if group not in block:
+                continue
+            values = block.pop(group) or {}
+            if not isinstance(values, dict):
+                raise SpecValidationError(f"write.{writer}.{group} must be a dictionary.")
+            unknown = sorted(key for key in values if key not in keys)
+            if unknown:
+                hint = "; main_output is a key of the document" if "main_output" in unknown else ""
+                raise SpecValidationError(
+                    f"Unknown {owner} write.{writer}.{group} key(s): {', '.join(unknown)}{hint}"
+                )
+            forms.setdefault(writer, {})[group] = values
+        new_write[writer] = block
+    return {**settings, "write": new_write}, forms
 
 
-def _title_output(part_dict: dict, output_dir: Path, form: Mapping[str, Any]) -> TitleOutput | None:
-    """Read the title file of a part: its path, and the template that its forms give.
+def _formats(value: object) -> tuple[OutputFormat, ...]:
+    """Read the key ``format`` of a document: one writer, or a list of distinct writers.
 
     Raises
     ------
     SpecValidationError
-        If the part declares ``title_output`` without a title template, or if the template is
-        not a string with the ``{title}`` placeholder.
+        If the value names no writer, an unknown writer, or one writer twice.
+    """
+    if value is None:
+        return DEFAULT_FORMAT
+    names = [value] if isinstance(value, str) else value
+    if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
+        raise SpecValidationError(
+            f"Document format must be a writer or a non-empty list among {', '.join(WRITERS)}."
+        )
+    unknown = sorted({name for name in names if name not in WRITERS})
+    if unknown:
+        raise SpecValidationError(
+            f"Unknown document format(s): {', '.join(unknown)}; the writers are "
+            f"{', '.join(WRITERS)}."
+        )
+    if len(set(names)) != len(names):
+        raise SpecValidationError("Document format names a writer twice.")
+    # Every name is checked against WRITERS above, so each one is an OutputFormat.
+    return cast(tuple[OutputFormat, ...], tuple(names))
+
+
+def _title_output(
+    part_dict: dict,
+    output_dir: Path,
+    forms: Mapping[str, Any],
+    formats: tuple[OutputFormat, ...],
+) -> TitleOutput | None:
+    """Read the title file of a part: its path, and the template of each writer that sets one.
+
+    A writer of the format without a title template writes no title file for the part.
+
+    Raises
+    ------
+    SpecValidationError
+        If the part declares ``title_output`` and no writer of its format has a title
+        template, or if a template is not a string with the ``{title}`` placeholder.
     """
     title_ref = _output_ref(part_dict, "title_output")
     if title_ref is None:
         return None
-    template = form.get("template")
-    if template is None:
-        raise SpecValidationError(
-            "Part title_output requires the template of write.latex.title_file."
-        )
-    if not isinstance(template, str):
-        raise SpecValidationError("write.latex.title_file.template must be a string.")
-    if "{title}" not in template:
-        raise SpecValidationError(
-            "write.latex.title_file.template must contain the {title} placeholder."
-        )
-    return TitleOutput(output=_resolve_output_path(title_ref, output_dir), template=template)
+    templates: dict[str, str] = {}
+    for writer in formats:
+        template = forms.get(writer, {}).get("title_file", {}).get("template")
+        if template is None:
+            continue
+        group = f"write.{writer}.title_file.template"
+        if not isinstance(template, str):
+            raise SpecValidationError(f"{group} must be a string.")
+        if "{title}" not in template:
+            raise SpecValidationError(f"{group} must contain the {{title}} placeholder.")
+        templates[writer] = template
+    if not templates:
+        groups = " or ".join(f"write.{writer}.title_file" for writer in formats)
+        raise SpecValidationError(f"Part title_output requires the template of {groups}.")
+    return TitleOutput(output=_resolve_output_path(title_ref, output_dir), templates=templates)
 
 
 def _output_ref(data: dict, key: str) -> Path | None:

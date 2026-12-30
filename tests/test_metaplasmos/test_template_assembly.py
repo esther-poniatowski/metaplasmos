@@ -40,5 +40,5 @@ def test_convert_spec_with_template(tmp_path: Path) -> None:
     assert main_output.exists()
     main_text = main_output.read_text(encoding="utf-8")
     assert "\\input{chapter.tex}" in main_text
-    assert result.documents[0].part_outputs == [output_dir / "chapter.tex"]
-    assert result.documents[0].main_output == main_output
+    assert result.documents[0].outputs["latex"].part_outputs == [output_dir / "chapter.tex"]
+    assert result.documents[0].outputs["latex"].main_output == main_output

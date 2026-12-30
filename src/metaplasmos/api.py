@@ -138,12 +138,29 @@ def convert_file(
 
 
 @dataclass(frozen=True)
-class DocumentResult:
-    """Files that a spec build writes for one document."""
+class WriterOutputs:
+    """Files that one writer writes for one document.
+
+    Parameters
+    ----------
+    part_outputs : list[Path]
+        Part files, in the order of the parts.
+    auxiliary_outputs : list[Path]
+        Title files of the parts.
+    main_output : Path | None
+        Main file, or ``None`` when the writer assembles none.
+    """
 
     part_outputs: list[Path]
     auxiliary_outputs: list[Path]
     main_output: Path | None
+
+
+@dataclass(frozen=True)
+class DocumentResult:
+    """Files that a spec build writes for one document, by writer in the order of its format."""
+
+    outputs: dict[OutputFormat, WriterOutputs]
 
 
 @dataclass(frozen=True)
@@ -179,7 +196,8 @@ def convert_spec(spec_input: Path | dict[str, Any], *, force: bool = False) -> S
     Returns
     -------
     SpecResult
-        Paths of the part files, title files and main file of each document.
+        Paths of the part files, title files and main file that each writer of each document
+        writes.
 
     Raises
     ------
@@ -201,13 +219,16 @@ def convert_spec(spec_input: Path | dict[str, Any], *, force: bool = False) -> S
     inputs: list[Path] = []
     documents: list[DocumentResult] = []
     for document in params.documents:
-        part_outputs, auxiliary_outputs = _convert_parts(
-            document, params.base_dir, planned, inputs
-        )
-        main_output = _plan_main(document, part_outputs, planned)
+        outputs: dict[OutputFormat, WriterOutputs] = {}
+        for writer in document.formats:
+            part_outputs, auxiliary_outputs = _convert_parts(
+                document, writer, params.base_dir, planned, inputs
+            )
+            main_output = _plan_main(document, part_outputs, planned) if writer == "latex" else None
+            outputs[writer] = WriterOutputs(part_outputs, auxiliary_outputs, main_output)
         if document.template_path is not None:
             inputs.append(document.template_path)
-        documents.append(DocumentResult(part_outputs, auxiliary_outputs, main_output))
+        documents.append(DocumentResult(outputs))
     _validate_unique_outputs(planned)
     if not isinstance(spec_input, dict):
         inputs.append(Path(spec_input))
@@ -216,23 +237,26 @@ def convert_spec(spec_input: Path | dict[str, Any], *, force: bool = False) -> S
     return SpecResult(documents=documents)
 
 
-def _with_suffix(path: Path, writer: str) -> Path:
+def _with_suffix(path: Path, writer: OutputFormat) -> Path:
     """Append the suffix of a writer to an output path, after any suffix that the path keeps."""
     return path.with_name(path.name + OUTPUT_SUFFIXES[writer])
 
 
 def _convert_parts(
     document: DocumentParams,
+    writer: OutputFormat,
     base_dir: Path | None,
     planned: list[PlannedOutput],
     inputs: list[Path],
 ) -> tuple[list[Path], list[Path]]:
-    """Render every part and title file of a document without changing output files.
+    """Render every part and title file of a document with one writer, without writing.
 
     Parameters
     ----------
     document : DocumentParams
         Document whose parts are rendered.
+    writer : OutputFormat
+        Writer of the parts and of their title files.
     base_dir : Path | None
         Folder of the spec, against which a relative template of a record resolves.
     planned : list[PlannedOutput]
@@ -244,7 +268,7 @@ def _convert_parts(
     Returns
     -------
     tuple[list[Path], list[Path]]
-        Part files, then title files, each with the suffix of the LaTeX writer.
+        Part files, then title files, each with the suffix of the writer.
     """
     config = ConversionConfig.from_dict(document.settings)
     converter = MarkdownToLaTeXConverter(config=config)
@@ -257,21 +281,22 @@ def _convert_parts(
         inputs.extend(_source_inputs(part.source, source))
         try:
             result = converter.convert_result(
-                source.markdown, part.settings, source.literals, part.selection
+                source.markdown, part.settings, source.literals, part.selection, to=writer
             )
         except SelectionError as error:
             raise SelectionError(f"{part.source}: {error}") from error
-        output = _with_suffix(part.output, "latex")
-        planned.append(PlannedOutput(output, result.latex))
+        output = _with_suffix(part.output, writer)
+        planned.append(PlannedOutput(output, result.text))
         part_outputs.append(output)
-        if part.title is not None:
+        template = part.title.templates.get(writer) if part.title is not None else None
+        if part.title is not None and template is not None:
             if result.first_heading is None:
                 raise ConversionError(f"{part.source}: a declared title output requires a heading")
             try:
-                title_text = part.title.template.format(title=result.first_heading)
+                title_text = template.format(title=result.first_heading)
             except (KeyError, ValueError) as error:
                 raise ConversionError(f"{part.source}: invalid title template: {error}") from error
-            title_output = _with_suffix(part.title.output, "latex")
+            title_output = _with_suffix(part.title.output, writer)
             planned.append(PlannedOutput(title_output, title_text))
             auxiliary_outputs.append(title_output)
     return part_outputs, auxiliary_outputs

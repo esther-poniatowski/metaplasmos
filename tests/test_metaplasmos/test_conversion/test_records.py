@@ -129,7 +129,7 @@ def test_spec_resolves_templates_against_its_folder(records: Path) -> None:
         encoding="utf-8",
     )
     result = convert_spec(spec)
-    latex = result.documents[0].part_outputs[0].read_text(encoding="utf-8")
+    latex = result.documents[0].outputs["latex"].part_outputs[0].read_text(encoding="utf-8")
     assert latex.startswith("\\section{Fixed point}")
 
 
@@ -222,7 +222,7 @@ def test_consumer_template_replaces_the_default_of_a_package(
         "              example:term@1: templates/term.md.j2\n",
         encoding="utf-8",
     )
-    default, consumer = convert_spec(spec).documents[0].part_outputs
+    default, consumer = convert_spec(spec).documents[0].outputs["latex"].part_outputs
     assert default.read_text(encoding="utf-8").strip() == "Default: Fixed point"
     assert consumer.read_text(encoding="utf-8").startswith("\\section{Fixed point}")
 

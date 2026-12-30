@@ -84,8 +84,8 @@ def convert(
     force: bool = typer.Option(False, "--force", help=FORCE_HELP),
 ) -> None:
     """
-    Convert Markdown notes to LaTeX files according to the specification and write LaTeX files to
-    the specified output directory.
+    Convert the documents of a specification, and write each part with each writer of the
+    format of its document, into the output folder of the document.
 
     Arguments
     ---------
@@ -112,10 +112,11 @@ def convert(
     except MetaplasmosError as error:
         raise _fail(error, error.exit_code) from error
     for document in result.documents:
-        for output in [*document.part_outputs, *document.auxiliary_outputs]:
-            typer.echo(f"[SUCCESS] Generated {output}")
-        if document.main_output is not None:
-            typer.echo(f"[SUCCESS] Generated {document.main_output.name}")
+        for outputs in document.outputs.values():
+            for output in [*outputs.part_outputs, *outputs.auxiliary_outputs]:
+                typer.echo(f"[SUCCESS] Generated {output}")
+            if outputs.main_output is not None:
+                typer.echo(f"[SUCCESS] Generated {outputs.main_output.name}")
 
 
 @app.command("convert-file")
