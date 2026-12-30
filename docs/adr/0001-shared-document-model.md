@@ -1,6 +1,6 @@
 # ADR 0001: Shared document model
 
-**Status**: Accepted, 2026-12-24; amended 2026-12-24 (steps S2 and S6) and 2026-12-29 (migration principle; third input and step S8)
+**Status**: Accepted, 2026-12-24; amended 2026-12-24 (steps S2 and S6), 2026-12-29 (migration principle; third input and step S8) and 2026-12-30 (assembly by each writer; steps S9 to S12)
 
 ---
 
@@ -148,7 +148,7 @@ Scores run from `--` (worst) through `0` (neutral) to `++` (best). Each driver s
 
 1. **Structure of the shared model.** A typed model owned by the converter carries the shared model: block and inline nodes, generic visitors, and writers of its own.
 2. **Reader of Obsidian Markdown.** A Markdown reader built on Merismos reads the [11 kinds defined by Merismos](../internals/design-assessment.md#^merismos-kinds). The reader recognizes the remaining constructs itself, such as paragraphs, lists and tables.
-3. **Order of the change.** The nine steps of the [migration](#^migration) change the structure in dependency order. Each step has a gate, and each step that must keep the output compares the outputs of the consumer specifications with a pinned baseline.
+3. **Order of the change.** The steps of the [migration](#^migration) change the structure in dependency order. Each step has a gate, and each step that must keep the output compares the outputs of the consumer specifications with a pinned baseline.
 
 ---
 
@@ -158,9 +158,9 @@ Scores run from `--` (worst) through `0` (neutral) to `++` (best). Each driver s
 
 - `model` holds the types that describe a document independently of any format, and depends on no other unit;
 - `readers.markdown` depends on `model` and on Merismos, through its Markdown segmenter, its span kinds and its syntax file, pinned to the contract `merismos:span-kinds@1`;
-- `writers.latex` and `writers.markdown` each hold one format with its settings, and depend on `model`; template assembly with `\input` belongs to `writers.latex`, since only LaTeX uses it;
+- `writers.latex` and `writers.markdown` each hold one format with its settings, and depend on `model`; each writer owns its form of template assembly: `writers.latex` inputs the parts with `\input`, and `writers.markdown` embeds them, as the [composition of documents](0004-composition-of-documents.md) decides;
 - `transforms` holds functions from model to model, and depends on `model`;
-- `spec` handles chapters, paths and outputs, and depends on the readers and writers;
+- `spec` handles documents, parts, paths and outputs, and depends on the readers, the writers and `transforms`;
 - `cli` depends on `spec`.
 
 No node name carries the vocabulary of a consumer. The consumer builds keep calling the command line.
@@ -178,6 +178,7 @@ No node name carries the vocabulary of a consumer. The consumer builds keep call
 | S6 rename to Metaplasmos | the choice of the [name](0002-tool-name.md) | the specification files of the maintained consumers renamed, without an alias | each consumer build passes after its pin is raised |
 | S7 Pandoc JSON writer | a request for a format outside the existing writers | optional | a round trip through Pandoc |
 | S8 reader of YAML records | S3, S4 | the reader `readers.records` of the [third input](0003-records-reader.md) | the public fixtures of that record convert to LaTeX and to Markdown |
+| S9 to S12 composition of documents | see the [composition of documents](0004-composition-of-documents.md) | the selection of a part, several documents per spec, a writer per document, Markdown assembly | as the [composition of documents](0004-composition-of-documents.md) states for each step |
 
 **Dialect of S4.** The Markdown writer produces Obsidian Markdown, the dialect of the reader. The writer keeps the syntax of each link: a Markdown link stays a Markdown link, and a wikilink stays a wikilink. Most consumers write Markdown links.
 
@@ -195,6 +196,7 @@ No node name carries the vocabulary of a consumer. The consumer builds keep call
 
 - [Tool name](0002-tool-name.md): relates to step S6 of this record, since that step applies the chosen name.
 - [Reader of YAML records](0003-records-reader.md): relates by adding a third input and step S8, and by stating that the model needs no package of its own.
+- [Composition of documents](0004-composition-of-documents.md): relates by amending the assembly of the writers and the unit `spec`, and by the steps S9 to S12.
 
 ### References and Resources
 

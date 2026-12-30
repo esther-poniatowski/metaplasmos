@@ -21,4 +21,5 @@ Converts Markdown documents and YAML records into LaTeX and Obsidian Markdown th
 - [ADR 0001: Shared document model](adr/0001-shared-document-model.md)
 - [ADR 0002: Tool name](adr/0002-tool-name.md)
 - [ADR 0003: Reader of YAML records](adr/0003-records-reader.md)
+- [ADR 0004: Composition of documents](adr/0004-composition-of-documents.md)
 - [ADR template](adr/adr-template.md)
