@@ -21,6 +21,7 @@ from typing import List
 
 import attr
 from metaplasmos.config.exceptions import SpecValidationError
+from metaplasmos.conversion.transforms import HeadingSelection
 
 # Presentation defaults for template assembly (Fix 6: centralised here, not in api.py)
 DEFAULT_DOCUMENT_FONT: str = r"\renewcommand{\familydefault}{\sfdefault}"
@@ -52,12 +53,16 @@ class Chapter:
         ``write``.
     title : TitleOutput | None
         Optional title fragment written apart from the chapter body.
+    selection : HeadingSelection | None
+        Heading of the source that the chapter keeps with its subtree, from the key
+        ``select``; ``None`` keeps the whole source.
     """
 
     md_path: Path
     tex_output: Path
     settings: dict
     title: TitleOutput | None
+    selection: HeadingSelection | None = None
 
     @classmethod
     def from_dict(
@@ -86,7 +91,7 @@ class Chapter:
             raise SpecValidationError("Chapter entries must be dictionaries.")
         if "file" not in chapter_dict or not isinstance(chapter_dict["file"], str):
             raise SpecValidationError("Each chapter requires a string 'file' path.")
-        allowed_keys = {"file", "read", "write", "output", "title"}
+        allowed_keys = {"file", "read", "write", "output", "title", "select"}
         unknown = sorted(key for key in chapter_dict if key not in allowed_keys)
         if unknown:
             raise SpecValidationError(f"Unknown chapter key(s): {', '.join(unknown)}")
@@ -133,6 +138,7 @@ class Chapter:
             tex_output=tex_output,
             settings=settings,
             title=title,
+            selection=_selection(chapter_dict.get("select")),
         )
 
 
@@ -330,6 +336,38 @@ def _pop_assembly(settings: dict) -> dict:
             f"Unknown write.latex.assembly key(s): {', '.join(unknown)}"
         )
     return assembly
+
+
+def _selection(data: object) -> HeadingSelection | None:
+    """Read the key ``select`` of a chapter: a heading path and the level of the heading.
+
+    Raises
+    ------
+    SpecValidationError
+        If the key is not a mapping, holds an unknown key, joins an empty heading text, or
+        gives a level other than a positive integer or ``source``.
+    """
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise SpecValidationError("Chapter select must be a mapping.")
+    unknown = sorted(key for key in data if key not in {"heading", "level"})
+    if unknown:
+        raise SpecValidationError(f"Unknown chapter select key(s): {', '.join(unknown)}")
+    heading = data.get("heading")
+    if not isinstance(heading, str):
+        raise SpecValidationError("Chapter select requires a string 'heading' path.")
+    path = tuple(text.strip() for text in heading.split("#"))
+    if not all(path):
+        raise SpecValidationError(
+            f"Chapter select heading {heading!r} joins an empty heading text with '#'."
+        )
+    level = data.get("level", 1)
+    if level == "source":
+        return HeadingSelection(path=path, level=None)
+    if isinstance(level, bool) or not isinstance(level, int) or level < 1:
+        raise SpecValidationError("Chapter select level must be a positive integer or 'source'.")
+    return HeadingSelection(path=path, level=level)
 
 
 def _settings_blocks(data: dict, owner: str) -> dict:

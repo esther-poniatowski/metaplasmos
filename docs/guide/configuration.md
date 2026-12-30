@@ -63,7 +63,7 @@ Controls the projection of the source headings into the document model.
 
 A heading at `anchor_level` receives level 1 in the model, and each deeper level increments the level. A heading above the anchor also receives level 1. The writer then selects the command of each level, such as `write.latex.headings.commands[1]`.
 
-The first heading titles the document whether it stays in the body or not, so a chapter `title` output receives it in both cases.
+The first heading titles the document whether it stays in the body or not, so a chapter `title` output receives it in both cases. For a chapter with `select`, the first heading is the selected heading.
 
 ```yaml
 read:

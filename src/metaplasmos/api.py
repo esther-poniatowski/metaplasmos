@@ -24,6 +24,7 @@ from metaplasmos.conversion import (
     ConversionError,
     MarkdownToLaTeXConverter,
     OverwriteError,
+    SelectionError,
     Transform,
 )
 from metaplasmos.conversion.engine import OutputFormat
@@ -223,7 +224,12 @@ def _convert_chapters(
         settings = config.with_overrides(chapter.settings) if chapter.settings else config
         source = _read_source(chapter.md_path, settings.read, params.base_dir)
         inputs.extend(_source_inputs(chapter.md_path, source))
-        result = converter.convert_result(source.markdown, chapter.settings, source.literals)
+        try:
+            result = converter.convert_result(
+                source.markdown, chapter.settings, source.literals, chapter.selection
+            )
+        except SelectionError as error:
+            raise SelectionError(f"{chapter.md_path}: {error}") from error
         planned.append(PlannedOutput(chapter.tex_output, result.latex))
         chapter_outputs.append(chapter.tex_output)
         if chapter.title is not None:

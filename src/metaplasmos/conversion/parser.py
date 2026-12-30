@@ -11,7 +11,7 @@ each block from the regions of Merismos that lie in its lines.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import re
 from typing import Sequence
 
@@ -118,7 +118,9 @@ class MarkdownParser:
     _callout_header = re.compile(r"^\[!(?P<type>[^\]]+)\][+-]?(?P<title>.*)$")
 
     def parse(self, source: str, settings: ReadConfig | None = None) -> Document:
-        """Read a Markdown source into a document.
+        """Read a Markdown source into a document titled by its first heading.
+
+        The reading runs :meth:`read_body`, then :meth:`take_first_heading`.
 
         Parameters
         ----------
@@ -131,6 +133,27 @@ class MarkdownParser:
         -------
         Document
             Document that holds the blocks of the source, titled by its first heading.
+        """
+        settings = settings or ReadConfig()
+        return self.take_first_heading(self.read_body(source, settings), settings)
+
+    def read_body(self, source: str, settings: ReadConfig | None = None) -> Document:
+        """Read a Markdown source into a document without a title.
+
+        A step between this reading and :meth:`take_first_heading`, such as the selection of a
+        part, sees every heading of the source.
+
+        Parameters
+        ----------
+        source : str
+            Markdown source.
+        settings : ReadConfig, optional
+            Settings of the reader; the default reads with the default settings.
+
+        Returns
+        -------
+        Document
+            Document that holds every block of the source and its front matter.
         """
         settings = settings or ReadConfig()
         source, footnotes = _extract_footnotes(source)
@@ -148,15 +171,37 @@ class MarkdownParser:
             regions=regions,
         )
         children = self._parse_lines(lines, ctx)
+        return Document(children=children, front_matter=front_matter)
+
+    @staticmethod
+    def take_first_heading(document: Document, settings: ReadConfig | None = None) -> Document:
+        """Title a document by its first heading, and drop that heading if the settings ask.
+
+        Parameters
+        ----------
+        document : Document
+            Document that :meth:`read_body` returns, possibly reduced to a part.
+        settings : ReadConfig, optional
+            Settings of the reader, whose ``headings.drop_first_heading`` removes the first
+            heading from the body.
+
+        Returns
+        -------
+        Document
+            Document titled by its first heading; a dropped heading stays in
+            ``dropped_heading`` for a writer of the source format.
+        """
+        settings = settings or ReadConfig()
+        children = list(document.children)
         first = next((child for child in children if isinstance(child, Section)), None)
         dropped = None
         if first is not None and settings.headings.drop_first_heading:
             children.remove(first)
             dropped = first
-        return Document(
+        return replace(
+            document,
             children=children,
             title=first.title if first is not None else None,
-            front_matter=front_matter,
             dropped_heading=dropped,
         )
 

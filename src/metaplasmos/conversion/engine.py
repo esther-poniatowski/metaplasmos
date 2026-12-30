@@ -13,7 +13,7 @@ from .nodes import Document
 from .parser import MarkdownParser
 from .records import restore_literals
 from .registry import TransformRegistry, get_default_registry
-from .transforms import Transform, apply_transforms
+from .transforms import HeadingSelection, Transform, apply_transforms, select_heading
 
 
 OutputFormat = Literal["latex", "markdown"]
@@ -57,6 +57,7 @@ class MarkdownToLaTeXConverter:
         overrides: Mapping[str, object] | None = None,
         to: OutputFormat = "latex",
         literals: Sequence[str] = (),
+        selection: HeadingSelection | None = None,
     ) -> str:
         """Convert a Markdown string to LaTeX, or read and write it again as Markdown.
 
@@ -72,25 +73,33 @@ class MarkdownToLaTeXConverter:
             Values behind the markers of a rendered record, as
             :class:`~metaplasmos.conversion.records.RenderedRecord` holds them; empty for a
             Markdown source.
+        selection : HeadingSelection, optional
+            Heading that the conversion keeps with its subtree; ``None`` keeps the whole source.
 
         Returns
         -------
         str
             Converted text.
+
+        Raises
+        ------
+        SelectionError
+            If ``selection`` names no heading of the source, or more than one.
         """
         if to == "markdown":
-            return self.convert_markdown(source, overrides, literals)
-        return self.convert_result(source, overrides, literals).latex
+            return self.convert_markdown(source, overrides, literals, selection)
+        return self.convert_result(source, overrides, literals, selection).latex
 
     def convert_markdown(
         self,
         source: str,
         overrides: Mapping[str, object] | None = None,
         literals: Sequence[str] = (),
+        selection: HeadingSelection | None = None,
     ) -> str:
         """Read a Markdown source and write its model as Obsidian Markdown."""
         config = self._config.with_overrides(overrides) if overrides else self._config
-        ast = self._read(source, config, literals)
+        ast = self._read(source, config, literals, selection)
         if self._transforms:
             ast = apply_transforms(ast, self._transforms)
         return ast.accept(MarkdownWriter(config.markdown))
@@ -100,6 +109,7 @@ class MarkdownToLaTeXConverter:
         source: str,
         overrides: Mapping[str, object] | None = None,
         literals: Sequence[str] = (),
+        selection: HeadingSelection | None = None,
     ) -> ConversionResult:
         """Convert source once and return its body with rendered heading metadata."""
         if overrides:
@@ -107,9 +117,9 @@ class MarkdownToLaTeXConverter:
         else:
             config = self._config
         generator = LaTeXGenerator(config.latex) if overrides else self._generator
-        ast = self._read(source, config, literals)
-        # The title comes from the source as read, so that a transform that rebuilds the
-        # document keeps it.
+        ast = self._read(source, config, literals, selection)
+        # The title comes from the model as read, before the transforms, so that a transform
+        # that rebuilds the document keeps it.
         title = ast.title
         if self._transforms:
             ast = apply_transforms(ast, self._transforms)
@@ -119,10 +129,23 @@ class MarkdownToLaTeXConverter:
             latex = re.sub(substitution.pattern, substitution.replacement, latex)
         return ConversionResult(latex=latex, first_heading=first_heading)
 
-    def _read(self, source: str, config: ConversionConfig, literals: Sequence[str]) -> Document:
-        """Read a Markdown source into the model, with the literal values of a record restored."""
-        ast = self._parser.parse(source, config.read)
-        return restore_literals(ast, literals, config.read)
+    def _read(
+        self,
+        source: str,
+        config: ConversionConfig,
+        literals: Sequence[str],
+        selection: HeadingSelection | None,
+    ) -> Document:
+        """Read a Markdown source into the model, reduced to the selected part if one is given.
+
+        The selection matches the headings after the literal values of a record are restored,
+        and before the first heading titles the document, so that the first heading of a
+        selected part is the selected heading.
+        """
+        body = restore_literals(self._parser.read_body(source, config.read), literals, config.read)
+        if selection is not None:
+            body = select_heading(body, selection)
+        return self._parser.take_first_heading(body, config.read)
 
 
 def convert_string(

@@ -32,6 +32,10 @@ class ConversionError(MetaplasmosError):
     """Raised when conversion fails."""
 
 
+class SelectionError(ConversionError):
+    """Raised when the heading path of a part names no heading, or more than one."""
+
+
 class OverwriteError(MetaplasmosError):
     """Raised when an output would overwrite an input of the conversion, without ``--force``.
 

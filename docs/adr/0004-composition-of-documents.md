@@ -221,7 +221,7 @@ documents:
 - `spec` reads the documents and parts, and calls the engine with the readers, the selection and the writers of each document;
 - the selection is a function from model to model, so it belongs to `transforms` and depends on `model` alone;
 - the engine receives the selection of each part from `spec`, and runs it after the reader parses the part and before the first heading is dropped and the title is taken;
-- the parser drops the first heading and takes the title from the first heading of the whole source today, so both steps move out of the parser to run after the selection;
+- the parser drops the first heading and takes the title from the first heading of the whole source today, so the parser splits its reading in two steps, and the selection runs after the body is read and before the first heading is taken;
 - `writers.latex` assembles with `\input` and takes over this assembly from `pipeline.assembly`, and `writers.markdown` assembles with embeds;
 - both writers fill their main template through the `{{key}}` renderer of `pipeline.templates`, a helper of the writers that depends on no other unit;
 - the title templates keep the placeholder `{title}` of Python string formatting;

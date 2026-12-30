@@ -65,6 +65,7 @@ Each entry in `chapters` accepts:
 | `file` | `str` | Required | Path to the source Markdown file. |
 | `output` | `str` | derived from `file` | Custom output path relative to `output_dir`. When omitted, the output filename mirrors the source path with a `.tex` extension. |
 | `title` | `map` | none | Declares an auxiliary title file through required `output` and `template` fields. The template must contain `{title}`. |
+| `select` | `map` | none | Heading that the chapter keeps with its subtree, by a `heading` path and a `level`, as the [selection of a part](#selection-of-a-part) describes. |
 | `read` | `map` | `{}` | Reader settings of this chapter. They override the spec-level `read` block key by key. |
 | `write` | `map` | `{}` | Writer settings of this chapter. They override the spec-level `write` block key by key. |
 
@@ -88,6 +89,24 @@ chapters:
 Title files are auxiliary outputs. Template assembly adds only chapter outputs to the generated `\input{...}` sequence.
 
 Metaplasmos converts every chapter and renders every declared output before changing a target file. Therefore, a conversion or template-rendering failure preserves the previous output files. Metaplasmos also rejects duplicate target paths before writing. Filesystem replacement remains one operation per target; the output set is not a multi-file filesystem transaction.
+
+### Selection of a Part
+
+A chapter with `select` converts one heading of its source and the subtree of that heading. The subtree ends at the next heading whose level number is less than or equal to its own.
+
+```yaml
+chapters:
+  - file: notes/source.md
+    select:
+      heading: "Methods#Estimation"
+      level: 1
+```
+
+- The key `heading` joins heading texts with `#`, as an Obsidian link to a nested heading does. Each text after the first names a heading below the previous one, at any depth.
+- When a path names no heading, or more than one, the run stops before any file is written.
+- The key `level` gives the level of the selected heading, `1` by default. Every heading of the subtree shifts by the same number of levels, and the value `source` keeps the levels of the source.
+- The selection runs before the setting `read.headings.drop_first_heading`. Therefore, the setting drops the selected heading from the LaTeX output, and a `title` output receives the selected heading. The Markdown writer writes a dropped heading back.
+- The template of a record renders the record before the selection runs.
 
 ## Template Assembly
 

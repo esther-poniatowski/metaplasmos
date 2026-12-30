@@ -17,6 +17,7 @@ from .exceptions import (
     MetaplasmosError,
     OverwriteError,
     ParsingError,
+    SelectionError,
 )
 from .generator import LaTeXGenerator
 from .inline_parser import InlineParser
@@ -67,7 +68,7 @@ from .nodes import (
     WikiLink,
 )
 from .parser import MarkdownParser
-from .transforms import Transform, apply_transforms
+from .transforms import HeadingSelection, Transform, apply_transforms, select_heading
 
 __all__ = [
     "BlockQuote",
@@ -83,6 +84,7 @@ __all__ = [
     "Document",
     "Emphasis",
     "Footnote",
+    "HeadingSelection",
     "HorizontalRule",
     "Image",
     "Inline",
@@ -113,6 +115,7 @@ __all__ = [
     "OverwriteError",
     "Paragraph",
     "ParsingError",
+    "SelectionError",
     "Quoted",
     "RawBlock",
     "RawInline",
@@ -126,6 +129,7 @@ __all__ = [
     "TransformRegistry",
     "WikiLink",
     "apply_transforms",
+    "select_heading",
     "clear_transforms",
     "convert_string",
     "get_default_registry",
