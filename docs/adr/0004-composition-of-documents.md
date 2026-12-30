@@ -1,6 +1,6 @@
 # ADR 0004: Composition of documents
 
-**Status**: Accepted, 2026-12-30
+**Status**: Accepted, 2026-12-30; amended 2026-12-30 (paths that no embed reaches)
 
 ---
 
@@ -145,7 +145,7 @@ Option 5 is the strongest alternative to the whole decision, since main notes wi
    - `parts`, the list of its parts.
 
    The `read` and `write` of a part override those of its document in turn. A source may appear in several documents. One check covers the outputs of every document: two outputs at one path, or an output at an input, stop the build before any file is written.
-2. **Markdown.** A document writes each part with each writer of its `format`. A writer assembles a main file when its group `assembly` sets a `template`. The Markdown writer fills `{{content}}` with one embed per part, in the order of the parts, separated by a blank line. Each embed is a Markdown link `![](PATH.md)`. PATH is the output path of the part relative to the main note. In PATH, a space is written `%20`, and a `#` is written `%23`. The placeholders `{{title}}`, `{{author}}`, `{{date}}` and those of `template_vars` serve both writers. The LaTeX writer wraps `{{title}}`, `{{author}}` and `{{date}}` in braces, and the Markdown writer writes their plain text.
+2. **Markdown.** A document writes each part with each writer of its `format`. A writer assembles a main file when its group `assembly` sets a `template`. The Markdown writer fills `{{content}}` with one embed per part, in the order of the parts, separated by a blank line. Each embed is a Markdown link `![](PATH.md)`. PATH is the output path of the part relative to the main note. In PATH, a space is written `%20`. Obsidian reads the characters `#`, `^`, `[`, `]` and `|` in a link as its own syntax, and decodes no escape of them. When the Markdown writer assembles, a part whose PATH holds any of these characters stops the build. The placeholders `{{title}}`, `{{author}}`, `{{date}}` and those of `template_vars` serve both writers. The LaTeX writer wraps `{{title}}`, `{{author}}` and `{{date}}` in braces, and the Markdown writer writes their plain text.
 3. **Selection.** A part takes `select: {heading: <path>, level: <level>}`.
    - `heading` is a path of heading texts joined by `#`, as Obsidian names a nested heading in a link. A path of one text names one heading. Each text after the first names a heading below the previous one at any depth, so a path may skip levels.
    - The part runs from that heading to the next heading whose level number is less than or equal to its own.
@@ -252,8 +252,8 @@ The fields `title`, `author`, `date` and `main_output` of `SpecParams` move into
 - No reference crosses from one document to another.
 - An embed inside a source stays a link in the output, since resolved embeds are deferred.
 - A heading path cannot name a heading whose text contains `#`.
-- That Obsidian renders an embed written as a Markdown link, `![](part.md)`, is stated from memory, so the gate of S12 tests it.
-- That Obsidian resolves a heading path that skips levels is stated from memory, so the gate of S9 tests it.
+- The check of the gates of S9 and S12 in Obsidian confirms two claims. An embed written as a Markdown link with a relative path renders, `../` included, and a heading path that skips levels resolves. The same check refutes the escape `%23`, and the amendment of answer 2 stops the build in its place.
+- That Obsidian decodes `%20` in an embed is stated from memory. A throwaway note in the ignored output folder of the fixture tests it, since the tracked file names hold no space. That `^`, `[`, `]` and `|` break a link as `#` does is stated from the warning of Obsidian, from memory.
 
 ---
 
