@@ -6,7 +6,7 @@
 [![Python](https://img.shields.io/badge/python-supported-blue)](https://www.python.org/)
 [![License: GPL](https://img.shields.io/badge/License-GPL-yellow.svg)](https://opensource.org/licenses/GPL-3.0)
 
-Converts Markdown documents into LaTeX and Obsidian Markdown through one document model.
+Converts Markdown documents and YAML records into LaTeX and Obsidian Markdown through one document model.
 
 ---
 
@@ -22,7 +22,7 @@ Converts Markdown documents into LaTeX and Obsidian Markdown through one documen
 
 ## Overview
 
-Metaplasmos converts Markdown notes into LaTeX through a configurable pipeline, bridging the simplicity of Markdown drafting with the precision of LaTeX typesetting.
+Metaplasmos reads Markdown notes and YAML records into one document model, then writes that model as LaTeX or as Obsidian Markdown. Each YAML record first becomes Markdown through the template that the settings assign to its contract.
 
 ### Motivation
 
@@ -49,6 +49,8 @@ Markdown is commonly used to draft and organize content for its simplicity, whil
 - [x] **Batch or partial builds**: Process full documents or selected subsets of notes.
 - [x] **Template assembly**: Generate a `main.tex` with `\input{...}` statements from a template with configurable placeholders.
 - [x] **Custom AST transforms**: Register and apply user-defined transforms via a plugin registry.
+- [x] **YAML records**: Convert a `.yml` or `.yaml` file through the Jinja2 template that the settings map to its `_schema` contract.
+- [x] **Obsidian Markdown output**: Write the document model as Obsidian Markdown, with each link in the syntax of its source.
 
 ---
 
@@ -76,7 +78,7 @@ metaplasmos convert --spec spec.yml
 | [Usage](docs/guide/usage.md) | Workflows, spec files, template assembly |
 | [CLI Reference](docs/guide/cli-reference.md) | Full command registry and options |
 | [Configuration](docs/guide/configuration.md) | Conversion rules, callouts, labels, citations |
-| [Architecture](docs/architecture.md) | Module organization and data flow |
+| [Architecture](docs/internals/architecture.md) | Module organization and data flow |
 | [Development](docs/guide/development.md) | Developer notes, integration tests |
 | [Release Checklist](docs/guide/release-checklist.md) | Pre-release verification steps |
 
@@ -104,6 +106,8 @@ For academic use, the GitHub "Cite this repository" feature generates citations 
 - **[attrs](https://www.attrs.org/)** — Lightweight data classes and validation helpers.
 - **[Typer](https://typer.tiangolo.com/)** — CLI framework.
 - **[Rich](https://rich.readthedocs.io/)** — Terminal formatting for CLI output.
+- **[Merismos](https://github.com/esther-poniatowski/merismos)** — Regions of the Markdown source, under the contract `merismos:span-kinds@1`.
+- **[Jinja2](https://jinja.palletsprojects.com/)** — Templates that turn YAML records into Markdown.
 
 ---
 

@@ -1,6 +1,6 @@
 # Metaplasmos
 
-Converts Markdown documents into LaTeX and Obsidian Markdown through one document model.
+Converts Markdown documents and YAML records into LaTeX and Obsidian Markdown through one document model.
 
 ## User Guide
 
