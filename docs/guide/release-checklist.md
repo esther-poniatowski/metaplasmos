@@ -3,12 +3,13 @@
 ## Required
 
 - [ ] Update version in `pyproject.toml`.
+- [ ] Set `version` in `CITATION.cff` to the version of `pyproject.toml`.
 - [ ] Update `CHANGELOG.md` with a dated release section.
 - [ ] Run `ruff check .`.
 - [ ] Run `mypy src`.
 - [ ] Run `pytest`.
 - [ ] Verify `LICENSE` matches `pyproject.toml`.
-- [ ] Ensure docs are up to date (`docs/usage-examples.md`, `docs/architecture.md`).
+- [ ] Ensure docs are up to date (`docs/guide/usage-examples.md`, `docs/internals/architecture.md`).
 
 ## Recommended
 
