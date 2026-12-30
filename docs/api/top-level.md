@@ -40,19 +40,32 @@ delegate to `MarkdownToLaTeXConverter.convert_string()`.
 Refuse an output that would overwrite an input of the conversion, unless `force` is set.
 
 A generated `.tex` file is derived and may be overwritten freely. An input, such as the
-Markdown source, the spec, the template or a conversion config, cannot be regenerated.
+Markdown source, a record, the template of a record, the spec, the template or a conversion
+config, cannot be regenerated.
 
 * **Raises:**
   [**OverwriteError**](conversion.md#metaplasmos.conversion.exceptions.OverwriteError) – If an output resolves to an input and `force` is `False`; the message names the file.
 
 <a id="metaplasmos.api.convert_file"></a>
 
-### metaplasmos.api.convert_file(input_path, output_path=None, config=None, overrides=None, transforms=None, \*, force=False, to='latex')
+### metaplasmos.api.convert_file(input_path, output_path=None, config=None, overrides=None, transforms=None, \*, force=False, to='latex', base_dir=None)
 
-Convert a Markdown file to LaTeX, or to Obsidian Markdown. Returns the converted text.
+Convert a Markdown file or a YAML record to LaTeX, or to Obsidian Markdown.
 
+A file with the suffix `.yml` or `.yaml` is a record, which the template named for its
+contract in `read.records.templates` renders into Markdown.
+
+* **Parameters:**
+  **base_dir** (*Path* *|* *None*) – Folder against which a relative template path of `read.records` resolves, such as the
+  folder of the configuration file; `None` keeps the path as written.
+* **Returns:**
+  Converted text.
+* **Return type:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 * **Raises:**
-  [**OverwriteError**](conversion.md#metaplasmos.conversion.exceptions.OverwriteError) – If `output_path` is `input_path` and `force` is `False`.
+  * [**OverwriteError**](conversion.md#metaplasmos.conversion.exceptions.OverwriteError) – If `output_path` is `input_path` or the template of the record, and `force` is
+        `False`.
+  * [**RecordError**](conversion.md#metaplasmos.conversion.records.RecordError) – If the record or its template cannot be rendered.
 
 <a id="metaplasmos.api.SpecResult"></a>
 
@@ -188,4 +201,4 @@ the specified output directory.
 
 ### metaplasmos.cli.convert_file(input_path=<typer.models.ArgumentInfo object>, output_path=<typer.models.OptionInfo object>, config_path=<typer.models.OptionInfo object>, anchor_level=<typer.models.OptionInfo object>, force=<typer.models.OptionInfo object>, to=<typer.models.OptionInfo object>)
 
-Convert a single Markdown file to LaTeX or Markdown and write to stdout or a file.
+Convert a single Markdown file or YAML record to LaTeX or Markdown, to stdout or a file.

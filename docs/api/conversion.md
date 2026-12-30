@@ -194,7 +194,7 @@ Main converter orchestrating the transformation.
 
 <a id="metaplasmos.conversion.engine.MarkdownToLaTeXConverter.convert_string"></a>
 
-#### convert_string(source, overrides=None, to='latex')
+#### convert_string(source, overrides=None, to='latex', literals=())
 
 Convert a Markdown string to LaTeX, or read and write it again as Markdown.
 
@@ -202,6 +202,9 @@ Convert a Markdown string to LaTeX, or read and write it again as Markdown.
   * **source** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Markdown source content.
   * **overrides** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*object*](https://docs.python.org/3/builtins/functions.html#object) *]* *,* *optional*) – Partial conversion configuration overrides.
   * **to** ([*OutputFormat*](#metaplasmos.conversion.engine.OutputFormat)) – Output format: `"latex"`, or `"markdown"` for Obsidian Markdown.
+  * **literals** (*Sequence* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Values behind the markers of a rendered record, as
+    [`RenderedRecord`](#metaplasmos.conversion.records.RenderedRecord) holds them; empty for a
+    Markdown source.
 * **Returns:**
   Converted text.
 * **Return type:**
@@ -209,13 +212,13 @@ Convert a Markdown string to LaTeX, or read and write it again as Markdown.
 
 <a id="metaplasmos.conversion.engine.MarkdownToLaTeXConverter.convert_markdown"></a>
 
-#### convert_markdown(source, overrides=None)
+#### convert_markdown(source, overrides=None, literals=())
 
 Read a Markdown source and write its model as Obsidian Markdown.
 
 <a id="metaplasmos.conversion.engine.MarkdownToLaTeXConverter.convert_result"></a>
 
-#### convert_result(source, overrides=None)
+#### convert_result(source, overrides=None, literals=())
 
 Convert source once and return its body with rendered heading metadata.
 
@@ -657,6 +660,19 @@ Build a wikilink, with the identifier derived from its target.
 #### heading_identifier(text)
 
 Derive the identifier of a heading or of a link to a heading from its text.
+
+<a id="metaplasmos.conversion.inline_parser.decode_references"></a>
+
+### metaplasmos.conversion.inline_parser.decode_references(text)
+
+Replace each character reference of a text by its character.
+
+### Examples
+
+```pycon
+>>> decode_references("&#91;a&#x5D; &amp; &unknown;")
+'[a] & &unknown;'
+```
 
 <a id="module-metaplasmos.conversion.latex_config"></a>
 
@@ -1440,9 +1456,9 @@ Markdown writer of the document model, in the dialect of Obsidian.
 
 [`MarkdownWriter`](#metaplasmos.conversion.markdown_writer.MarkdownWriter) writes each node in the syntax that the Markdown reader reads back into
 the same node, so that a document read, written and read again yields the same regions. Text
-that the reader took from a source stays as written; only literal text, such as an escaped
-character, is escaped. Each link keeps its syntax: a Markdown link stays a Markdown link, and a
-wikilink stays a wikilink.
+that the reader took from a source stays as written. A character of literal text, such as an
+escaped character, is escaped only where it could open or close a construct. Each link keeps
+its syntax: a Markdown link stays a Markdown link, and a wikilink stays a wikilink.
 
 <a id="metaplasmos.conversion.markdown_writer.MarkdownWriter"></a>
 
@@ -1551,7 +1567,7 @@ Write a table; a cell spanning columns is followed by the empty cells it covers.
 
 #### visit_text(node)
 
-Write text as the source wrote it, or escape its punctuation when it is literal.
+Write text as the source wrote it, or protect its syntax characters if it is literal.
 
 <a id="metaplasmos.conversion.markdown_writer.MarkdownWriter.visit_raw_inline"></a>
 
@@ -2840,11 +2856,13 @@ Read a Markdown source into a document.
 
 ## Read Config
 
-Settings of the Markdown reader: the block `read` of a specification.
+Settings of the readers: the block `read` of a specification.
 
-Each group of [`ReadConfig`](#metaplasmos.conversion.read_config.ReadConfig) changes how the reader builds the document model from the
-source, whatever the writer that receives the model. The settings that fix the output of the
-LaTeX writer live in [`metaplasmos.conversion.latex_config`](#module-metaplasmos.conversion.latex_config).
+Each group of [`ReadConfig`](#metaplasmos.conversion.read_config.ReadConfig) changes how a reader builds the document model from the
+source, whatever the writer that receives the model. The group `records` serves the reader of
+YAML records, which renders a record into Markdown for the Markdown reader; every other group
+serves the Markdown reader. The settings that fix the output of the LaTeX writer live in
+[`metaplasmos.conversion.latex_config`](#module-metaplasmos.conversion.latex_config).
 
 <a id="metaplasmos.conversion.read_config.ParsingConfig"></a>
 
@@ -2996,13 +3014,67 @@ Separator of the identifiers derived from the targets of wiki links.
 
 #### label_separator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '-'*
 
-<a id="metaplasmos.conversion.read_config.ReadConfig"></a>
+<a id="metaplasmos.conversion.read_config.TemplateSource"></a>
 
-### *class* metaplasmos.conversion.read_config.ReadConfig(parsing=<factory>, headings=<factory>, paragraphs=<factory>, inline=<factory>, citations=<factory>, cross_references=<factory>, code_blocks=<factory>, labels=<factory>, wiki_links=<factory>)
+### *class* metaplasmos.conversion.read_config.TemplateSource(path, package=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Settings of the Markdown reader.
+Location of the template of one type of record.
+
+* **Parameters:**
+  * **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Path of the template: relative to the folder of the specification, or, with
+    `package`, relative to the root of that installed package.
+  * **package** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Name of the installed package that holds the template, such as the producer of the
+    record; `None` for a file of the consumer.
+
+<a id="metaplasmos.conversion.read_config.TemplateSource.path"></a>
+
+#### path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.read_config.TemplateSource.package"></a>
+
+#### package *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.read_config.TemplateSource.from_value"></a>
+
+#### *classmethod* from_value(value, context)
+
+Read a path, or a mapping `{package: <name>, path: <file>}`.
+
+* **Raises:**
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the mapping holds another key, or lacks one of its two keys.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If the value is neither a string nor a mapping of strings.
+
+<a id="metaplasmos.conversion.read_config.TemplateSource.to_value"></a>
+
+#### to_value()
+
+Write the location as [`from_value()`](#metaplasmos.conversion.read_config.TemplateSource.from_value) reads it.
+
+<a id="metaplasmos.conversion.read_config.ReadRecordsConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadRecordsConfig(templates=<factory>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Templates of the reader of YAML records.
+
+* **Parameters:**
+  **templates** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*TemplateSource*](#metaplasmos.conversion.read_config.TemplateSource) *]*) – Template of each type of record, by the contract that a record names in `_schema`,
+  such as `example:recipe@1`.
+
+<a id="metaplasmos.conversion.read_config.ReadRecordsConfig.templates"></a>
+
+#### templates *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [TemplateSource](#metaplasmos.conversion.read_config.TemplateSource)]*
+
+<a id="metaplasmos.conversion.read_config.ReadConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadConfig(parsing=<factory>, headings=<factory>, paragraphs=<factory>, inline=<factory>, citations=<factory>, cross_references=<factory>, code_blocks=<factory>, labels=<factory>, wiki_links=<factory>, records=<factory>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Settings of the readers.
 
 <a id="metaplasmos.conversion.read_config.ReadConfig.parsing"></a>
 
@@ -3040,6 +3112,10 @@ Settings of the Markdown reader.
 
 #### wiki_links *: [ReadWikiLinkConfig](#metaplasmos.conversion.read_config.ReadWikiLinkConfig)*
 
+<a id="metaplasmos.conversion.read_config.ReadConfig.records"></a>
+
+#### records *: [ReadRecordsConfig](#metaplasmos.conversion.read_config.ReadRecordsConfig)*
+
 <a id="metaplasmos.conversion.read_config.ReadConfig.from_dict"></a>
 
 #### *classmethod* from_dict(data, context='read')
@@ -3055,6 +3131,145 @@ Read the block `read`, where an absent key keeps its default.
 #### to_dict()
 
 Write the settings as the plain values of the block `read`.
+
+<a id="module-metaplasmos.conversion.records"></a>
+
+<a id="records"></a>
+
+## Records
+
+Reader of YAML records: a record and its template become Markdown for the Markdown reader.
+
+A producer owns its records and their schema; a consumer names, in `read.records.templates`,
+the template of each type of record, by the contract that the record names in `_schema`. The
+template renders the record into Markdown with Jinja, and the Markdown reader reads the result.
+The reader holds no knowledge of any schema of a record.
+
+The template contract `metaplasmos:record-template@1` gives a template one variable,
+`record`, the parsed YAML mapping, whose fields a template reads as `record.<name>`, and four
+filters:
+
+- `escape_markdown` makes a value read as literal text, whatever characters it holds;
+- `heading(level)` writes a value as a heading at a level of the model;
+- `shift_headings(n)` lowers by `n` levels every heading of a Markdown value;
+- `bullet_list` writes each item of a sequence as a list item.
+
+Each template opens with the comment `{# metaplasmos:record-template@1 #}`.
+
+The dialect of the Markdown reader keeps some escapes as raw TeX, such as `\[` and `\\`,
+so no Markdown escape makes every character literal. `escape_markdown` therefore writes one
+private-use character of plane 16 in place of each value, and [`restore_literals()`](#metaplasmos.conversion.records.restore_literals) replaces
+each such character by a literal text node once the Markdown reader has built the model.
+
+<a id="metaplasmos.conversion.records.TEMPLATE_CONTRACT"></a>
+
+### metaplasmos.conversion.records.TEMPLATE_CONTRACT *= 'metaplasmos:record-template@1'*
+
+Contract of the variables and filters that a template of a record may use.
+
+<a id="metaplasmos.conversion.records.RECORD_SUFFIXES"></a>
+
+### metaplasmos.conversion.records.RECORD_SUFFIXES *= frozenset({'.yaml', '.yml'})*
+
+File suffixes of the sources that the reader of records reads instead of the Markdown reader.
+
+<a id="metaplasmos.conversion.records.MAX_HEADING_LEVEL"></a>
+
+### metaplasmos.conversion.records.MAX_HEADING_LEVEL *= 6*
+
+Deepest heading that Markdown writes with `#` signs.
+
+<a id="metaplasmos.conversion.records.RecordError"></a>
+
+### *exception* metaplasmos.conversion.records.RecordError(message, \*\*context)
+
+Bases: [`ConversionError`](#metaplasmos.conversion.exceptions.ConversionError)
+
+Raised when a record, its template or the rendering of the record fails.
+
+<a id="metaplasmos.conversion.records.RenderedRecord"></a>
+
+### *class* metaplasmos.conversion.records.RenderedRecord(markdown, literals=(), template=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Markdown rendered from a record, with the values that stand behind its markers.
+
+* **Parameters:**
+  * **markdown** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Markdown for the Markdown reader.
+  * **literals** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,*  *...* *]*) – Value of each marker that `escape_markdown` wrote, in the order of the markers.
+  * **template** (*Path* *|* *None*) – File of the template, from a path or from a package, or `None` for a source that is
+    no record; an output must not overwrite it.
+
+<a id="metaplasmos.conversion.records.RenderedRecord.markdown"></a>
+
+#### markdown *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.records.RenderedRecord.literals"></a>
+
+#### literals *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+<a id="metaplasmos.conversion.records.RenderedRecord.template"></a>
+
+#### template *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.records.is_record"></a>
+
+### metaplasmos.conversion.records.is_record(path)
+
+Return whether the reader of records reads the file, by its suffix.
+
+### Examples
+
+```pycon
+>>> is_record(Path("round.yml")), is_record(Path("notes.md"))
+(True, False)
+```
+
+<a id="metaplasmos.conversion.records.RecordsReader"></a>
+
+### *class* metaplasmos.conversion.records.RecordsReader(settings, base_dir=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Render YAML records into Markdown through the templates of `read.records`.
+
+* **Parameters:**
+  * **settings** ([*ReadConfig*](#metaplasmos.conversion.read_config.ReadConfig)) – Settings of the readers; the filters read its headings, and its group `records`
+    names the templates.
+  * **base_dir** (*Path* *|* *None*) – Folder against which a relative template path resolves, such as the folder of the
+    specification; `None` keeps the path as written.
+
+<a id="metaplasmos.conversion.records.RecordsReader.render"></a>
+
+#### render(path)
+
+Render the record of a file into Markdown with the template of its contract.
+
+* **Raises:**
+  [**RecordError**](#metaplasmos.conversion.records.RecordError) – If the file holds no mapping with a string `_schema`, if no template is named for
+      its contract, if the template does not declare the template contract, or if the
+      rendering fails.
+
+<a id="metaplasmos.conversion.records.restore_literals"></a>
+
+### metaplasmos.conversion.records.restore_literals(document, literals, settings)
+
+Replace each marker of `escape_markdown` by its value, read as literal text.
+
+A text node that holds markers becomes the text before each marker, a literal text node
+with the value, and the text after it. A marker in any other text of the model becomes its
+value. A heading, a link to a heading and a wikilink whose text held a marker take the
+identifier that the Markdown reader derives from the restored text.
+
+* **Parameters:**
+  * **document** ([*Document*](#metaplasmos.conversion.nodes.Document)) – Model that the Markdown reader built from a rendered record.
+  * **literals** (*Sequence* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Value of each marker, as [`RenderedRecord`](#metaplasmos.conversion.records.RenderedRecord) holds them.
+  * **settings** ([*ReadConfig*](#metaplasmos.conversion.read_config.ReadConfig)) – Settings of the readers, whose separators the derived identifiers use.
+* **Returns:**
+  Model without markers.
+* **Return type:**
+  [Document](#metaplasmos.conversion.nodes.Document)
 
 <a id="module-metaplasmos.conversion.registry"></a>
 

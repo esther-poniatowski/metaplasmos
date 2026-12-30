@@ -24,6 +24,7 @@
   * [Nodes](conversion.md#module-metaplasmos.conversion.nodes)
   * [Parser](conversion.md#module-metaplasmos.conversion.parser)
   * [Read Config](conversion.md#module-metaplasmos.conversion.read_config)
+  * [Records](conversion.md#module-metaplasmos.conversion.records)
   * [Registry](conversion.md#module-metaplasmos.conversion.registry)
   * [Transforms](conversion.md#module-metaplasmos.conversion.transforms)
 * [Parsers](parsers.md)

@@ -117,6 +117,15 @@
    :show-inheritance:
 ```
 
+## Records
+
+```{eval-rst}
+.. automodule:: metaplasmos.conversion.records
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```
+
 ## Registry
 
 ```{eval-rst}
