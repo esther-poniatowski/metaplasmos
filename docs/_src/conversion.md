@@ -54,6 +54,15 @@
    :show-inheritance:
 ```
 
+## LaTeX Assembly
+
+```{eval-rst}
+.. automodule:: metaplasmos.conversion.latex_assembly
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```
+
 ## LaTeX Config
 
 ```{eval-rst}
@@ -67,6 +76,15 @@
 
 ```{eval-rst}
 .. automodule:: metaplasmos.conversion.labels
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```
+
+## Markdown Assembly
+
+```{eval-rst}
+.. automodule:: metaplasmos.conversion.markdown_assembly
    :members:
    :undoc-members:
    :show-inheritance:

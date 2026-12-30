@@ -2,67 +2,40 @@
 
 # Pipeline
 
-<a id="module-metaplasmos.pipeline.assembly"></a>
-
-<a id="assembly"></a>
-
-## Assembly
-
-Document assembly utilities for generating a main LaTeX file.
-
-<a id="metaplasmos.pipeline.assembly.AssemblyPlan"></a>
-
-### *class* metaplasmos.pipeline.assembly.AssemblyPlan(output_dir, part_outputs, template_path, main_output, template_vars)
-
-Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
-
-Plan describing how to assemble a main LaTeX document.
-
-<a id="metaplasmos.pipeline.assembly.AssemblyPlan.output_dir"></a>
-
-#### output_dir *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
-
-<a id="metaplasmos.pipeline.assembly.AssemblyPlan.part_outputs"></a>
-
-#### part_outputs *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]*
-
-<a id="metaplasmos.pipeline.assembly.AssemblyPlan.template_path"></a>
-
-#### template_path *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
-
-<a id="metaplasmos.pipeline.assembly.AssemblyPlan.main_output"></a>
-
-#### main_output *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
-
-<a id="metaplasmos.pipeline.assembly.AssemblyPlan.template_vars"></a>
-
-#### template_vars *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
-
-<a id="metaplasmos.pipeline.assembly.build_inputs"></a>
-
-### metaplasmos.pipeline.assembly.build_inputs(part_outputs, \*, main_output)
-
-Build a sequence of input{…} lines for the part outputs of a document.
-
-<a id="metaplasmos.pipeline.assembly.render_assembly"></a>
-
-### metaplasmos.pipeline.assembly.render_assembly(plan)
-
-Render an assembly plan without writing its target file.
-
-<a id="metaplasmos.pipeline.assembly.assemble"></a>
-
-### metaplasmos.pipeline.assembly.assemble(plan)
-
-Assemble and write a main LaTeX file.
-
 <a id="module-metaplasmos.pipeline.templates"></a>
 
 <a id="templates"></a>
 
 ## Templates
 
-Template rendering utilities for LaTeX assembly.
+Rendering of the templates of main files, which the assembly of each writer shares.
+
+The module depends on no other unit of the package, so that each writer may use it.
+
+<a id="metaplasmos.pipeline.templates.DocumentMetadata"></a>
+
+### *class* metaplasmos.pipeline.templates.DocumentMetadata(title=None, author=None, date=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Description of a document, which each writer writes into the placeholders of its main file.
+
+* **Parameters:**
+  * **title** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Title, author and date of the document; `None` when the spec leaves them out.
+  * **author** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Title, author and date of the document; `None` when the spec leaves them out.
+  * **date** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Title, author and date of the document; `None` when the spec leaves them out.
+
+<a id="metaplasmos.pipeline.templates.DocumentMetadata.title"></a>
+
+#### title *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.pipeline.templates.DocumentMetadata.author"></a>
+
+#### author *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.pipeline.templates.DocumentMetadata.date"></a>
+
+#### date *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 <a id="metaplasmos.pipeline.templates.TemplateContext"></a>
 

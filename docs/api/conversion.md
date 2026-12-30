@@ -702,6 +702,88 @@ Replace each character reference of a text by its character.
 '[a] & &unknown;'
 ```
 
+<a id="module-metaplasmos.conversion.latex_assembly"></a>
+
+<a id="latex-assembly"></a>
+
+## LaTeX Assembly
+
+Assembly of the main LaTeX file of a document: the group `write.latex.assembly`.
+
+The main file inputs the part files of the document with `\input`, in the order of the
+parts, inside a template whose `{{key}}` placeholders the renderer of
+[`metaplasmos.pipeline.templates`](pipeline.md#module-metaplasmos.pipeline.templates) fills.
+
+<a id="metaplasmos.conversion.latex_assembly.build_inputs"></a>
+
+### metaplasmos.conversion.latex_assembly.build_inputs(part_outputs, \*, main_output)
+
+Return one `\input{...}` line per part file, with its path relative to the main file.
+
+### Examples
+
+```pycon
+>>> parts = [Path("out/a.tex"), Path("out/sub/b.tex")]
+>>> print(build_inputs(parts, main_output=Path("out/main.tex")))
+\input{a.tex}
+\input{sub/b.tex}
+```
+
+<a id="metaplasmos.conversion.latex_assembly.LaTeXAssembly"></a>
+
+### *class* metaplasmos.conversion.latex_assembly.LaTeXAssembly(template, template_vars=<factory>, bibliography='', document_font='\\\\renewcommand{\\\\familydefault}{\\\\sfdefault}', callout_title_font='\\\\sffamily\\\\bfseries', callout_body_font='\\\\sffamily')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Form of the main LaTeX file of a document.
+
+* **Parameters:**
+  * **template** (*Path*) – LaTeX template that contains the placeholder `{{content}}`.
+  * **template_vars** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Further placeholders of the template, by name.
+  * **bibliography** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Text of the placeholder `{{bibliography}}`.
+  * **document_font** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Command of the placeholder `{{document_font}}`.
+  * **callout_title_font** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Font command of the titles of callouts, in the placeholder `{{callout_title_font}}`.
+  * **callout_body_font** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Font command of the bodies of callouts, in the placeholder `{{callout_body_font}}`.
+
+<a id="metaplasmos.conversion.latex_assembly.LaTeXAssembly.template"></a>
+
+#### template *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
+
+<a id="metaplasmos.conversion.latex_assembly.LaTeXAssembly.template_vars"></a>
+
+#### template_vars *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+<a id="metaplasmos.conversion.latex_assembly.LaTeXAssembly.bibliography"></a>
+
+#### bibliography *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+<a id="metaplasmos.conversion.latex_assembly.LaTeXAssembly.document_font"></a>
+
+#### document_font *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\renewcommand{\\\\familydefault}{\\\\sfdefault}'*
+
+<a id="metaplasmos.conversion.latex_assembly.LaTeXAssembly.callout_title_font"></a>
+
+#### callout_title_font *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\sffamily\\\\bfseries'*
+
+<a id="metaplasmos.conversion.latex_assembly.LaTeXAssembly.callout_body_font"></a>
+
+#### callout_body_font *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\sffamily'*
+
+<a id="metaplasmos.conversion.latex_assembly.LaTeXAssembly.values"></a>
+
+#### values(metadata)
+
+Return the value of each placeholder other than `{{content}}`.
+
+The title, the author and the date are wrapped in braces, as the arguments of
+`\title`, `\author` and `\date` require; an absent value gives an empty text.
+
+<a id="metaplasmos.conversion.latex_assembly.LaTeXAssembly.render"></a>
+
+#### render(part_outputs, main_output, metadata)
+
+Render the main file that inputs the part files, without writing it.
+
 <a id="module-metaplasmos.conversion.latex_config"></a>
 
 <a id="latex-config"></a>
@@ -1383,6 +1465,116 @@ Normalize a text into a label.
   Text in lower case, without a separator at either end.
 * **Return type:**
   [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+<a id="module-metaplasmos.conversion.markdown_assembly"></a>
+
+<a id="markdown-assembly"></a>
+
+## Markdown Assembly
+
+Assembly of the main Markdown note of a document: the group `write.markdown.assembly`.
+
+The main note embeds the part files of the document, in the order of the parts, inside a
+template whose `{{key}}` placeholders the renderer of [`metaplasmos.pipeline.templates`](pipeline.md#module-metaplasmos.pipeline.templates)
+fills. Each embed is a Markdown link `![](PATH)`, in which PATH is the path of the part
+relative to the main note, so that the note keeps its embeds wherever its folder moves. A
+path that holds a character of [`LINK_BREAKING_CHARACTERS`](#metaplasmos.conversion.markdown_assembly.LINK_BREAKING_CHARACTERS) has no embed.
+
+<a id="metaplasmos.conversion.markdown_assembly.LINK_BREAKING_CHARACTERS"></a>
+
+### metaplasmos.conversion.markdown_assembly.LINK_BREAKING_CHARACTERS *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= frozenset({'#', '[', ']', '^', '|'})*
+
+Characters that Obsidian reads in a link as syntax, so that no link reaches a note whose path
+holds one: `#` opens a heading, `^` a block, `[` and `]` a link, and `|` an alias.
+Obsidian decodes no escape of them.
+
+<a id="metaplasmos.conversion.markdown_assembly.link_breaking_characters"></a>
+
+### metaplasmos.conversion.markdown_assembly.link_breaking_characters(path)
+
+Return the characters of a path that no link of Obsidian can reach, in sorted order.
+
+### Examples
+
+```pycon
+>>> link_breaking_characters(Path("notes/a#b|c.md"))
+['#', '|']
+```
+
+<a id="metaplasmos.conversion.markdown_assembly.embed_path"></a>
+
+### metaplasmos.conversion.markdown_assembly.embed_path(path)
+
+Write a relative path as the destination of a Markdown link.
+
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the path holds a character of [`LINK_BREAKING_CHARACTERS`](#metaplasmos.conversion.markdown_assembly.LINK_BREAKING_CHARACTERS).
+
+### Examples
+
+```pycon
+>>> embed_path(Path("part one/notes (2).md"))
+'part%20one/notes%20(2).md'
+```
+
+<a id="metaplasmos.conversion.markdown_assembly.embed_relpath"></a>
+
+### metaplasmos.conversion.markdown_assembly.embed_relpath(part, main_output)
+
+Return the path of a part file relative to the folder of the main note.
+
+<a id="metaplasmos.conversion.markdown_assembly.build_embeds"></a>
+
+### metaplasmos.conversion.markdown_assembly.build_embeds(part_outputs, \*, main_output)
+
+Return one embed per part file, with its path relative to the main note.
+
+Two embeds are separated by a blank line, so that each embed forms its own paragraph.
+
+### Examples
+
+```pycon
+>>> parts = [Path("out/a.md"), Path("out/sub/b.md")]
+>>> print(build_embeds(parts, main_output=Path("out/main.md")))
+![](a.md)
+
+![](sub/b.md)
+```
+
+<a id="metaplasmos.conversion.markdown_assembly.MarkdownAssembly"></a>
+
+### *class* metaplasmos.conversion.markdown_assembly.MarkdownAssembly(template, template_vars=<factory>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Form of the main Markdown note of a document.
+
+* **Parameters:**
+  * **template** (*Path*) – Markdown template that contains the placeholder `{{content}}`.
+  * **template_vars** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Further placeholders of the template, by name.
+
+<a id="metaplasmos.conversion.markdown_assembly.MarkdownAssembly.template"></a>
+
+#### template *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path)*
+
+<a id="metaplasmos.conversion.markdown_assembly.MarkdownAssembly.template_vars"></a>
+
+#### template_vars *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+<a id="metaplasmos.conversion.markdown_assembly.MarkdownAssembly.values"></a>
+
+#### values(metadata)
+
+Return the value of each placeholder other than `{{content}}`.
+
+The title, the author and the date are written as plain text; an absent value gives
+an empty text.
+
+<a id="metaplasmos.conversion.markdown_assembly.MarkdownAssembly.render"></a>
+
+#### render(part_outputs, main_output, metadata)
+
+Render the main note that embeds the part files, without writing it.
 
 <a id="module-metaplasmos.conversion.markdown_config"></a>
 

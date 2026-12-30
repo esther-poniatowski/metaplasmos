@@ -44,6 +44,12 @@ type validation. Construction from raw dictionaries is supported via class metho
 > `attrs.`
 > : Library for creating classes with automatic attribute management and validation.
 
+<a id="metaplasmos.config.params.Assembly"></a>
+
+### metaplasmos.config.params.Assembly *: [TypeAlias](https://docs.python.org/3/library/typing.html#typing.TypeAlias)* *= metaplasmos.conversion.latex_assembly.LaTeXAssembly | metaplasmos.conversion.markdown_assembly.MarkdownAssembly*
+
+Form of the main file of one writer.
+
 <a id="metaplasmos.config.params.OUTPUT_SUFFIXES"></a>
 
 ### metaplasmos.config.params.OUTPUT_SUFFIXES *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['latex', 'markdown'], [str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= {'latex': '.tex', 'markdown': '.md'}*
@@ -68,11 +74,17 @@ Writers of a document without `format`.
 
 Path of the main file of a document without `main_output`, inside its output folder.
 
-<a id="metaplasmos.config.params.ASSEMBLY_KEYS"></a>
+<a id="metaplasmos.config.params.LATEX_ASSEMBLY_KEYS"></a>
 
-### metaplasmos.config.params.ASSEMBLY_KEYS *= frozenset({'bibliography', 'callout_body_font', 'callout_title_font', 'document_font', 'template', 'template_vars'})*
+### metaplasmos.config.params.LATEX_ASSEMBLY_KEYS *= frozenset({'bibliography', 'callout_body_font', 'callout_title_font', 'document_font', 'template', 'template_vars'})*
 
 Keys of the group `write.latex.assembly`, which only the main LaTeX file uses.
+
+<a id="metaplasmos.config.params.MARKDOWN_ASSEMBLY_KEYS"></a>
+
+### metaplasmos.config.params.MARKDOWN_ASSEMBLY_KEYS *= frozenset({'template', 'template_vars'})*
+
+Keys of the group `write.markdown.assembly`, which only the main Markdown note uses.
 
 <a id="metaplasmos.config.params.TITLE_FILE_KEYS"></a>
 
@@ -162,7 +174,7 @@ Create a part from its entry in the list `parts` of a document.
 
 <a id="metaplasmos.config.params.DocumentParams"></a>
 
-### *class* metaplasmos.config.params.DocumentParams(output_dir, parts, settings, formats, main_output, template_path, template_vars, bibliography, title, author, date, callout_title_font, callout_body_font, document_font)
+### *class* metaplasmos.config.params.DocumentParams(output_dir, parts, settings, formats, main_output, assemblies, title, author, date)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -175,17 +187,13 @@ One document of a spec: its parts, its settings, its metadata and its main file.
     spec, overridden key by key by those of the document, without the forms of the writers.
   * **formats** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*OutputFormat*](conversion.md#metaplasmos.conversion.engine.OutputFormat) *,*  *...* *]*) – Writers of the document, from the key `format`, in their order; each writes every
     part.
-  * **main_output** (*Path* *|* *None*) – Path of the main LaTeX file without its suffix; `None` without an assembly template.
-  * **template_path** (*Path* *|* *None*) – Path to a LaTeX template file containing the {{content}} placeholder.
-  * **template_vars** ([*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict)) – Extra variables available to templates.
-  * **bibliography** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Bibliography snippet inserted into templates.
-  * **title** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Document title for templates.
-  * **author** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Document author for templates.
-  * **date** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Document date for templates.
-  * **callout_title_font** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – LaTeX font command for callout titles (e.g. “sffamilybfseries”).
-  * **callout_body_font** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – LaTeX font command for callout body text (e.g. “sffamily”).
-  * **document_font** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – LaTeX command to set the default document font
-    (e.g. “renewcommand{familydefault}{sfdefault}”).
+  * **main_output** (*Path* *|* *None*) – Path of the main file of each assembling writer, without its suffix; `None` when no
+    writer of the format has an assembly template.
+  * **assemblies** (*Mapping* *[*[*OutputFormat*](conversion.md#metaplasmos.conversion.engine.OutputFormat) *,* [*Assembly*](#metaplasmos.config.params.Assembly) *]*) – Form of the main file of each writer of the format whose group `assembly` sets a
+    template, in the order of the format.
+  * **title** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Title of the document, written into the main file of each writer.
+  * **author** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Author of the document, written into the main file of each writer.
+  * **date** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Date of the document, written into the main file of each writer.
 
 <a id="metaplasmos.config.params.DocumentParams.output_dir"></a>
 
@@ -207,17 +215,9 @@ One document of a spec: its parts, its settings, its metadata and its main file.
 
 #### main_output *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="metaplasmos.config.params.DocumentParams.template_path"></a>
+<a id="metaplasmos.config.params.DocumentParams.assemblies"></a>
 
-#### template_path *: [Path](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [None](https://docs.python.org/3/builtins/constants.html#None)*
-
-<a id="metaplasmos.config.params.DocumentParams.template_vars"></a>
-
-#### template_vars *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)*
-
-<a id="metaplasmos.config.params.DocumentParams.bibliography"></a>
-
-#### bibliography *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+#### assemblies *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['latex', 'markdown'], [LaTeXAssembly](conversion.md#metaplasmos.conversion.latex_assembly.LaTeXAssembly) | [MarkdownAssembly](conversion.md#metaplasmos.conversion.markdown_assembly.MarkdownAssembly)]*
 
 <a id="metaplasmos.config.params.DocumentParams.title"></a>
 
@@ -231,17 +231,11 @@ One document of a spec: its parts, its settings, its metadata and its main file.
 
 #### date *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
 
-<a id="metaplasmos.config.params.DocumentParams.callout_title_font"></a>
+<a id="metaplasmos.config.params.DocumentParams.metadata"></a>
 
-#### callout_title_font *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+#### *property* metadata *: [DocumentMetadata](pipeline.md#metaplasmos.pipeline.templates.DocumentMetadata)*
 
-<a id="metaplasmos.config.params.DocumentParams.callout_body_font"></a>
-
-#### callout_body_font *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
-
-<a id="metaplasmos.config.params.DocumentParams.document_font"></a>
-
-#### document_font *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+Title, author and date of the document, as the main file of each writer takes them.
 
 <a id="metaplasmos.config.params.DocumentParams.from_dict"></a>
 
@@ -261,7 +255,7 @@ Create a document from its entry in the list `documents` of a spec.
   [DocumentParams](#metaplasmos.config.params.DocumentParams)
 * **Raises:**
   [**SpecValidationError**](#metaplasmos.config.exceptions.SpecValidationError) – If the entry holds an unknown key, lacks its list `parts`, holds a value of a
-      wrong type, or names a main file without an assembly template.
+      wrong type, or names a main file without an assembly template of its format.
 
 <a id="metaplasmos.config.params.SpecParams"></a>
 
