@@ -16,6 +16,12 @@ filters:
 
 Each template opens with the comment ``{# metaplasmos:record-template@1 #}``.
 
+The contract ``metaplasmos:record-template@2`` adds the variable ``parameters``. A template
+declares its parameters in a second comment, ``{# parameters: ... #}``, whose YAML maps each
+name to ``{default: <value>, choices: [<value>, ...]}``; a parameter without ``default`` is
+required. The spec sets the values in ``read.records.parameters.<contract>.<name>``, and the
+reader binds each declared parameter to its value or its default before the template renders.
+
 The dialect of the Markdown reader keeps some escapes as raw TeX, such as ``\\[`` and ``\\\\``,
 so no Markdown escape makes every character literal. ``escape_markdown`` therefore writes one
 private-use character of plane 16 in place of each value, and :func:`restore_literals` replaces
@@ -38,10 +44,20 @@ import yaml
 from .exceptions import ConversionError
 from .labels import slugify
 from .nodes import Document, Link, Section, Text, WikiLink
-from .read_config import ReadConfig, TemplateSource
+from .read_config import ReadConfig, Scalar, TemplateSource
 
-TEMPLATE_CONTRACT = "metaplasmos:record-template@1"
-"""Contract of the variables and filters that a template of a record may use."""
+TEMPLATE_CONTRACT_V1 = "metaplasmos:record-template@1"
+"""Contract of the variable ``record`` and the four filters."""
+
+TEMPLATE_CONTRACT = "metaplasmos:record-template@2"
+"""Latest contract of the variables and filters that a template of a record may use: the
+contract ``@1`` and the variable ``parameters``."""
+
+TEMPLATE_CONTRACTS = (TEMPLATE_CONTRACT_V1, TEMPLATE_CONTRACT)
+"""Contracts that the reader implements; a template declares one of them."""
+
+PARAMETER_KEYS = frozenset({"default", "choices"})
+"""Keys of the declaration of one template parameter."""
 
 RECORD_SUFFIXES = frozenset({".yml", ".yaml"})
 """File suffixes of the sources that the reader of records reads instead of the Markdown reader."""
@@ -54,6 +70,7 @@ _MARKER_BASE = 0x100000
 _MARKER_LAST = 0x10FFFD
 _MARKER = re.compile("[\U00100000-\U0010fffd]")
 _DECLARATION = re.compile(r"\A\s*\{#-?\s*(\S+?)\s*-?#\}")
+_PARAMETERS = re.compile(r"\s*\{#-?\s*parameters:(.*?)-?#\}", re.DOTALL)
 _HEADING = re.compile(r"^(#{1,6})(?=[ \t]|$)")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
@@ -62,18 +79,65 @@ class RecordError(ConversionError):
     """Raised when a record, its template or the rendering of the record fails."""
 
 
+@dataclass(frozen=True)
+class TemplateParameter:
+    """Declaration of one parameter of a template, read from its comment ``parameters``.
+
+    Parameters
+    ----------
+    name : str
+        Name that the template reads as ``parameters.<name>``.
+    default : Scalar | None
+        Value when the spec sets none; ``None`` for a required parameter.
+    choices : tuple[Scalar, ...]
+        Values that the parameter admits; empty for any value of the kind of the default.
+    """
+
+    name: str
+    default: Scalar | None = None
+    choices: tuple[Scalar, ...] = ()
+
+    @property
+    def required(self) -> bool:
+        """Whether the spec must set the value, since the template declares no default."""
+        return self.default is None
+
+
+class _Parameters(dict):
+    """Values of the parameters of one template, which name the template in their errors."""
+
+    def __init__(self, values: Mapping[str, Scalar], template: str) -> None:
+        super().__init__(values)
+        self.template = template
+
+    def undeclared(self, name: Any) -> RecordError:
+        """Return the error for a read of a parameter that the declaration does not list."""
+        return RecordError(
+            f"template {self.template} reads parameters.{name}, which its declaration does "
+            f"not list; it declares: {', '.join(sorted(self)) or 'none'}"
+        )
+
+
 class _RecordEnvironment(SandboxedEnvironment):
     """Sandboxed environment in which ``mapping.<name>`` reads the field of that name first.
 
     Jinja reads an attribute before an item, so ``record.items`` would return the method of the
     mapping instead of a field ``items``. The fields hold parsed YAML data, which exposes no
-    attribute to the sandbox.
+    attribute to the sandbox. A read of an undeclared parameter raises an error that names the
+    parameter, also under ``default`` or ``is defined``, once the template runs that read.
     """
 
     def getattr(self, obj: Any, attribute: str) -> Any:
+        if isinstance(obj, _Parameters) and attribute not in obj and not hasattr(dict, attribute):
+            raise obj.undeclared(attribute)
         if isinstance(obj, Mapping) and attribute in obj:
             return obj[attribute]
         return super().getattr(obj, attribute)
+
+    def getitem(self, obj: Any, argument: Any) -> Any:
+        if isinstance(obj, _Parameters) and argument not in obj:
+            raise obj.undeclared(argument)
+        return super().getitem(obj, argument)
 
 
 @dataclass(frozen=True)
@@ -131,8 +195,9 @@ class RecordsReader:
         ------
         RecordError
             If the file holds no mapping with a string ``_schema``, if no template is named for
-            its contract, if the template does not declare the template contract, or if the
-            rendering fails.
+            its contract, if the template does not declare a template contract, if the values
+            of ``read.records.parameters`` do not match the declaration of the template, or if
+            the rendering fails.
         """
         record = self._load(path)
         _reject_markers(record, f"{path}: the record")
@@ -147,9 +212,26 @@ class RecordsReader:
         environment = self._environment(folder, literals)
         try:
             text = environment.loader.get_source(environment, name)[0]  # type: ignore[union-attr]
-            _check_declaration(text, name)
+            version = _check_declaration(text, name)
             _reject_markers(text, f"template {name}")
-            markdown = environment.get_template(name).render(record=record)
+            values = self._settings.records.parameters.get(contract, {})
+            _reject_markers(dict(values), f"read.records.parameters.{contract}")
+            context: dict[str, Any] = {"record": record}
+            if version == TEMPLATE_CONTRACT:
+                declared = _declared_parameters(text, name)
+                context["parameters"] = _bind_parameters(declared, values, contract, name)
+            elif _parameters_comment(text) is not None:
+                raise RecordError(
+                    f"template {name} declares {version}, whose templates take no comment "
+                    f"parameters; declare {TEMPLATE_CONTRACT}"
+                )
+            elif values:
+                raise RecordError(
+                    f"read.records.parameters.{contract}: template {name} declares {version}, "
+                    f"whose templates take no parameter. A lower level clears inherited values "
+                    f"with read.records.parameters.{contract}: null"
+                )
+            markdown = environment.get_template(name).render(**context)
         except RecordError as error:
             raise RecordError(f"{path}: {error}") from error
         except (TemplateError, TypeError, ValueError) as error:
@@ -311,18 +393,147 @@ def _substitute(text: str, literals: tuple[str, ...]) -> str:
     return _MARKER.sub(lambda match: literals[ord(match.group(0)) - _MARKER_BASE], text)
 
 
-def _check_declaration(text: str, name: str) -> None:
-    """Require the comment that declares the template contract at the start of a template."""
+def _check_declaration(text: str, name: str) -> str:
+    """Return the template contract that the first comment of a template declares.
+
+    Raises
+    ------
+    RecordError
+        If the template opens without the comment, or declares a contract that the reader does
+        not implement.
+    """
     match = _DECLARATION.match(text)
     if match is None:
         raise RecordError(
             f"template {name} must open with the comment {{# {TEMPLATE_CONTRACT} #}}"
         )
-    if match.group(1) != TEMPLATE_CONTRACT:
+    if match.group(1) not in TEMPLATE_CONTRACTS:
         raise RecordError(
             f"template {name} declares {match.group(1)}, but this reader implements "
-            f"{TEMPLATE_CONTRACT}"
+            f"{' and '.join(TEMPLATE_CONTRACTS)}"
         )
+    return match.group(1)
+
+
+def _declared_parameters(text: str, name: str) -> dict[str, TemplateParameter]:
+    """Read the comment ``parameters`` that follows the contract comment of a template.
+
+    A template without that comment declares no parameter.
+
+    Examples
+    --------
+    >>> text = "{# metaplasmos:record-template@2 #}\\n{# parameters:\\n  form: {default: short} #}"
+    >>> _declared_parameters(text, "note.md.j2")
+    {'form': TemplateParameter(name='form', default='short', choices=())}
+    """
+    match = _parameters_comment(text)
+    if match is None:
+        return {}
+    context = f"template {name}: the comment parameters"
+    try:
+        declaration = yaml.safe_load("parameters:" + match.group(1))["parameters"]
+    except yaml.YAMLError as error:
+        raise RecordError(f"{context} holds invalid YAML: {error}") from error
+    if declaration is None:
+        return {}
+    if not isinstance(declaration, Mapping):
+        raise RecordError(f"{context} must map each parameter name to its declaration")
+    return {
+        str(key): _declared_parameter(str(key), entry, f"{context}, parameter {key}")
+        for key, entry in declaration.items()
+    }
+
+
+def _parameters_comment(text: str) -> re.Match[str] | None:
+    """Return the comment ``parameters`` right after the contract comment, if a template has it."""
+    opening = _DECLARATION.match(text)
+    return None if opening is None else _PARAMETERS.match(text, opening.end())
+
+
+def _declared_parameter(name: str, entry: Any, context: str) -> TemplateParameter:
+    """Read the declaration of one parameter: a mapping of ``default`` and ``choices``."""
+    if entry is None:
+        entry = {}
+    if not isinstance(entry, Mapping):
+        raise RecordError(f"{context} must be a mapping of {', '.join(sorted(PARAMETER_KEYS))}")
+    unknown = sorted(str(key) for key in entry if key not in PARAMETER_KEYS)
+    if unknown:
+        raise RecordError(f"{context} declares unknown key(s): {', '.join(unknown)}")
+    default = entry.get("default")
+    if "default" in entry and not _is_scalar(default):
+        raise RecordError(f"{context}: default must be a string, a number or a boolean")
+    choices = entry.get("choices", [])
+    if not isinstance(choices, list) or not all(_is_scalar(item) for item in choices):
+        raise RecordError(f"{context}: choices must be a list of strings, numbers or booleans")
+    if "choices" in entry and not choices:
+        raise RecordError(f"{context}: choices must list at least one value")
+    if default is not None and choices and default not in choices:
+        raise RecordError(f"{context}: default {default!r} is not one of its choices")
+    return TemplateParameter(name=name, default=default, choices=tuple(choices))
+
+
+def _bind_parameters(
+    declared: Mapping[str, TemplateParameter],
+    values: Mapping[str, Scalar],
+    contract: str,
+    template: str,
+) -> _Parameters:
+    """Return the value of each declared parameter: the value of the spec, else the default.
+
+    Raises
+    ------
+    RecordError
+        If the spec sets an undeclared parameter, leaves a required one unset, or sets a value
+        of another kind than the default or outside the choices.
+    """
+    key = f"read.records.parameters.{contract}"
+    declared_names = ", ".join(sorted(declared)) or "none"
+    bound: dict[str, Scalar] = {}
+    for name in values:
+        if name not in declared:
+            raise RecordError(
+                f"{key}.{name}: template {template} declares no parameter {name}; it declares: "
+                f"{declared_names}. A lower level clears inherited values with {key}: null"
+            )
+    for name, parameter in declared.items():
+        if name not in values:
+            if parameter.required:
+                raise RecordError(
+                    f"template {template}: parameter {name} is required; set {key}.{name}"
+                )
+            bound[name] = parameter.default  # type: ignore[assignment]
+            continue
+        value = values[name]
+        if parameter.choices and value not in parameter.choices:
+            choices = ", ".join(repr(item) for item in parameter.choices)
+            raise RecordError(f"{key}.{name} must be one of {choices}, not {value!r}")
+        if parameter.default is not None and _kind(value) != _kind(parameter.default):
+            raise RecordError(
+                f"{key}.{name} must be a {_kind(parameter.default)}, as its default, "
+                f"not {value!r}"
+            )
+        bound[name] = value
+    return _Parameters(bound, template)
+
+
+def _is_scalar(value: Any) -> bool:
+    """Return whether a value is a string, a number or a boolean."""
+    return isinstance(value, (str, int, float, bool))
+
+
+def _kind(value: Scalar) -> str:
+    """Return the kind of a scalar: a boolean, a number or a string.
+
+    Examples
+    --------
+    >>> _kind(True), _kind(2), _kind(0.5), _kind("a")
+    ('boolean', 'number', 'number', 'string')
+    """
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    return "string"
 
 
 def _reject_markers(value: Any, owner: str) -> None:

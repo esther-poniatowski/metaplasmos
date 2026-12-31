@@ -1,6 +1,6 @@
 # ADR 0003: Reader of YAML records
 
-**Status**: Accepted, 2026-12-29; amended 2026-12-30 (the work of each reader in answer 1)
+**Status**: Accepted, 2026-12-29; amended 2026-12-30 (the work of each reader in answer 1); amended 2026-12-31 (template parameters in answers 6 and 8)
 
 ---
 
@@ -108,7 +108,7 @@ The two forms score alike on dependency cost. A mapping file adds no dependency,
 3. **Form.** A template renders the record into Markdown with Jinja, and the Markdown reader reads the result. The converter may add filters and variables of its own to the context of a template. These filters and variables form the template contract of the converter.
 4. **Defaults.** A producer may ship default templates for its types of record. In its specification file, a consumer names the template of each type of record: a default of the producer, or a template of its own.
 5. **Template contract.** The converter publishes the filters and variables of the template contract, and gives the contract a version of its own. The contract names no producer. A producer that ships default templates declares the converter as a dependency of those templates alone, and tests them with the converter. Under these conditions, the producer writes in a published contract of a declared dependency, and its other code depends on no code of the converter.
-6. **Specification.** The reader `readers.records` reads each chapter whose `file` ends in `.yml` or `.yaml`. The group `read.records.templates` maps the contract that a record names in `_schema` to its template. The `read` block of a chapter overrides an entry of that map, as it overrides every group of `read`. A record without `_schema`, or of a contract absent from the map, stops the conversion with an error. A template is either a path relative to the folder of the specification, or a file of an installed package, written `{package: <name>, path: <file>}`.
+6. **Specification.** The reader `readers.records` reads each chapter whose `file` ends in `.yml` or `.yaml`. The group `read.records.templates` maps the contract that a record names in `_schema` to its template. The `read` block of a chapter overrides an entry of that map, as it overrides every group of `read`. A record without `_schema`, or of a contract absent from the map, stops the conversion with an error. A template is either a path relative to the folder of the specification, or a file of an installed package, written `{package: <name>, path: <file>}`. A lower entry of `templates` replaces the inherited entry whole, so that a path of the consumer never resolves in the package of an inherited entry. The group `read.records.parameters` maps the same contract to the values of the parameters of its template. These values merge name by name from the specification to the document to the part, and an entry `null` clears the values that a contract inherits.
 7. **Content of the contract.** The contract `metaplasmos:record-template@1` holds one variable, `record`, the parsed YAML mapping, and four filters:
    - `escape_markdown` escapes the syntax of the dialect of the reader, the marked spans that `read.inline` sets included;
    - `heading(level)` writes a heading at a level of the model, with the number of `#` that `read.headings.anchor_level` maps to that level;
@@ -116,6 +116,17 @@ The two forms score alike on dependency cost. A mapping file adds no dependency,
    - `bullet_list` writes each item of a sequence as a list item, and indents its continuation lines.
 
    Each template opens with the comment `{# metaplasmos:record-template@1 #}`. The reader rejects a template whose declaration is missing or names another version. An undefined field raises an error, the Jinja environment is sandboxed, and no HTML escaping applies. The name takes the form of the contracts of records, although no schema registry lists it.
+8. **Template parameters.** The contract `metaplasmos:record-template@2` adds the variable `parameters` to the contract `@1`. A parameter carries a choice that varies by document, not by record, such as the form of a list of references. The template declares each parameter in a second comment, `{# parameters: ... #}`, with an optional `default` and optional `choices`. The specification must set each parameter that declares no `default`. The reader binds each declared parameter to the value of the specification or to its default. Before any write, the reader stops the run on:
+   - a value for an undeclared parameter;
+   - a required parameter left unset;
+   - a value of another kind than the default, or outside `choices`;
+   - a value that holds a reserved character.
+
+   A read of an undeclared parameter raises an error that names it, when the template runs that read.
+
+   The template declares its parameters because it ships from a producer to consumers who do not read its code. The declaration lists the names that a consumer may set, and lets the reader reject a misspelled name instead of ignoring it. The contract takes a new version because a variable added to the context changes the contract, as answer 3 states. Therefore, a template that reads `parameters` must fail on a reader of `@1` with a message on its version, not on an undefined variable. The reader implements both versions. It passes `parameters` only to a template `@2`, since a template `@1` takes no value.
+
+   A template variant per form, chosen per document through `templates`, needs no change of the converter. However, a variant serves only the forms that its producer ships, and the number of variants grows with each combination of choices.
 
 ---
 

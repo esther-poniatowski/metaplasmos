@@ -179,18 +179,49 @@ def _as_template_sources(value: Any, context: str) -> dict[str, TemplateSource]:
     }
 
 
+Scalar = str | int | float | bool
+"""Value of a template parameter: a YAML string, number or boolean."""
+
+
+def _as_parameters(value: Any, context: str) -> dict[str, dict[str, Scalar]]:
+    """Read the values of the template parameters, by record contract and parameter name.
+
+    An entry ``null`` clears the values that a contract inherits from a higher level.
+    """
+    mapping = ensure_mapping(value, context)
+    parameters: dict[str, dict[str, Scalar]] = {}
+    for contract, values in mapping.items():
+        values_context = f"{context}.{contract}"
+        parameters[str(contract)] = {
+            str(name): _as_scalar(item, f"{values_context}.{name}")
+            for name, item in ensure_mapping(values, values_context).items()
+        }
+    return parameters
+
+
+def _as_scalar(value: Any, context: str) -> Scalar:
+    """Read a string, a number or a boolean."""
+    if not isinstance(value, (str, int, float, bool)):
+        raise TypeError(f"{context} must be a string, a number or a boolean")
+    return value
+
+
 @dataclass(frozen=True)
 class ReadRecordsConfig:
-    """Templates of the reader of YAML records.
+    """Templates of the reader of YAML records, and the values of their parameters.
 
     Parameters
     ----------
     templates : Mapping[str, TemplateSource]
         Template of each type of record, by the contract that a record names in ``_schema``,
         such as ``example:recipe@1``.
+    parameters : Mapping[str, Mapping[str, Scalar]]
+        Values of the parameters that the template of each contract declares, by parameter
+        name; the reader checks them against the declaration of the template.
     """
 
     templates: Mapping[str, TemplateSource] = field(default_factory=dict)
+    parameters: Mapping[str, Mapping[str, Scalar]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -215,7 +246,8 @@ class ReadConfig:
         Raises
         ------
         ValueError
-            If the block holds an unknown key, or if two marked spans share a marker.
+            If the block holds an unknown key, if two marked spans share a marker, or if
+            ``records.parameters`` sets values for a contract without a template.
         TypeError
             If a value has the wrong type.
         """
@@ -240,6 +272,12 @@ class ReadConfig:
                 re.compile(pattern)
             except re.error as error:
                 raise ValueError(f"{context}: invalid pattern {pattern!r}: {error}") from error
+        for contract, values in config.records.parameters.items():
+            if values and contract not in config.records.templates:
+                raise ValueError(
+                    f"{context}.records.parameters.{contract}: no template for this contract "
+                    "in read.records.templates"
+                )
         return config
 
     def to_dict(self) -> dict[str, Any]:
@@ -260,5 +298,7 @@ _GROUP_CLASSES: dict[str, type] = {
     "records": ReadRecordsConfig,
 }
 
-_GROUP_COERCERS: dict[str, dict[str, Any]] = {"records": {"templates": _as_template_sources}}
+_GROUP_COERCERS: dict[str, dict[str, Any]] = {
+    "records": {"templates": _as_template_sources, "parameters": _as_parameters}
+}
 """Coercers of the fields whose annotation has no default coercer, by group."""

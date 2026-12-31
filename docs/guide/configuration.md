@@ -182,6 +182,7 @@ Names the record template of each record contract. A YAML record names its contr
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `templates` | mapping | `{}` | Record template of each record contract. |
+| `parameters` | mapping | `{}` | Values of the template parameters, by record contract and parameter name. |
 
 Each entry of `templates` names the file of a record template in one of two forms:
 
@@ -203,7 +204,7 @@ documents:
 
 A record is a YAML mapping. Metaplasmos rejects a record without a string `_schema`, and a record whose contract has no entry in `templates`. `convert-file` therefore needs a `--config` file that names the record template.
 
-A record template is a Jinja template under the template contract `metaplasmos:record-template@1`. Its first comment declares that contract. Metaplasmos rejects a template without that comment, or with another version in it. The variable `record` holds the YAML mapping. A template reads each field as `record.<name>`, also a field that names a method of a mapping, such as `items`. Four filters write Markdown:
+A record template is a Jinja template under the template contract `metaplasmos:record-template@1` or `metaplasmos:record-template@2`. Its first comment holds the name of that contract alone. Metaplasmos rejects a template without that comment, or with another contract in it. The contract `@2` adds the parameters of [Template parameters](#template-parameters). Both contracts share the variable `record` and the four filters. The variable `record` holds the YAML mapping. A template reads each field as `record.<name>`, also a field that names a method of a mapping, such as `items`. Four filters write Markdown:
 
 | Filter | Input | Result |
 | ------ | ----- | ------ |
@@ -224,6 +225,54 @@ A record template is a Jinja template under the template contract `metaplasmos:r
 `escape_markdown` replaces the value by a reserved character until the Markdown reader has read the template output. Each filter after `escape_markdown` acts on that character, so only `heading` and `bullet_list` may follow it. Metaplasmos rejects a record or a template that holds a character of the reserved range, U+100000 to U+10FFFD.
 
 The Markdown reader reads a field without `escape_markdown` as Markdown, so a field that holds Markdown keeps its headings, emphasis and links. Metaplasmos rejects a template that reads a missing field, also inside `{% if %}`. A template tests an optional field with `{% if record.note is defined %}`. `heading` and `shift_headings` reject a heading deeper than six `#`. The template runs in the sandbox of Jinja, and no HTML escaping applies.
+
+#### Template parameters
+
+A template parameter carries a choice that varies by document, not by record, such as the form of a list. A template under `metaplasmos:record-template@2` declares its parameters in a second comment, right after the contract comment. The comment opens with `parameters:` and maps each name to a declaration with two optional keys:
+
+- `default`, a string, a number or a boolean: the value that the template receives when the spec sets none. The spec must set each parameter that declares no `default`;
+- `choices`, a list of such values: the only values that the parameter admits.
+
+The spec sets each value in `read.records.parameters.<contract>.<name>`, where `<contract>` is the record contract, as in `templates`. The template reads the value as `parameters.<name>`. A template that omits the second comment declares an empty set of parameters.
+
+```jinja
+{# metaplasmos:record-template@2 #}
+{# parameters:
+  form: {default: list, choices: [list, sentence]}
+  separator: {default: ", "}
+#}
+{% if parameters.form == "list" %}({{ record.examples | join(parameters.separator) }})
+{%- else %}For example {{ record.examples | join(parameters.separator) }}.{% endif %}
+```
+
+```yaml
+read:
+  records:
+    templates:
+      example:term@1: templates/term.md.j2
+    parameters:
+      example:term@1: {separator: "; "}
+documents:
+  - read:
+      records:
+        parameters:
+          example:term@1: {form: sentence}
+    parts:
+      - file: glossary/fixed-point.yml
+```
+
+The values merge name by name from the spec to the document to the part. Hence, the part of this spec reads `form: sentence` and `separator: "; "`. A lower level clears the inherited values of a contract with `example:term@1: null`. The Markdown reader reads a value as Markdown, as it reads a field without `escape_markdown`.
+
+Metaplasmos stops the run before it writes any file when:
+
+- the spec sets a parameter that the template does not declare; a template `@1` declares no parameter;
+- the spec leaves a required parameter unset;
+- a value is a list or a mapping, has another kind than the default, or lies outside `choices`;
+- a value holds a character of the reserved range;
+- `parameters` sets values for a contract without an entry in `templates`, in the `read` block of the spec or of the document;
+- the declaration holds a key other than `default` and `choices`, or a default outside its `choices`.
+
+A read of a parameter that the declaration does not list raises an error that names the parameter, also under `default` or `is defined`, once the template runs that read. A declared parameter that the template never reads raises no error.
 
 An output overwrites a record or its record template only under `--force`. `convert-file` applies this check when `--output` names a file.
 
