@@ -9,7 +9,7 @@ to plain values, so that :func:`build_group` reads the result into an equal grou
 from __future__ import annotations
 
 from dataclasses import fields, is_dataclass
-from typing import Any, Callable, Mapping, TypeVar
+from typing import Any, Callable, Collection, Mapping, TypeVar
 
 G = TypeVar("G")
 
@@ -17,21 +17,57 @@ Coercer = Callable[[Any, str], Any]
 """Function that reads the value of one key, given the dotted name of the key for errors."""
 
 
-def deep_merge(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
+def deep_merge(
+    base: Mapping[str, Any],
+    override: Mapping[str, Any],
+    whole: Collection[tuple[str, ...]] = (),
+) -> dict[str, Any]:
     """Merge an override into a base mapping, key by key, at every depth.
+
+    Parameters
+    ----------
+    base, override : Mapping[str, Any]
+        Mappings to merge; a value of the override replaces the value of the base.
+    whole : Collection[tuple[str, ...]]
+        Paths of the values that the override replaces whole instead of merging, such as
+        ``("read", "records", "templates", "*")``, where ``*`` stands for any key.
 
     Examples
     --------
     >>> deep_merge({"a": {"b": 1, "c": 2}}, {"a": {"c": 3}})
     {'a': {'b': 1, 'c': 3}}
+    >>> deep_merge({"a": {"x": {"b": 1}}}, {"a": {"x": {"c": 2}}}, whole=[("a", "*")])
+    {'a': {'x': {'c': 2}}}
     """
+    return _merge(base, override, tuple(whole), ())
+
+
+def _merge(
+    base: Mapping[str, Any],
+    override: Mapping[str, Any],
+    whole: tuple[tuple[str, ...], ...],
+    path: tuple[str, ...],
+) -> dict[str, Any]:
+    """Merge the mappings found at one path of :func:`deep_merge`."""
     merged: dict[str, Any] = dict(base)
     for key, value in override.items():
-        if isinstance(value, Mapping) and isinstance(merged.get(key), Mapping):
-            merged[key] = deep_merge(merged[key], value)
+        here = (*path, str(key))
+        if (
+            isinstance(value, Mapping)
+            and isinstance(merged.get(key), Mapping)
+            and not any(_matches(pattern, here) for pattern in whole)
+        ):
+            merged[key] = _merge(merged[key], value, whole, here)
         else:
             merged[key] = value
     return merged
+
+
+def _matches(pattern: tuple[str, ...], path: tuple[str, ...]) -> bool:
+    """Return whether a path matches a pattern of :func:`deep_merge`, where ``*`` is any key."""
+    return len(pattern) == len(path) and all(
+        part in ("*", key) for part, key in zip(pattern, path)
+    )
 
 
 def ensure_mapping(value: Any, context: str) -> Mapping[str, Any]:

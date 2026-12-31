@@ -25,6 +25,7 @@ from typing import Any, List, Mapping, TypeAlias, cast
 import attr
 from metaplasmos.config.exceptions import SpecValidationError
 from metaplasmos.conversion._settings import deep_merge
+from metaplasmos.conversion.config import merge_settings
 from metaplasmos.conversion.engine import OutputFormat
 from metaplasmos.conversion.latex_assembly import LaTeXAssembly
 from metaplasmos.conversion.markdown_assembly import (
@@ -331,7 +332,7 @@ class DocumentParams:
         return cls(
             output_dir=output_dir,
             parts=parts,
-            settings=deep_merge(settings, own_settings),
+            settings=merge_settings(settings, own_settings),
             formats=formats,
             main_output=main_output,
             assemblies=assemblies,

@@ -26,6 +26,29 @@ from .read_config import ReadConfig
 WRITERS = ("latex", "markdown")
 """Output formats that the block ``write`` admits, each with the settings of its writer."""
 
+WHOLE_ENTRIES = (("read", "records", "templates", "*"),)
+"""Settings that a lower block replaces whole instead of merging key by key.
+
+An entry of ``read.records.templates`` names one file, either as a path or as a package and a
+path. A merge key by key would join the package of an inherited entry to the path of a lower
+one, and so read a file of the consumer from the package of a producer.
+"""
+
+
+def merge_settings(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
+    """Merge the blocks ``read`` and ``write`` of a lower level into those of a higher one.
+
+    Each key merges key by key, except the entries of :data:`WHOLE_ENTRIES`, which the lower
+    block replaces whole.
+
+    Examples
+    --------
+    >>> inherited = {"read": {"records": {"templates": {"x@1": {"package": "p", "path": "a"}}}}}
+    >>> merge_settings(inherited, {"read": {"records": {"templates": {"x@1": {"path": "b"}}}}})
+    {'read': {'records': {'templates': {'x@1': {'path': 'b'}}}}}
+    """
+    return deep_merge(base, override, whole=WHOLE_ENTRIES)
+
 
 @dataclass(frozen=True)
 class ConversionConfig:
@@ -74,4 +97,4 @@ class ConversionConfig:
         """Return the settings where the overrides replace the current values, key by key."""
         if not overrides:
             return self
-        return ConversionConfig.from_dict(deep_merge(self.to_dict(), overrides))
+        return ConversionConfig.from_dict(merge_settings(self.to_dict(), overrides))

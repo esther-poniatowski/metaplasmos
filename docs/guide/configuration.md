@@ -188,7 +188,7 @@ Each entry of `templates` names the file of a record template in one of two form
 - a path, which resolves against the folder of the spec, or against the folder of the `--config` file of `convert-file`;
 - the form `{package: <name>, path: <file>}`, whose `path` resolves against the folder of an installed package, such as a package that provides default templates for its records.
 
-The package must be a folder on disk, not a compressed archive. The `read` block of a document or a part replaces each entry of `templates` that it names, and keeps the others.
+The package must be a folder on disk, not a compressed archive. The `read` block of a document or a part replaces each entry of `templates` that it names, as a whole, and keeps the other entries. Therefore, a mapping entry of a lower block names both `package` and `path`.
 
 ```yaml
 read:

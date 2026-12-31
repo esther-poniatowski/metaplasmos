@@ -63,6 +63,9 @@ The command line follows the workspace [command-line conventions](https://github
 - `InvalidCodeFenceError` and `InvalidMathBlockError` are no longer raised by the reader, since an unclosed fence or formula runs to the end of its container.
 - `InlineTransformer`, and the `inline_transformer` argument of `LaTeXGenerator`. The inline parser and the generator replace them.
 
+### Fixed
+- A mapping entry of `read.records.templates` in the `read` block of a document or a part replaces the inherited entry whole, as the configuration guide states. The entry was merged key by key, so an entry that named only `path` kept the `package` of the inherited entry and read the template from that package; such an entry is now rejected.
+
 ## [0.1.0] - 2026-02-03
 
 ### Added

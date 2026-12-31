@@ -158,3 +158,35 @@ def test_assembly_keys_belong_to_the_spec_or_document_writer_block(
     path.write_text(yaml.safe_dump(spec), encoding="utf-8")
     with pytest.raises((SpecValidationError, ValueError), match=message):
         convert_spec(path)
+
+
+# Merge of the template entries of records ------------------------------------------------
+
+NOTE = "example:note@1"
+NOTE_RECORD = f"_schema: {NOTE}\nrefs: [A1, A2]\n"
+
+
+def test_lower_entry_of_templates_replaces_the_inherited_entry_whole() -> None:
+    config = ConversionConfig.from_dict(
+        {"read": {"records": {"templates": {NOTE: {"package": "pkg", "path": "a.md.j2"}}}}}
+    )
+    replaced = config.with_overrides({"read": {"records": {"templates": {NOTE: "b.md.j2"}}}})
+    assert replaced.read.records.templates[NOTE].package is None
+    with pytest.raises(ValueError, match="needs both keys package and path"):
+        config.with_overrides({"read": {"records": {"templates": {NOTE: {"path": "b.md.j2"}}}}})
+
+
+def test_document_entry_of_templates_replaces_the_spec_entry_whole(tmp_path: Path) -> None:
+    (tmp_path / "note.yml").write_text(NOTE_RECORD, encoding="utf-8")
+    spec = tmp_path / "spec.yml"
+    spec.write_text(
+        "output_dir: out\n"
+        "read:\n  records:\n    templates:\n"
+        "      example:note@1: {package: pkg, path: note.md.j2}\n"
+        "documents:\n"
+        "  - read:\n      records:\n        templates:\n          example:note@1: {path: note.md.j2}\n"
+        "    parts:\n      - file: note.yml\n        output: note\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="needs both keys package and path"):
+        convert_spec(spec)
