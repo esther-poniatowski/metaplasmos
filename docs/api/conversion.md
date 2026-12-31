@@ -30,6 +30,33 @@ and the LaTeX writer [`ConversionConfig.latex`](#metaplasmos.conversion.config.C
 
 Output formats that the block `write` admits, each with the settings of its writer.
 
+<a id="metaplasmos.conversion.config.WHOLE_ENTRIES"></a>
+
+### metaplasmos.conversion.config.WHOLE_ENTRIES *= (('read', 'records', 'templates', '\*'),)*
+
+Settings that a lower block replaces whole instead of merging key by key.
+
+An entry of `read.records.templates` names one file, either as a path or as a package and a
+path. A merge key by key would join the package of an inherited entry to the path of a lower
+one, and so read a file of the consumer from the package of a producer.
+
+<a id="metaplasmos.conversion.config.merge_settings"></a>
+
+### metaplasmos.conversion.config.merge_settings(base, override)
+
+Merge the blocks `read` and `write` of a lower level into those of a higher one.
+
+Each key merges key by key, except the entries of [`WHOLE_ENTRIES`](#metaplasmos.conversion.config.WHOLE_ENTRIES), which the lower
+block replaces whole.
+
+### Examples
+
+```pycon
+>>> inherited = {"read": {"records": {"templates": {"x@1": {"package": "p", "path": "a"}}}}}
+>>> merge_settings(inherited, {"read": {"records": {"templates": {"x@1": {"path": "b"}}}}})
+{'read': {'records': {'templates': {'x@1': {'path': 'b'}}}}}
+```
+
 <a id="metaplasmos.conversion.config.ConversionConfig"></a>
 
 ### *class* metaplasmos.conversion.config.ConversionConfig(read=<factory>, latex=<factory>, markdown=<factory>)
@@ -3307,21 +3334,36 @@ Read a path, or a mapping `{package: <name>, path: <file>}`.
 
 Write the location as [`from_value()`](#metaplasmos.conversion.read_config.TemplateSource.from_value) reads it.
 
+<a id="metaplasmos.conversion.read_config.Scalar"></a>
+
+### metaplasmos.conversion.read_config.Scalar *= str | int | float | bool*
+
+a YAML string, number or boolean.
+
+* **Type:**
+  Value of a template parameter
+
 <a id="metaplasmos.conversion.read_config.ReadRecordsConfig"></a>
 
-### *class* metaplasmos.conversion.read_config.ReadRecordsConfig(templates=<factory>)
+### *class* metaplasmos.conversion.read_config.ReadRecordsConfig(templates=<factory>, parameters=<factory>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Templates of the reader of YAML records.
+Templates of the reader of YAML records, and the values of their parameters.
 
 * **Parameters:**
-  **templates** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*TemplateSource*](#metaplasmos.conversion.read_config.TemplateSource) *]*) – Template of each type of record, by the contract that a record names in `_schema`,
-  such as `example:recipe@1`.
+  * **templates** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*TemplateSource*](#metaplasmos.conversion.read_config.TemplateSource) *]*) – Template of each type of record, by the contract that a record names in `_schema`,
+    such as `example:recipe@1`.
+  * **parameters** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Scalar*](#metaplasmos.conversion.read_config.Scalar) *]* *]*) – Values of the parameters that the template of each contract declares, by parameter
+    name; the reader checks them against the declaration of the template.
 
 <a id="metaplasmos.conversion.read_config.ReadRecordsConfig.templates"></a>
 
 #### templates *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [TemplateSource](#metaplasmos.conversion.read_config.TemplateSource)]*
+
+<a id="metaplasmos.conversion.read_config.ReadRecordsConfig.parameters"></a>
+
+#### parameters *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [float](https://docs.python.org/3/builtins/functions.html#float) | [bool](https://docs.python.org/3/builtins/functions.html#bool)]]*
 
 <a id="metaplasmos.conversion.read_config.ReadConfig"></a>
 
@@ -3378,7 +3420,8 @@ Settings of the readers.
 Read the block `read`, where an absent key keeps its default.
 
 * **Raises:**
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the block holds an unknown key, or if two marked spans share a marker.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the block holds an unknown key, if two marked spans share a marker, or if
+        `records.parameters` sets values for a contract without a template.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If a value has the wrong type.
 
 <a id="metaplasmos.conversion.read_config.ReadConfig.to_dict"></a>
@@ -3411,16 +3454,44 @@ filters:
 
 Each template opens with the comment `{# metaplasmos:record-template@1 #}`.
 
+The contract `metaplasmos:record-template@2` adds the variable `parameters`. A template
+declares its parameters in a second comment, `{# parameters: ... #}`, whose YAML maps each
+name to `{default: <value>, choices: [<value>, ...]}`; a parameter without `default` is
+required. The spec sets the values in `read.records.parameters.<contract>.<name>`, and the
+reader binds each declared parameter to its value or its default before the template renders.
+
 The dialect of the Markdown reader keeps some escapes as raw TeX, such as `\[` and `\\`,
 so no Markdown escape makes every character literal. `escape_markdown` therefore writes one
 private-use character of plane 16 in place of each value, and [`restore_literals()`](#metaplasmos.conversion.records.restore_literals) replaces
 each such character by a literal text node once the Markdown reader has built the model.
 
+<a id="metaplasmos.conversion.records.TEMPLATE_CONTRACT_V1"></a>
+
+### metaplasmos.conversion.records.TEMPLATE_CONTRACT_V1 *= 'metaplasmos:record-template@1'*
+
+Contract of the variable `record` and the four filters.
+
 <a id="metaplasmos.conversion.records.TEMPLATE_CONTRACT"></a>
 
-### metaplasmos.conversion.records.TEMPLATE_CONTRACT *= 'metaplasmos:record-template@1'*
+### metaplasmos.conversion.records.TEMPLATE_CONTRACT *= 'metaplasmos:record-template@2'*
 
-Contract of the variables and filters that a template of a record may use.
+the
+contract `@1` and the variable `parameters`.
+
+* **Type:**
+  Latest contract of the variables and filters that a template of a record may use
+
+<a id="metaplasmos.conversion.records.TEMPLATE_CONTRACTS"></a>
+
+### metaplasmos.conversion.records.TEMPLATE_CONTRACTS *= ('metaplasmos:record-template@1', 'metaplasmos:record-template@2')*
+
+Contracts that the reader implements; a template declares one of them.
+
+<a id="metaplasmos.conversion.records.PARAMETER_KEYS"></a>
+
+### metaplasmos.conversion.records.PARAMETER_KEYS *= frozenset({'choices', 'default'})*
+
+Keys of the declaration of one template parameter.
 
 <a id="metaplasmos.conversion.records.RECORD_SUFFIXES"></a>
 
@@ -3441,6 +3512,37 @@ Deepest heading that Markdown writes with `#` signs.
 Bases: [`ConversionError`](#metaplasmos.conversion.exceptions.ConversionError)
 
 Raised when a record, its template or the rendering of the record fails.
+
+<a id="metaplasmos.conversion.records.TemplateParameter"></a>
+
+### *class* metaplasmos.conversion.records.TemplateParameter(name, default=None, choices=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Declaration of one parameter of a template, read from its comment `parameters`.
+
+* **Parameters:**
+  * **name** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Name that the template reads as `parameters.<name>`.
+  * **default** ([*Scalar*](#metaplasmos.conversion.read_config.Scalar) *|* *None*) – Value when the spec sets none; `None` for a required parameter.
+  * **choices** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*Scalar*](#metaplasmos.conversion.read_config.Scalar) *,*  *...* *]*) – Values that the parameter admits; empty for any value of the kind of the default.
+
+<a id="metaplasmos.conversion.records.TemplateParameter.name"></a>
+
+#### name *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.records.TemplateParameter.default"></a>
+
+#### default *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [float](https://docs.python.org/3/builtins/functions.html#float) | [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.records.TemplateParameter.choices"></a>
+
+#### choices *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [float](https://docs.python.org/3/builtins/functions.html#float) | [bool](https://docs.python.org/3/builtins/functions.html#bool), ...]* *= ()*
+
+<a id="metaplasmos.conversion.records.TemplateParameter.required"></a>
+
+#### *property* required *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether the spec must set the value, since the template declares no default.
 
 <a id="metaplasmos.conversion.records.RenderedRecord"></a>
 
@@ -3503,8 +3605,9 @@ Render the record of a file into Markdown with the template of its contract.
 
 * **Raises:**
   [**RecordError**](#metaplasmos.conversion.records.RecordError) – If the file holds no mapping with a string `_schema`, if no template is named for
-      its contract, if the template does not declare the template contract, or if the
-      rendering fails.
+      its contract, if the template does not declare a template contract, if the values
+      of `read.records.parameters` do not match the declaration of the template, or if
+      the rendering fails.
 
 <a id="metaplasmos.conversion.records.restore_literals"></a>
 
