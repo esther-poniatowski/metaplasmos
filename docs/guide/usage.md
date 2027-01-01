@@ -1,6 +1,6 @@
 # Usage
 
-Metaplasmos converts Markdown notes into LaTeX or Obsidian Markdown through two modes: single-file conversion and spec-based builds of documents. The CLI and the Python API expose the same functionality.
+Markdown notes can be converted into LaTeX or Obsidian Markdown in two modes: single-file conversion and spec-based builds of documents. The same functionality is available through the CLI and through the Python API.
 
 For the full list of commands and options, see [CLI Reference](cli-reference.md). For conversion rules and formatting options, see [Configuration](configuration.md).
 
@@ -26,7 +26,7 @@ metaplasmos convert-file notes.md --config settings.yaml --anchor 2
 
 ## Spec-Based Conversion
 
-A YAML spec lists the documents of a build. Each document lists its parts, and each part converts one source, a Markdown file or a YAML record, into one file per writer of the document:
+The documents of a build are listed in a YAML spec. Each document is made of parts. The source of each part, a Markdown file or a YAML record, is converted into one file per writer of the document:
 
 ```yaml
 output_dir: ./tex
@@ -43,11 +43,11 @@ documents:
 metaplasmos convert --spec spec.yml
 ```
 
-The paths written in a spec are relative to the folder of the spec, not to the current folder. An output path is written without a suffix, since each writer appends its own: `.tex` for the LaTeX writer and `.md` for the Markdown writer. A path that keeps another suffix, such as `intro.part`, gains the suffix of each writer after it. A path that ends in `.tex` or `.md` stops the run with an error.
+The paths written in a spec are relative to the folder of the spec, not to the current folder. An output path must not end in `.tex` or `.md`, because the suffix is appended by each writer: `.tex` by the LaTeX writer and `.md` by the Markdown writer. When an output path ends in one of these two suffixes, the run stops with an error. Any other suffix, as in `intro.part`, is kept before that of the writer.
 
 > [!IMPORTANT]
 > **Migration from the list chapters**
-> A spec with the key `chapters`, or with `title`, `author` or `date` at its top level, stops with an error. The script `scripts/migrate_spec.py` rewrites such a spec into a spec with one document. The migrated spec writes the same files.
+> A spec with the key `chapters`, or with `title`, `author` or `date` at its top level, stops with an error. Such a spec can be rewritten into a spec with one document by the script `scripts/migrate_spec.py`. The same files are written from the migrated spec.
 
 ### Spec-Level Keys
 
@@ -55,17 +55,17 @@ The paths written in a spec are relative to the folder of the spec, not to the c
 | --- | ---- | ------- | ----------- |
 | `output_dir` | `str` | `"./tex"` | Output folder of every document without its own. |
 | `documents` | `list` | `[]` | Documents of the spec, with the [document keys](#document-entry-keys). |
-| `read` | `map` | `{}` | Reader settings of every part, as the [configuration guide](configuration.md) lists them. |
-| `write` | `map` | `{}` | Writer settings of every part under `write.latex` and `write.markdown`. The group `write.<writer>.title_file` holds the form of the title files of a writer, and `write.latex.assembly` holds the form of the main LaTeX files. |
+| `read` | `map` | `{}` | Reader settings of every part, as listed in the [configuration guide](configuration.md). |
+| `write` | `map` | `{}` | Writer settings of every part under `write.latex` and `write.markdown`. The form of the title files of a writer is set in the group `write.<writer>.title_file`, and the form of the main LaTeX files in the group `write.latex.assembly`. |
 
 ### Document Entry Keys
 
-Each entry in `documents` accepts the keys below and requires only `parts`.
+The keys below are accepted in each entry of `documents`, and only `parts` is required.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `output_dir` | `str` | the `output_dir` of the spec | Output folder of the parts, title files and main file of the document. |
-| `format` | `str \| list` | `latex` | Writers of the document, `latex` or `markdown`, alone or in a list, as the [writers of a document](#writers-of-a-document) describe. |
+| `format` | `str \| list` | `latex` | Writers of the document, `latex` or `markdown`, alone or in a list, as described in [Writers of a Document](#writers-of-a-document). |
 | `title` | `str` | none | Document title, available in the main template as `{{title}}`. |
 | `author` | `str` | none | Document author, available in the main template as `{{author}}`. |
 | `date` | `str` | none | Document date, available in the main template as `{{date}}`. |
@@ -74,18 +74,18 @@ Each entry in `documents` accepts the keys below and requires only `parts`.
 | `write` | `map` | `{}` | Writer settings and forms of this document. These settings override the spec-level `write` block key by key. |
 | `parts` | `list` | required | Parts of the document, in order, with the [part keys](#part-entry-keys). |
 
-A source may appear in several documents. The spec-level blocks can hold the settings that the documents share, so that each shared setting is written once.
+A source may appear in several documents. The settings shared by the documents can be placed in the spec-level blocks, so that each shared setting is written once.
 
 ### Part Entry Keys
 
-Each entry in `parts` accepts:
+The keys below are accepted in each entry of `parts`, and only `file` is required:
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `file` | `str` | required | Path of the source: a Markdown file, or a YAML record that [`read.records`](configuration.md#readrecords) renders. |
+| `file` | `str` | required | Path of the source: a Markdown file, or a YAML record rendered according to the group [`read.records`](configuration.md#readrecords). |
 | `output` | `str` | the path of `file` without its suffix | Output path, relative to the `output_dir` of the document. Without `output`, a relative source keeps its folders, and an absolute source keeps only its file name. |
-| `title_output` | `str` | none | Path of a title file that holds the first heading of the part. Each writer of the `format` with a template in `write.<writer>.title_file` writes this file, and the key requires at least one such writer. |
-| `select` | `map` | none | Heading that the part keeps with its subtree, by a `heading` path and a `level`, as the [selection of a part](#selection-of-a-part) describes. |
+| `title_output` | `str` | none | Path of a title file that holds the first heading of the part. This file is written by each writer of the `format` with a template in `write.<writer>.title_file`, and at least one such writer is required. |
+| `select` | `map` | none | Heading kept in the part with its subtree, given by a `heading` path and a `level`, as described in [Selection of a Part](#selection-of-a-part). |
 | `read` | `map` | `{}` | Reader settings of this part. These settings override those of its document key by key. |
 | `write` | `map` | `{}` | Writer settings of this part, with its title templates under `write.<writer>.title_file`. These settings override those of its document key by key. |
 
@@ -109,11 +109,11 @@ documents:
                 note: notebox
 ```
 
-A title file is an auxiliary output, and template assembly inputs or embeds only part outputs. A title template set at the spec or at a document serves each part that names a `title_output`.
+A title file is an auxiliary output: template assembly inserts only part outputs into the main file. A title template set at the spec or at a document is used for each part with a `title_output`.
 
 ### Writers of a Document
 
-The key `format` of a document names its writers, and each writer writes every part of the document. A document without `format` takes the LaTeX writer alone.
+The writers of a document are named in its key `format`, and every part of the document is written by each of them. Without `format`, a document is written by the LaTeX writer alone.
 
 ```yaml
 write:
@@ -131,18 +131,18 @@ documents:
         title_output: intro-title
 ```
 
-This document writes `intro.tex`, `intro.md`, `intro-title.tex` and `intro-title.md`. Each title file holds the first heading of the part as its own writer writes it. For example, the heading `The *first* note` gives `\title{The \textit{first} note}` and `title: The *first* note`.
+For this document, the files `intro.tex`, `intro.md`, `intro-title.tex` and `intro-title.md` are written. Each title file holds the first heading of the part, in the form written by its own writer. For example, the heading `The *first* note` gives `\title{The \textit{first} note}` and `title: The *first* note`.
 
-- A writer outside the `format` ignores its forms. Therefore, a Markdown document writes no main LaTeX file, even when the spec sets `write.latex.assembly`.
-- A writer of the `format` writes a title file only when its title template is set.
-- When `read.headings.drop_first_heading` drops the first heading, the Markdown writer writes the heading back, so the setting changes the LaTeX output only.
+- The forms of a writer outside the `format` are ignored. Therefore, no main LaTeX file is written for a Markdown document, even when the group `write.latex.assembly` is set in the spec.
+- A title file is written by a writer of the `format` only when the title template of this writer is set.
+- When the first heading is dropped by the setting `read.headings.drop_first_heading`, it is written back by the Markdown writer, so the setting changes the LaTeX output only.
 - A Markdown output at the path of its source counts as an overwrite of an input. For example, a Markdown part without `output`, in the folder of its source, takes the path of its source, and the run stops unless `--force` is set.
 
-Metaplasmos converts every part of every document and renders every declared output before changing a target file. Therefore, a conversion or template-rendering failure preserves the previous output files. Metaplasmos also rejects duplicate target paths across all documents of the spec before writing. Metaplasmos then stages every output beside its target and replaces the targets one at a time. A failure while Metaplasmos replaces the targets can therefore leave some targets new and others old.
+Every part of every document is converted, and every declared output is rendered, before any target file is changed. Therefore, the previous output files are preserved after a failure of the conversion or of the rendering of a template. Duplicate target paths across all documents of the spec are also rejected before writing. Every output is then staged beside its target, and the targets are replaced one at a time. Hence, after a failure during this replacement, some targets can be new and others old.
 
 ### Selection of a Part
 
-A part with `select` converts one heading of its source and the subtree of that heading. The subtree ends at the next heading whose level number is less than or equal to its own.
+In a part with the key `select`, only one heading of the source is converted, with the subtree of that heading. The subtree ends at the next heading whose level number is less than or equal to its own.
 
 ```yaml
 documents:
@@ -153,20 +153,20 @@ documents:
           level: 1
 ```
 
-- The key `heading` joins heading texts with `#`, as an Obsidian link to a nested heading does. Each text after the first names a heading below the previous one, at any depth.
+- The selected heading is given in the key `heading` as a path: the texts of nested headings, joined with `#` as in an Obsidian link. Each text after the first names a heading below the previous one, at any depth.
 - When a path names no heading, or more than one, the run stops before any file is written.
-- The key `level` gives the level of the selected heading, `1` by default. Every heading of the subtree shifts by the same number of levels, and the value `source` keeps the levels of the source.
-- The selection runs before the setting `read.headings.drop_first_heading`. Therefore, the setting drops the selected heading from the LaTeX output, and a title file receives the selected heading. The Markdown writer writes a dropped heading back.
-- The template of a record renders the record before the selection runs.
+- The level of the selected heading in the output is set by the key `level`, `1` by default. Every heading of the subtree is shifted by the same number of levels. With the value `source`, the levels of the source are kept.
+- The selection runs before the setting `read.headings.drop_first_heading`. Therefore, when this setting is on, the heading dropped from the LaTeX output is the selected heading. The heading written to a title file is also the selected heading. A dropped heading is written back by the Markdown writer.
+- A record is rendered by its template before the selection runs.
 
 ## Template Assembly
 
-A writer of the `format` writes a main file for the document when its group `write.<writer>.assembly` sets a `template`. The main file takes the path `main_output` of the document, with the suffix of the writer. The placeholder `{{content}}` of the template receives the parts in their order:
+A main file is written for the document by each writer of the `format` whose group `write.<writer>.assembly` sets a `template`. The path of the main file is the `main_output` of the document, with the suffix of the writer. The parts are inserted in their order at the placeholder `{{content}}` of the template:
 
-- the main LaTeX file inputs each part with one `\input{...}` statement;
-- the main Markdown note embeds each part with one Markdown link `![](PATH)`, and a blank line separates two embeds.
+- in the main LaTeX file, each part is input by one `\input{...}` statement;
+- in the main Markdown note, each part is embedded by one Markdown link `![](PATH)`, and two embeds are separated by a blank line.
 
-Both writers write the path of each part relative to the main file. In PATH, Metaplasmos writes a space as `%20`. Obsidian reads the characters `#`, `^`, `[`, `]` and `|` in a link as its own syntax, and decodes no escape of them. Therefore, when the Markdown writer assembles a main note, a part whose PATH holds any of these characters stops the run. The [configuration guide](configuration.md#writelatexassembly) lists the keys of each group.
+In both files, the path of each part is relative to the main file. In the PATH of a Markdown embed, a space is written as `%20`. The characters `#`, `^`, `[`, `]` and `|` in a link are read by Obsidian as its own syntax, and no escape of them is decoded. Therefore, when a main Markdown note is assembled, the run stops if the PATH of a part holds any of these characters. The keys of each group are listed in the [configuration guide](configuration.md#writelatexassembly).
 
 ```yaml
 output_dir: ./tex
@@ -186,7 +186,7 @@ documents:
 
 The template must contain a `{{content}}` placeholder where `\input` statements are inserted. Additional built-in placeholders: `{{title}}`, `{{author}}`, `{{date}}`, `{{bibliography}}`, `{{document_font}}`, `{{callout_title_font}}`, `{{callout_body_font}}`. Custom placeholders defined in `write.latex.assembly.template_vars` are also replaced.
 
-A main Markdown note takes its template from `write.markdown.assembly`. Its placeholders are `{{content}}`, `{{title}}`, `{{author}}`, `{{date}}` and those of `write.markdown.assembly.template_vars`. The Markdown writer writes the title, the author and the date as plain text, whereas the LaTeX writer wraps each of them in braces:
+The template of a main Markdown note is set in the group `write.markdown.assembly`. Its placeholders are `{{content}}`, `{{title}}`, `{{author}}`, `{{date}}` and those of `write.markdown.assembly.template_vars`. The title, the author and the date are written as plain text by the Markdown writer, whereas each of them is wrapped in braces by the LaTeX writer:
 
 ```yaml
 write:
@@ -204,7 +204,7 @@ documents:
 
 With the template `# {{title}}` followed by `{{content}}`, the note `notes/lecture-notes.md` reads `# Lecture Notes`, then `![](../part-one/intro.md)`.
 
-An example template ships at `config/template.tex`.
+An example template is provided in the file `config/template.tex`.
 
 ## Overrides by Document and Part
 
@@ -232,7 +232,7 @@ documents:
 
 ## Custom AST Transforms
 
-User-defined transforms register in the transform registry and apply during conversion:
+To be applied by name during conversion, a user-defined transform must be registered in the transform registry:
 
 ```python
 from metaplasmos.conversion import (
@@ -251,7 +251,7 @@ converter = MarkdownToLaTeXConverter(transform_names=["notice"])
 latex = converter.convert_string("# Title")
 ```
 
-A transform is any callable that accepts a `Document` and returns a new `Document`. The blocks of a document hold inline nodes, not Markdown, so a transform builds the content of a new block from nodes such as `Text`, `Strong` and `Link`. The `register_transform` function stores the callable by name in the global `TransformRegistry`. The converter resolves names to callables at construction time.
+A transform is any callable that accepts a `Document` and returns a new `Document`. The blocks of a document hold inline nodes, not Markdown, so the content of a new block must be built from nodes such as `Text`, `Strong` and `Link`. With the function `register_transform`, the callable is stored under a name in the global `TransformRegistry`. This name is resolved to the callable when the converter is constructed.
 
 ## Python API
 

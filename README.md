@@ -22,16 +22,16 @@ Converts Markdown documents and YAML records into LaTeX and Obsidian Markdown th
 
 ## Overview
 
-Metaplasmos reads Markdown notes and YAML records into one document model, then writes that model as LaTeX or as Obsidian Markdown. Each YAML record first becomes Markdown through the template that the settings assign to its contract.
+Metaplasmos reads Markdown notes and YAML records into one document model, then writes that model as LaTeX or as Obsidian Markdown. Each YAML record first becomes Markdown through the template assigned to its contract by the settings.
 
 ### Motivation
 
-Markdown is commonly used to draft and organize content for its simplicity, while LaTeX remains the standard for precise typesetting. Existing converters lack support for complex document structures, hierarchical ordering, and custom styles, forcing manual adjustments in the final output.
+Markdown is commonly used to draft and organize content for its simplicity, while LaTeX remains the standard for precise typesetting. Complex document structures, hierarchical ordering, and custom styles are not supported by existing converters, so the final output must be adjusted by hand.
 
 ### Advantages
 
-- **Content–typesetting separation** — authors write in Markdown; LaTeX templates handle formatting and compiling.
-- **Declarative builds** — an external YAML spec defines document structure and conversion rules, eliminating manual editing.
+- **Content–typesetting separation** — the content is written in Markdown, whereas formatting and compiling are handled by LaTeX templates.
+- **Declarative builds** — the document structure and the conversion rules are defined in an external YAML spec, so no manual editing is needed.
 - **Scalable to large projects** — partial builds, hierarchical ordering, and incremental additions of parts are supported natively.
 - **Customizable formatting** — extended Markdown syntax converts to LaTeX with fine control over rendering behavior.
 
@@ -49,7 +49,7 @@ Markdown is commonly used to draft and organize content for its simplicity, whil
 - [x] **Batch or partial builds**: Process full documents or selected subsets of notes.
 - [x] **Template assembly**: Generate a `main.tex` with `\input{...}` statements, or a main Markdown note with embeds, from a template with configurable placeholders.
 - [x] **Custom AST transforms**: Register and apply user-defined transforms via a plugin registry.
-- [x] **YAML records**: Convert a `.yml` or `.yaml` file through the Jinja2 template that the settings map to its `_schema` contract.
+- [x] **YAML records**: Convert a `.yml` or `.yaml` file through the Jinja2 template mapped to its `_schema` contract by the settings.
 - [x] **Obsidian Markdown output**: Write the document model as Obsidian Markdown, with each link in the syntax of its source.
 
 ---
@@ -98,7 +98,7 @@ Contribution guidelines are described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Author**: @esther-poniatowski
 
-For academic use, the GitHub "Cite this repository" feature generates citations in various formats. The [citation metadata](CITATION.cff) file is also available.
+For academic use, citations in various formats can be generated with the GitHub feature "Cite this repository". The [citation metadata](CITATION.cff) file is also available.
 
 ### Third-Party Dependencies
 

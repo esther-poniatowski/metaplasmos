@@ -7,7 +7,7 @@
 
 ## Using pip
 
-Metaplasmos reads Markdown through [Merismos](https://github.com/esther-poniatowski/merismos). Merismos installs first, from its repository, at the release that Metaplasmos pins:
+Markdown is read through the package [Merismos](https://github.com/esther-poniatowski/merismos). This package must be installed first, from its repository, at the release pinned by Metaplasmos:
 
 ```sh
 pip install "merismos @ git+https://github.com/esther-poniatowski/merismos.git@d8b2396a9c4330e3d87bf1906e964bc13c58ea08"

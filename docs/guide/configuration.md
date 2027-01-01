@@ -2,21 +2,21 @@
 
 ## Overview
 
-Metaplasmos reads its settings from two blocks of a YAML file:
+The settings are given in two blocks of a YAML file:
 
-- `read` changes how the Markdown source is read into the document model, whatever the output format;
-- `write` holds the settings of each writer: `write.latex` for the LaTeX that the LaTeX writer produces, and `write.markdown` for the Obsidian Markdown that the Markdown writer produces.
+- the block `read` sets how the Markdown source is read into the document model, whatever the output format;
+- the block `write` holds the settings of each writer: `write.latex` for the LaTeX produced by the LaTeX writer, and `write.markdown` for the Obsidian Markdown produced by the Markdown writer.
 
 The two blocks appear in four places with one schema:
 
 - at the top level of a spec, for every part of every document;
 - in a document entry of a spec, where they override the top-level blocks key by key;
 - in a part entry of a document, where they override the blocks of the document key by key;
-- in the settings file that `metaplasmos convert-file --config` reads.
+- in the settings file read by the command `metaplasmos convert-file --config`.
 
 The key `language` is set at the level of the two blocks, in the same four places. Its value is a language tag of BCP 47 (Best Current Practice 47, the standard for language tags), such as `fr` or `fr-CA`. This tag selects the language of the fixed text of record templates, as described in [Wording slots](#wording-slots). The `language` of a lower level replaces that of a higher level, and `language: null` clears it.
 
-Every group and every key is optional, and an omitted key keeps its default. The dataclasses `ReadConfig` (`src/metaplasmos/conversion/read_config.py`), `LaTeXConfig` (`src/metaplasmos/conversion/latex_config.py`) and `MarkdownConfig` (`src/metaplasmos/conversion/markdown_config.py`) define the defaults. An unknown block, group or key stops the conversion with an error that names it.
+Every group and every key is optional, and an omitted key keeps its default. The defaults are defined in the dataclasses `ReadConfig` (`src/metaplasmos/conversion/read_config.py`), `LaTeXConfig` (`src/metaplasmos/conversion/latex_config.py`) and `MarkdownConfig` (`src/metaplasmos/conversion/markdown_config.py`). When a block, a group or a key is unknown, the conversion stops with an error that names it.
 
 ```yaml
 read:
@@ -40,7 +40,7 @@ When a group concerns both reading and writing, such as `headings`, the group ha
 
 > [!IMPORTANT]
 > **Migration from the block conversion**
-> A spec of the former format stops with an error. Such a spec holds the block `conversion`, a top-level key of the main file such as `template`, or one of the keys `anchor_level`, `options` and `rules`. The script `scripts/migrate_spec.py` rewrites such a spec into the blocks `read` and `write`, with the same output.
+> A spec of the former format stops with an error. Such a spec holds the block `conversion`, a top-level key of the main file such as `template`, or one of the keys `anchor_level`, `options` and `rules`. Such a spec can be rewritten into the blocks `read` and `write`, with the same output, by the script `scripts/migrate_spec.py`.
 
 ---
 
@@ -52,9 +52,9 @@ Controls the treatment of the source before its blocks are read.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `strip_yaml_front_matter` | `bool` | `false` | Set the YAML front matter apart from the body, in the field `front_matter` of the document. With `false`, its lines read as Markdown. |
+| `strip_yaml_front_matter` | `bool` | `false` | Set the YAML front matter apart from the body, in the field `front_matter` of the document. With `false`, its lines are read as Markdown. |
 
-As Obsidian reads it, the front matter opens only on the first line of the source, a line holding `---` alone. The front matter closes at the next such line.
+As in Obsidian, the front matter opens only on the first line of the source, a line holding `---` alone. The front matter closes at the next such line.
 
 ### `read.headings`
 
@@ -65,9 +65,9 @@ Controls the projection of the source headings into the document model.
 | `anchor_level` | `int` | `1` | Markdown heading level read as the top section. |
 | `drop_first_heading` | `bool` | `false` | Whether the first heading leaves the body. |
 
-A heading at `anchor_level` receives level 1 in the model, and each deeper level increments the level. A heading above the anchor also receives level 1. The writer then selects the command of each level, such as `write.latex.headings.commands[1]`.
+A heading at `anchor_level` receives level 1 in the model, and each deeper level increments the level. A heading above the anchor also receives level 1. The command of each level, such as `write.latex.headings.commands[1]`, is then selected by the LaTeX writer.
 
-The first heading titles the document whether it stays in the body or not, so a title file receives it in both cases. For a part with `select`, the first heading is the selected heading.
+The first heading titles the document whether it stays in the body or not, so it is written to a title file in both cases. For a part with `select`, the first heading is the selected heading.
 
 ```yaml
 read:
@@ -90,9 +90,9 @@ Three forms of strong emphasis stay strong emphasis, as written:
 
 - a label that ends with a mark of `.:;?!` absent from `lead_in_terminators`, such as `**Scope:**` or `**Scope**:` under the default;
 - a label without a mark followed by text on the same line, such as `**Do not** heat the sample.`;
-- a label followed by a text in parentheses that no pattern of `lead_in_qualifiers` matches, without a terminator.
+- a label without a terminator, followed by a text in parentheses matched by no pattern of `lead_in_qualifiers`.
 
-A label without a mark is a lead-in when the line ends after it, as in `**Warning**` alone on its line, or when a qualifier follows it. The LaTeX writer writes a lead-in with the templates of `write.latex.paragraphs`, and the Markdown writer writes its terminator as read.
+A label without a mark is a lead-in when the line ends after it, as in `**Warning**` alone on its line, or when a qualifier follows it. A lead-in is written by the LaTeX writer with the templates of `write.latex.paragraphs`, and by the Markdown writer with its terminator as read.
 
 ```yaml
 read:
@@ -109,9 +109,9 @@ Declares the marked spans, text between two occurrences of a marker such as `==t
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `marked_spans` | `map[str, str]` | `{highlight: "=="}` | Name of each marked span mapped to its marker. Markers must be distinct. |
-| `straight_quotes` | `bool` | `false` | Read a text between straight double quotes, `"text"`, as a quotation, which `write.latex.inline.quotation_template` writes. |
+| `straight_quotes` | `bool` | `false` | Read a text between straight double quotes, `"text"`, as a quotation, written with `write.latex.inline.quotation_template`. |
 
-The reader records the name of each span. Each writer renders the span by its name, as `write.latex.inline.marked_spans` does. Longer markers are read before shorter ones. An empty map reads no marked span.
+The name of each span is recorded by the reader. The span is then rendered by each writer according to its name, as in `write.latex.inline.marked_spans`. Longer markers are read before shorter ones. With an empty map, no marked span is read.
 
 ```yaml
 read:
@@ -127,9 +127,9 @@ Controls the citation keys written in brackets without `@`, such as `[doe2020, r
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `bare_key_pattern` | `str \| null` | `null` | Regular expression of one key. When brackets hold keys that match it, separated by commas and not followed by `(`, the reader reads them as a citation group. |
+| `bare_key_pattern` | `str \| null` | `null` | Regular expression of one key. When brackets hold keys that match it, separated by commas, and are not followed by `(`, these keys are read as a citation group. |
 
-The reader reads the citations of `[@key]` in every case, and the LaTeX writer writes both forms with `write.latex.citations`.
+Citations of the form `[@key]` are read in every case, and both forms are written by the LaTeX writer with the settings of `write.latex.citations`.
 
 ### `read.cross_references`
 
@@ -139,7 +139,7 @@ Declares the prefixes of direct target tokens, such as `@fig:results`.
 | --- | ---- | ------- | ----------- |
 | `prefixes` | `list[str]` | `[]` | Accepted target prefixes, without the leading `@` or trailing `:`. |
 
-A token whose prefix is declared becomes a cross-reference to its full target, including the prefix. The writer renders it with `write.latex.cross_references.template`.
+A token whose prefix is declared becomes a cross-reference to its full target, including the prefix. This cross-reference is rendered by the LaTeX writer with the template `write.latex.cross_references.template`.
 
 ```yaml
 read:
@@ -153,7 +153,7 @@ Declares the fence languages whose blocks hold raw TeX instead of code.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `raw_tex_languages` | `list[str]` | `[]` | Fence languages, compared without case, whose contents the LaTeX writer emits as is. |
+| `raw_tex_languages` | `list[str]` | `[]` | Fence languages, compared without case, whose contents are emitted as is by the LaTeX writer. |
 
 A raw TeX block also closes the environment of the heading before it.
 
@@ -165,7 +165,7 @@ read:
 
 ### `read.labels`
 
-Controls the identifiers that the reader derives from heading texts and from the targets of internal links.
+Controls the identifiers derived by the reader from heading texts and from the targets of internal links.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -175,7 +175,7 @@ An identifier is the text in lower case, with the separator in place of each run
 
 ### `read.wiki_links`
 
-Controls the identifiers that the reader derives from the targets of wiki links.
+Controls the identifiers derived by the reader from the targets of wiki links.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -187,7 +187,7 @@ See [[My Note]] or [[My Note|alias]].
 
 ### `read.records`
 
-Names the record template of each record contract. A YAML record names its contract in its field `_schema`, such as `example:term@1`. The reader of records reads each part whose `file` ends in `.yml` or `.yaml`, and each input of `convert-file` with such a suffix. The record template renders the record into Markdown, and the Markdown reader reads that Markdown with the other settings of `read`. [ADR 0003](../adr/0003-records-reader.md) explains why a template, and no code of Metaplasmos, turns a record into Markdown.
+Names the record template of each record contract. Each YAML record has a contract, such as `example:term@1`, named in the field `_schema` of the record. Each part whose `file` ends in `.yml` or `.yaml` is read as a record, and so is each input of the command `convert-file` with such a suffix. The record is rendered into Markdown by its record template, and that Markdown is read with the other settings of `read`. Records are turned into Markdown by a template, and by no code of Metaplasmos, for the reasons given in [ADR 0003](../adr/0003-records-reader.md).
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -195,12 +195,12 @@ Names the record template of each record contract. A YAML record names its contr
 | `parameters` | mapping | `{}` | Values of the template parameters, by record contract and parameter name. |
 | `wording` | mapping | `{}` | Values of the wording slots, by record contract: values by language and slot name, a file of values and an interface. |
 
-Each entry of `templates` names the file of a record template in one of two forms:
+In each entry of `templates`, the file of a record template is named in one of two forms:
 
 - a path, which resolves against the folder of the spec, or against the folder of the `--config` file of `convert-file`;
 - the form `{package: <name>, path: <file>}`, whose `path` resolves against the folder of an installed package, such as a package that provides default templates for its records.
 
-The package must be a folder on disk, not a compressed archive. The `read` block of a document or a part replaces each entry of `templates` that it names, as a whole, and keeps the other entries. Therefore, a mapping entry of a lower block names both `package` and `path`.
+The package must be a folder on disk, not a compressed archive. An inherited entry of `templates` is replaced as a whole when the `read` block of a document or a part names the same contract, and the other inherited entries are kept. Therefore, a mapping entry of a lower block must name both `package` and `path`.
 
 ```yaml
 read:
@@ -213,14 +213,14 @@ documents:
       - file: glossary/fixed-point.yml
 ```
 
-A record is a YAML mapping. Metaplasmos rejects a record without a string `_schema`, and a record whose contract has no entry in `templates`. `convert-file` therefore needs a `--config` file that names the record template.
+A record must be a YAML mapping. A record is rejected when it has no string `_schema`, or when its contract has no entry in `templates`. To convert a record, the command `convert-file` therefore needs a `--config` file that names the record template.
 
-A record template is a Jinja template under the template contract `metaplasmos:record-template@1`, `metaplasmos:record-template@2` or `metaplasmos:record-template@3`. Its first comment holds the name of that contract alone. Metaplasmos rejects a template without that comment, or with another contract in it. The contract `@2` adds the parameters of [Template parameters](#template-parameters), and the contract `@3` adds the wording slots of [Wording slots](#wording-slots) to the parameters. The three contracts share the variable `record` and the four filters. The variable `record` holds the YAML mapping. A template reads each field as `record.<name>`, also a field that names a method of a mapping, such as `items`. Four filters write Markdown:
+A record template is a Jinja template under the template contract `metaplasmos:record-template@1`, `metaplasmos:record-template@2` or `metaplasmos:record-template@3`. Its first comment must hold the name of that contract alone. A template without that comment, or with another contract in it, is rejected. The parameters of [Template parameters](#template-parameters) are added by the contract `@2`, and the wording slots of [Wording slots](#wording-slots) are added to these parameters by the contract `@3`. The variable `record` and the four filters are shared by the three contracts. The variable `record` holds the YAML mapping. Each field is read as `record.<name>`, even when its name is also that of a method of a mapping, such as `items`. Markdown is written by four filters:
 
 | Filter | Input | Result |
 | ------ | ----- | ------ |
 | `escape_markdown` | a string or a number | The value, read as literal text: no character of the value acts as Markdown, TeX or a marked span. |
-| `heading(level)` | a string or a number on one line | The value as a heading of level `level` of the model, from 1, with the number of `#` that [`read.headings.anchor_level`](#readheadings) maps to that level. |
+| `heading(level)` | a string or a number on one line | The value as a heading of level `level` of the model, from 1, with the number of `#` mapped to that level by [`read.headings.anchor_level`](#readheadings). |
 | `shift_headings(n)` | Markdown text | The text with each heading lowered by `n` levels, outside fenced code. |
 | `bullet_list` | a list of strings or numbers | Each item as a list item, with its continuation lines indented. |
 
@@ -233,18 +233,18 @@ A record template is a Jinja template under the template contract `metaplasmos:r
 {{ record.examples | map("escape_markdown") | list | bullet_list }}
 ```
 
-`escape_markdown` replaces the value by a reserved character until the Markdown reader has read the template output. Each filter after `escape_markdown` acts on that character, so only `heading` and `bullet_list` may follow it. Metaplasmos rejects a record or a template that holds a character of the reserved range, U+100000 to U+10FFFD.
+The value passed to the filter `escape_markdown` is replaced by a reserved character until the template output has been read by the Markdown reader. Each filter after `escape_markdown` acts on that character, so only `heading` and `bullet_list` may follow it. A record or a template is rejected when it holds a character of the reserved range, U+100000 to U+10FFFD.
 
-The Markdown reader reads a field without `escape_markdown` as Markdown, so a field that holds Markdown keeps its headings, emphasis and links. Metaplasmos rejects a template that reads a missing field, also inside `{% if %}`. A template tests an optional field with `{% if record.note is defined %}`. `heading` and `shift_headings` reject a heading deeper than six `#`. The template runs in the sandbox of Jinja, and no HTML escaping applies.
+A field without `escape_markdown` is read as Markdown, so a field that holds Markdown keeps its headings, emphasis and links. A template that reads a missing field is rejected, also inside `{% if %}`. To read an optional field, a template can test it first with `{% if record.note is defined %}`. A heading deeper than six `#` is rejected by the filters `heading` and `shift_headings`. The template runs in the sandbox of Jinja, and no HTML escaping applies.
 
 #### Template parameters
 
-A template parameter carries a choice that varies by document, not by record, such as the form of a list. A template under `metaplasmos:record-template@2` declares its parameters in a second comment, right after the contract comment. Under `@3`, the [comment `wording`](#wording-slots) may precede it. The comment `parameters` opens with `parameters:` and maps each name to a declaration with two optional keys:
+A template parameter carries a choice that varies by document, not by record, such as the form of a list. Under the contract `metaplasmos:record-template@2`, the parameters of a template must be declared in a second comment, right after the contract comment. Under `@3`, the [comment `wording`](#wording-slots) may precede it. The comment `parameters` must open with `parameters:`, and maps each name to a declaration with two optional keys:
 
-- `default`, a string, a number or a boolean: the value that the template receives when the spec sets none. The spec must set each parameter that declares no `default`;
-- `choices`, a list of such values: the only values that the parameter admits.
+- `default`, a string, a number or a boolean: the value received by the template when none is set in the spec. Each parameter declared without a `default` must be set in the spec;
+- `choices`, a list of such values: the only values admitted for the parameter.
 
-The spec sets each value in `read.records.parameters.<contract>.<name>`, where `<contract>` is the record contract, as in `templates`. The template reads the value as `parameters.<name>`. A template that omits the second comment declares an empty set of parameters.
+Each value is set in the spec, in `read.records.parameters.<contract>.<name>`, where `<contract>` is the record contract, as in `templates`. In the template, the value is read as `parameters.<name>`. Without the comment `parameters`, the set of parameters is empty.
 
 ```jinja
 {# metaplasmos:record-template@2 #}
@@ -272,33 +272,33 @@ documents:
       - file: glossary/fixed-point.yml
 ```
 
-The values merge name by name from the spec to the document to the part. Hence, the part of this spec reads `form: sentence` and `separator: "; "`. A lower level clears the inherited values of a contract with `example:term@1: null`. The Markdown reader reads a value as Markdown, as it reads a field without `escape_markdown`.
+The values merge name by name from the spec to the document to the part. Hence, the values for the part of this spec are `form: sentence` and `separator: "; "`. The inherited values of a contract can be cleared at a lower level with `example:term@1: null`. A value is read as Markdown, as is a field without `escape_markdown`.
 
-Metaplasmos stops the run before it writes any file when:
+The run stops before any file is written when:
 
-- the spec sets a parameter that the template does not declare; a template `@1` declares no parameter;
-- the spec leaves a required parameter unset;
+- a parameter set in the spec is not declared by the template; a template `@1` declares no parameter;
+- a required parameter is left unset in the spec;
 - a value is a list or a mapping, has another kind than the default, or lies outside `choices`;
 - a value holds a character of the reserved range;
-- `parameters` sets values for a contract without an entry in `templates`, in the `read` block of the spec or of the document;
+- values are set in `parameters` for a contract without an entry in `templates`, in the `read` block of the spec or of the document;
 - the declaration holds a key other than `default` and `choices`, or a default outside its `choices`.
 
-A read of a parameter that the declaration does not list raises an error that names the parameter, also under `default` or `is defined`, once the template runs that read. A declared parameter that the template never reads raises no error.
+When a parameter absent from the declaration is read during the rendering, an error that names the parameter is raised, also under `default` or `is defined`. No error is raised for a declared parameter that is never read by the template.
 
 #### Wording slots
 
-A wording slot holds a fixed text of a record template, such as a heading or the sentence around a list. That text can print in the language of each document. A template under `metaplasmos:record-template@3` must declare each slot read in it, except the two implicit slots described below, in a comment that opens with `wording:`. This comment follows the contract comment, before or after the comment `parameters`, and holds three keys:
+A wording slot holds a fixed text of a record template, such as a heading or the sentence around a list. That text can be printed in the language of each document. A template under `metaplasmos:record-template@3` must declare each slot read in it, except the two implicit slots described below, in a comment that opens with `wording:`. This comment must follow the contract comment, before or after the comment `parameters`. Three keys are available:
 
 - `interface`, required: the name and the version of the set of slots, such as `example-glossary@1`;
 - `language`, required: the language tag of the defaults, such as `en`;
-- `slots`: the declaration of each slot, by slot name. A slot name is a letter followed by letters, digits or `_`.
+- `slots`: the declaration of each slot, by slot name. A slot name must be a letter followed by letters, digits or `_`.
 
 The declaration of a slot holds a required `default` and, for a text slot only, optional `placeholders`. The `default` fixes the kind of the slot:
 
-- a string declares a text slot. Its `placeholders` list the fields of the text, each written `{name}`, as in the `str.format` syntax of Python. The fields of the default must be the placeholders. Each field is a plain name, without an attribute, an index, a conversion or a format specification, and a literal brace is written `{{` or `}}`;
+- a string declares a text slot. Its `placeholders` list the fields of the text, each written `{name}`, as in the `str.format` syntax of Python. The fields of the default must be the placeholders. Each field must be a plain name, without an attribute, an index, a conversion or a format specification, and a literal brace must be written `{{` or `}}`;
 - a mapping of strings declares a table slot. A table slot maps each identifier of a record, such as the kind of an entry, to its word. A word of a table prints as written, braces included.
 
-Every interface under `@3` also holds two implicit slots: `list_separator`, whose default is `", "`, and `range_separator`, whose default is `"–"`. A template can read both without a declaration, and must not declare either.
+Every interface under `@3` also holds two implicit slots: `list_separator`, whose default is `", "`, and `range_separator`, whose default is `"–"`. Both can be read without a declaration, and must not be declared in a template.
 
 A slot is read in one of three forms:
 
@@ -308,7 +308,7 @@ A slot is read in one of three forms:
 | text with placeholders | `{{ wording.see(entries=...) }}` | The text, with the argument of the same name in place of each field. |
 | table | `{{ wording.kinds[entry.kind] }}` | The word of the identifier, or `none` for an identifier absent from the table or not a string. |
 
-`{{ none }}` prints `None`, so a template should give a table read its own fallback, such as `or entry.kind`:
+`{{ none }}` prints `None`, so each read of a table should have its own fallback, such as `or entry.kind`:
 
 ```jinja
 {# metaplasmos:record-template@3 #}
@@ -362,7 +362,7 @@ documents:
       - file: glossary.yml
 ```
 
-The key `language` selects the values of one language. For each slot, the tags are read in turn: the tag of `language`, then that tag without its last subtag, and so on. The search stops at the `language` of the defaults. Under `fr-CA`, the tags are `fr-CA` and `fr`. Tags compare without regard to case. The value of `fr-CA` overrides a text value of `fr`, and overrides a table of `fr` entry by entry. A text slot without a value under any of these tags prints its default, and so does each table entry without a word. These slots and entries are listed in a `UserWarning` at each render of a record, and Python prints an identical warning once by default. No warning is issued when the tags read include the `language` of the defaults, such as `en` under `en-GB`, since the defaults are the values of that language. Without `language`, every slot prints its default, and no warning is issued. The implicit slots print their defaults without a warning. Only the form of a tag is checked, so a tag of that form outside the registry of BCP 47, such as `french`, prints the defaults with a warning.
+The values of one language are selected by the key `language`. For each slot, the tags are read in turn: the tag of `language`, then that tag without its last subtag, and so on. The search stops at the `language` of the defaults. Under `fr-CA`, the tags are `fr-CA` and `fr`. Tags compare without regard to case. The value of `fr-CA` overrides a text value of `fr`, and overrides a table of `fr` entry by entry. A text slot without a value under any of these tags prints its default, and so does each table entry without a word. These slots and entries are listed in a `UserWarning` at each render of a record, and Python prints an identical warning once by default. No warning is issued when the tags read include the `language` of the defaults, such as `en` under `en-GB`, since the defaults are the values of that language. Without `language`, every slot prints its default, and no warning is issued. The implicit slots print their defaults without a warning. Only the form of a tag is checked, so a tag of that form outside the registry of BCP 47, such as `french`, prints the defaults with a warning.
 
 ##### Files of values
 
@@ -378,14 +378,14 @@ values:
     kinds: {noun: nom, verb: verbe}
 ```
 
-The `values` of the settings merge slot by slot, and the entries of a table entry by entry, from the spec to the document to the part. A lower `values_file` replaces the inherited file whole, as an entry of `templates` is replaced. After the merge, the `values` override the values of the file kept by the merge, named by the lowest level that names one. Therefore, a value set by the spec overrides the file of a document. The document can clear that value with `null`, such as `fr: {heading: null}`, so that the value of its file prints. Likewise, `null` can clear one language, such as `fr: null`, or one table entry, such as `kinds: {verb: null}`. A lower level can clear the whole entry of a contract with `example:glossary@1: null`.
+The `values` of the settings merge slot by slot, and the entries of a table entry by entry, from the spec to the document to the part. The inherited file is replaced as a whole by the `values_file` of a lower level, as is an entry of `templates`. After the merge, the `values` override the values of the file kept by the merge, named by the lowest level that names one. Therefore, a value set by the spec overrides the file of a document. That value can be cleared in the document with `null`, such as `fr: {heading: null}`, so that the value from the file of the document is printed. Likewise, one language can be cleared, such as `fr: null`, or one table entry, such as `kinds: {verb: null}`. The whole entry of a contract can be cleared at a lower level with `example:glossary@1: null`.
 
 ##### Errors of the wording
 
-The keys `language` and `read.records.wording` are checked when the settings load. The template of a contract, its loaded files and the values of the contract are checked whenever a record of that contract renders, in every language of `values`, selected or not. Each check stops the run before any file is written. The exit status is 2 when:
+The keys `language` and `read.records.wording` are checked when the settings load. The template of a contract, its loaded files and the values of the contract are checked whenever a record of that contract renders, in every language of `values`, selected or not. When a check fails, the run stops before any file is written. The exit status is 2 when:
 
 - `language`, or a language key of `values`, lacks the form of a language tag, such as `fr-CA`;
-- `wording` sets values for a contract without an entry in `templates`;
+- values are set in `wording` for a contract without an entry in `templates`;
 - the entry of a contract holds a key other than `values`, `values_file` and `interface`, or a `values_file` in neither form of an entry of `templates`;
 - a file loaded by a template is missing;
 - a file of values is missing;
@@ -400,7 +400,7 @@ The exit status is 3 when a file of values belongs to a package that is not inst
 - a word or an identifier of a table value is not a string;
 - a value holds a character of the reserved range;
 - the `interface` of the settings or of the file of values differs from the `interface` of the template;
-- `wording` sets values for a template `@1` or `@2`;
+- values are set in `wording` for a template `@1` or `@2`;
 - a template `@1` or `@2` holds a comment `wording`;
 - a template `@1` or `@2` reads `wording` without assigning it itself;
 - a comment `wording` holds invalid YAML or an unknown key;
@@ -419,13 +419,13 @@ The exit status is 3 when a file of values belongs to a package that is not inst
 - a loaded file declares slots while the main template holds no comment `wording`;
 - a template loads a file by a computed name, such as `{% include record.file %}`.
 
-An output overwrites a record or its record template only under `--force`. `convert-file` applies this check when `--output` names a file.
+A record or its record template can be overwritten by an output only under the option `--force`. For the command `convert-file`, this check applies when a file is named by the option `--output`.
 
 ---
 
 ## LaTeX Writer Settings: `write.latex`
 
-A template of `write.latex` is a Python format string. In a template, `{name}` stands for a field of its writer, and `{{` and `}}` print a brace. A template may omit a field. The settings fail to load when a template holds a field outside the fields of its writer, or when it is not a valid format string. The error names the key and the field, such as `write.latex.footnotes.footnote_template: unknown field {txt}`.
+A template of `write.latex` is a Python format string. In a template, `{name}` stands for a field of its writer, and `{{` and `}}` print a brace. A template may omit a field. The settings fail to load when a template holds a field outside the fields of its writer, or when it is not a valid format string. The key and the field are named in the error, such as `write.latex.footnotes.footnote_template: unknown field {txt}`.
 
 ### `write.latex.headings`
 
@@ -459,7 +459,7 @@ A heading environment takes one of two forms:
 | a name, such as `Abstract: abstract` | `\begin{abstract}`, without an argument |
 | a mapping with `environment` and `title_template` | the environment followed by the template, in which `{title}` stands for the converted heading text |
 
-The mapping form lets one environment print the text of each heading that opens it. In the example below, the heading `Overview` opens `\begin{summarybox}[Overview]`. Without `title_template`, the mapping form opens the environment without an argument, as the name form does.
+With the mapping form, one environment can serve several headings and print the text of each. In the example below, the heading `Overview` opens `\begin{summarybox}[Overview]`. Without `title_template`, the environment is opened without an argument, as with the name form.
 
 ```yaml
 write:
@@ -483,13 +483,13 @@ Controls inline formatting: bold, italic, code, line breaks, math, marked spans,
 | `code_command` | `str` | `"texttt"` | LaTeX command for inline code. |
 | `line_break_command` | `str` | `"newline"` | LaTeX command for hard line breaks. |
 | `inline_math_template` | `str` | `"${content}$"` | Template wrapping inline math. `{content}` and `{text}` stand for the formula; a template without a field precedes it. |
-| `marked_spans` | `map[str, str]` | `{highlight: "\\textbf{{{text}}}"}` | Name of each marked span, as `read.inline.marked_spans` declares it, mapped to its LaTeX template. `{text}` and `{content}` stand for the marked content. A template without a field names a command, and the content is its argument. |
+| `marked_spans` | `map[str, str]` | `{highlight: "\\textbf{{{text}}}"}` | Name of each marked span, as declared in `read.inline.marked_spans`, mapped to its LaTeX template. `{text}` and `{content}` stand for the marked content. A template without a field names a command, and the content is its argument. |
 | `texttt_escape_map` | `map[str, str]` | *(see below)* | Character escape sequences inside `\texttt{}`. |
 | `text_escape_map` | `map[str, str]` | *(see below)* | Character escape sequences of literal text. An empty map leaves literal text unescaped. |
 | `character_normalization` | `list[list[str, str]]` | *(see below)* | Pairs `[source_char, replacement]` applied to literal text and to raw TeX. |
 | `quotation_template` | `str` | ``"``{text}''"`` | Template of a quotation read by `read.inline.straight_quotes`. `{text}` stands for its content. |
 
-When the writer settings give no template to the name of a marked span, the writer writes the content of the span alone.
+When no template is set for the name of a marked span, the content of the span is written alone.
 
 Default `texttt_escape_map` entries:
 
@@ -514,9 +514,9 @@ Default `text_escape_map` entries:
 | `%` | `\%` |
 | `&` | `\&` |
 
-The generator escapes literal text: prose, headings, link texts, table cells and footnotes. The generator leaves raw TeX unchanged. Raw TeX is a command such as `\url{...}` together with its bracket and brace arguments, or one of the escapes `\(`, `\)`, `\[`, `\]`, `\,`, `\;`, `\:` and `\\`. Any other backslash before a punctuation character, such as `\%`, makes the character literal, and the generator escapes every special character of LaTeX in it. A character reference, such as `&#91;` or `&amp;`, also reads as literal text, as in Obsidian. For a character whose escape stays raw TeX, a reference is the only literal form: `&#92;` gives `\textbackslash{}`. The other special characters of LaTeX stay unescaped by default, because prose written for LaTeX uses them in raw commands.
+Literal text, such as prose, headings, link texts, table cells and footnotes, is escaped by the LaTeX writer. Raw TeX is left unchanged. Raw TeX is a command such as `\url{...}` together with its bracket and brace arguments, or one of the escapes `\(`, `\)`, `\[`, `\]`, `\,`, `\;`, `\:` and `\\`. Any other backslash before a punctuation character, such as `\%`, makes the character literal, and a special character of LaTeX is then always escaped. A character reference, such as `&#91;` or `&amp;`, is also read as literal text, as in Obsidian. For a character whose escape stays raw TeX, a reference is the only literal form: `&#92;` gives `\textbackslash{}`. The other special characters of LaTeX stay unescaped by default, because they can belong to raw commands in prose written for LaTeX.
 
-Default `character_normalization` entries normalize typographic Unicode characters (right single quotation mark, en-dash, ligatures) into LaTeX-safe equivalents.
+Typographic Unicode characters (right single quotation mark, en-dash, ligatures) are normalized into LaTeX-safe equivalents by the default entries of `character_normalization`.
 
 ```yaml
 write:
@@ -540,9 +540,9 @@ Controls the lead-ins read by `read.paragraphs.lead_ins`. `{label}` stands for t
 | `terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins without a qualifier, for each terminator as written, or `default_terminator` when the source writes none. A terminator absent from the map takes `lead_in_template`. |
 | `qualified_terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins with a qualifier, for each terminator as written, or `default_terminator` when the source writes none. A terminator absent from the map takes `qualified_lead_in_template`. |
 
-The defaults print the strong label with its terminator, so that reading the lead-ins changes no output by itself. A template that omits `{terminator}` prints the mark of its own text instead, as the macro `\lead` below does.
+With the defaults, the strong label is printed with its terminator, so that reading the lead-ins changes no output by itself. When a template omits `{terminator}`, the only mark printed is the one written in the template itself, as with the macro `\lead` below.
 
-When `read.paragraphs.lead_ins` is on, two settings raise a warning, since they print without an error but not as intended:
+When `read.paragraphs.lead_ins` is on, a warning is raised for two settings, which print without an error but not as intended:
 
 - one template of a pair set while the other keeps its default, or one terminator in only one of the two maps, when `read.paragraphs.lead_in_qualifiers` holds a pattern;
 - a key of either map that is neither in `read.paragraphs.lead_in_terminators` nor `default_terminator`.
@@ -568,9 +568,9 @@ Controls how Markdown links map to LaTeX commands.
 | `external_link_template` | `str` | `"\\href{url}{text}"` | Template for `[text](url)` links. |
 | `url_only_template` | `str` | `"\\url{url}"` | Template for bare-URL links `[url](url)`. |
 | `autolink_template` | `str` | `"\\url{url}"` | Template for autolinks `<url>`. |
-| `internal_ref_template` | `str` | `"\\ref{{{label}}}"` | Template for `[text](#heading)` links, whose label is built as `write.latex.labels` states. |
+| `internal_ref_template` | `str` | `"\\ref{{{label}}}"` | Template for `[text](#heading)` links, whose label is built as described under `write.latex.labels`. |
 
-All templates use `{url}`, `{text}`, or `{label}` as placeholders.
+The placeholders are `{url}` and `{text}` in `external_link_template`, `{url}` in `url_only_template` and `autolink_template`, and `{label}` in `internal_ref_template`.
 
 ```yaml
 write:
@@ -662,7 +662,7 @@ Controls fenced code block rendering.
 | `environment` | `str` | `"lstlisting"` | LaTeX environment wrapping code blocks. |
 | `options_template` | `str \| null` | `null` | Optional template for environment options. `{language}` is replaced with the fence language tag. |
 
-A block in a language of `read.code_blocks.raw_tex_languages` is raw TeX, which no environment wraps.
+A block in a language of `read.code_blocks.raw_tex_languages` is raw TeX, which is wrapped in no environment.
 
 ```yaml
 write:
@@ -762,7 +762,7 @@ Controls the labels written after headings and the labels of internal links.
 | `label_template` | `str` | `"\\label{{{label}}}"` | LaTeX template for labels. |
 | `label_prefix` | `str` | `""` | Text prepended as is to each identifier, separator included, such as `sec-`. |
 
-The reader derives an identifier from each heading, and the writer prepends `label_prefix` to the identifier to form the label. With the settings below, `## Some Section` receives `\label{sec-some-section}`, and `[see](#Some Section)` becomes `\ref{sec-some-section}`.
+An identifier is derived from each heading by the reader. To form the label, the writer prepends `label_prefix` to this identifier. With the settings below, `## Some Section` receives `\label{sec-some-section}`, and `[see](#Some Section)` becomes `\ref{sec-some-section}`.
 
 ```yaml
 write:
@@ -783,7 +783,7 @@ Controls the templates of wiki links, which receive the identifier of the target
 
 ### `write.latex.substitutions`
 
-Lists regular-expression substitutions applied, in order, to the converted LaTeX of each document. Each substitution reads the output of the previous one, so a later pattern can rely on an earlier rewrite. The substitutions cover a convention of the source that no other rule expresses, such as a run-in label or a citation syntax.
+Lists regular-expression substitutions applied, in order, to the converted LaTeX of each document. Each substitution is applied to the output of the previous one, so a later pattern can rely on an earlier rewrite. The substitutions are intended for a convention of the source that is expressed by no other rule, such as a run-in label or a citation syntax.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -798,17 +798,17 @@ write:
         replacement: '\\lead{\1} '
 ```
 
-A document or a part that declares `substitutions` replaces the list that it inherits, since the merge combines maps key by key and replaces lists. An invalid pattern stops the conversion before any file is written.
+When the key `substitutions` is declared in a document or a part, the inherited list is replaced as a whole, unlike a map, which is merged key by key. When a pattern is invalid, the conversion stops before any file is written.
 
 ---
 
 ### `write.<writer>.title_file`
 
-Controls the title file of a part for one writer, in `write.latex.title_file` or `write.markdown.title_file`. A title file holds the first heading of the part, written by the writer of the group. A part writes the title file of a writer under two conditions: the part names a `title_output`, and the writer belongs to the `format` of its document. A spec, a document or a part may set the group. The group of a part overrides that of its document key by key, and the group of a document overrides that of the spec. A settings file of `convert-file` that sets the group stops the conversion with an error.
+Controls the title file of a part for one writer, in `write.latex.title_file` or `write.markdown.title_file`. A title file holds the first heading of the part, written by the writer of the group. The title file of a writer is written for a part under two conditions: the part names a `title_output`, and the writer belongs to the `format` of its document. The group may be set in a spec, a document or a part. The group of a part overrides that of its document key by key, and the group of a document overrides that of the spec. The conversion stops with an error when the group is set in a settings file of the command `convert-file`.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `template` | `str` | none | Template of the title file, in which `{title}` stands for the first heading written by the writer. Other braces are doubled, as Python string formatting requires. |
+| `template` | `str` | none | Template of the title file, in which `{title}` stands for the first heading written by the writer. Other braces must be doubled, as required by Python string formatting. |
 
 ```yaml
 write:
@@ -824,7 +824,7 @@ write:
 
 ### `write.latex.assembly`
 
-Controls the main LaTeX file of each document. The main file inputs the part files into a template. A spec or a document may set the group, and the group of a document overrides that of the spec key by key. When a part or a settings file of `convert-file` sets the group, the conversion stops with an error.
+Controls the main LaTeX file of each document. In this file, the part files are inserted into a template by `\input` statements. The group may be set in a spec or a document, and the group of a document overrides that of the spec key by key. The conversion stops with an error when the group is set in a part or in a settings file of the command `convert-file`.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -835,7 +835,7 @@ Controls the main LaTeX file of each document. The main file inputs the part fil
 | `callout_title_font` | `str` | `"\\sffamily\\bfseries"` | LaTeX font command for callout title text, inserted as `{{callout_title_font}}`. |
 | `callout_body_font` | `str` | `"\\sffamily"` | LaTeX font command for callout body text, inserted as `{{callout_body_font}}`. |
 
-The key `main_output` of a document gives the path of the main file, `main` by default. The LaTeX writer appends `.tex` to that path. The keys `title`, `author` and `date` of a document describe the document, not its LaTeX form, so they stay outside `write`. The template receives them as `{{title}}`, `{{author}}` and `{{date}}`.
+The path of the main file, `main` by default, is given by the key `main_output` of the document. The suffix `.tex` is appended to that path by the LaTeX writer. The keys `title`, `author` and `date` of a document describe the document, not its LaTeX form, so they stay outside `write`. Their values are available in the template as `{{title}}`, `{{author}}` and `{{date}}`.
 
 ```yaml
 write:
@@ -851,20 +851,20 @@ documents:
       - file: notes/intro.md
 ```
 
-Metaplasmos ships a default callouts style file and icons under `metaplasmos/latex/`. The `metaplasmos-callouts.sty` file and the `icons/` folder must be available to LaTeX at compile time (e.g., alongside `main.tex` or on the LaTeX search path).
+A default callouts style file and icons are shipped with Metaplasmos under `metaplasmos/latex/`. The `metaplasmos-callouts.sty` file and the `icons/` folder must be available to LaTeX at compile time (e.g., alongside `main.tex` or on the LaTeX search path).
 
 ---
 
 ### `write.markdown.assembly`
 
-Controls the main Markdown note of each document. The main note embeds the part notes into a template, with one Markdown link `![](PATH)` per part and a blank line between two embeds. A spec or a document may set the group, and the group of a document overrides that of the spec key by key. When a part or a settings file of `convert-file` sets the group, the conversion stops with an error.
+Controls the main Markdown note of each document. In this note, the part notes are embedded into a template, with one Markdown link `![](PATH)` per part and a blank line between two embeds. The group may be set in a spec or a document, and the group of a document overrides that of the spec key by key. The conversion stops with an error when the group is set in a part or in a settings file of the command `convert-file`.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `template` | `str` | none | Path, relative to the spec folder, of a Markdown template that contains the `{{content}}` placeholder. |
 | `template_vars` | `map` | `{}` | Extra key-value pairs available as `{{key}}` placeholders. |
 
-The main note takes the path `main_output` of its document, and the Markdown writer appends `.md` to that path. PATH is the path of the part relative to the main note, in which Metaplasmos writes a space as `%20`. When PATH holds `#`, `^`, `[`, `]` or `|`, the run stops, since no link of Obsidian reaches such a note. The placeholders `{{title}}`, `{{author}}` and `{{date}}` receive the plain text of the keys of the document, or an empty text when a key is absent.
+The path of the main note is given by the key `main_output` of its document, and the suffix `.md` is appended to that path by the Markdown writer. PATH is the path of the part relative to the main note, in which a space is written as `%20`. When PATH holds `#`, `^`, `[`, `]` or `|`, the run stops, since such a note cannot be reached by a link of Obsidian. The placeholders `{{title}}`, `{{author}}` and `{{date}}` are replaced by the plain text of the keys of the document, or by an empty text when a key is absent.
 
 ```yaml
 write:
@@ -884,14 +884,14 @@ documents:
 
 ## Markdown Writer Settings: `write.markdown`
 
-The Markdown writer produces Obsidian Markdown, the dialect of the reader. A document read, written and read again therefore yields the same regions. Each link keeps its syntax: a Markdown link stays a Markdown link, and a wikilink stays a wikilink. A spec build writes Markdown for each document whose `format` names `markdown`. The command `convert-file --to markdown` and the Python API also use the writer.
+The Markdown writer produces Obsidian Markdown, the dialect of the reader. A document read, written and read again therefore yields the same regions. Each link keeps its syntax: a Markdown link stays a Markdown link, and a wikilink stays a wikilink. In a spec build, Markdown is written for each document whose `format` names `markdown`. The writer is also used by the command `convert-file --to markdown` and by the Python API.
 
-The writer escapes a character of literal text only where it could open or close a construct. A character of an inline construct, such as `*`, `#` or a character of a marker of `inline.marked_spans`, takes an escape at any place. A list marker, the number of an ordered item and a setext underline take an escape at the start of a line. The literal `\`, `[` and `]` take the references `&#92;`, `&#91;` and `&#93;`, since their escapes stay raw TeX. Punctuation of prose, such as `.`, `,`, `:` or `(`, stays as is, except a `(` that opens the literal text, written `&#40;`.
+A character of literal text is escaped only where it could open or close a construct. A character of an inline construct, such as `*`, `#` or a character of a marker of `inline.marked_spans`, takes an escape at any place. A list marker, the number of an ordered item and a setext underline take an escape at the start of a line. The literal `\`, `[` and `]` take the references `&#92;`, `&#91;` and `&#93;`, since their escapes stay raw TeX. Punctuation of prose, such as `.`, `,`, `:` or `(`, stays as is, except a `(` that opens the literal text, written `&#40;`.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
 | `headings.anchor_level` | `int` | `1` | Number of `#` written for level 1 of the model; set it to `read.headings.anchor_level` to write the source levels back. |
-| `inline.marked_spans` | `map[str, str]` | `{highlight: "=="}` | Marker written around each marked span, by the name that `read.inline.marked_spans` gives it. |
+| `inline.marked_spans` | `map[str, str]` | `{highlight: "=="}` | Marker written around each marked span, by the name given to it in `read.inline.marked_spans`. |
 | `code_blocks.raw_tex_language` | `str` | `"latex"` | Fence language of a raw TeX block, one of `read.code_blocks.raw_tex_languages`. |
 
 ```yaml

@@ -265,7 +265,7 @@ Inline math is preserved and not altered by inline formatting:
 Inline math $a_b + c$ stays as-is.
 ```
 
-Marked spans are declared by name in the reader settings, and each name receives a template in the writer settings (the default declares `==...==` as `highlight`):
+Marked spans are declared by name in the reader settings, and each name receives a template in the writer settings (by default, `==...==` is declared as `highlight`):
 
 ```yaml
 read:
@@ -374,4 +374,4 @@ If an image is missing, a warning is emitted at conversion time.
 
 ## 20. Spec Validation Errors
 
-Missing required fields cause a `SpecValidationError` with details.
+When a required field is missing, a `SpecValidationError` that names this field is raised.
