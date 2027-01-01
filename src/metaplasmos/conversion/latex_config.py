@@ -7,11 +7,12 @@ change how the source is read live in :mod:`metaplasmos.conversion.read_config`.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 import re
 import string
-from typing import Any, Mapping
+from typing import Any, Mapping, Protocol, runtime_checkable
 import warnings
 
 from ._settings import (
@@ -30,6 +31,19 @@ from .constants import (
     DEFAULT_TEXT_ESCAPE_MAP,
     DEFAULT_TEXTTT_ESCAPE_MAP,
 )
+
+
+TemplateEntry = tuple[str, "str | None", tuple[str, ...]]
+"""Key of a template within its group, the template or ``None``, and the fields it may hold."""
+
+
+@runtime_checkable
+class _TemplateGroup(Protocol):
+    """Group of ``write.latex`` that declares its templates and the fields of each."""
+
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield each template of the group."""
+        ...
 
 
 def _normalize_link_template(template: str) -> str:
@@ -105,6 +119,11 @@ class HeadingConfig:
         """Return the environment mapped to a heading text, or ``None`` for a plain heading."""
         return self.environments.get(title)
 
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the title template of each environment, which receives ``{title}``."""
+        for title, environment in self.environments.items():
+            yield f"environments.{title}.title_template", environment.title_template, ("title",)
+
 
 @dataclass(frozen=True)
 class InlineConfig:
@@ -127,6 +146,17 @@ class InlineConfig:
     character_normalization: tuple[tuple[str, str], ...] = DEFAULT_CHARACTER_NORMALIZATION
     quotation_template: str = "``{text}''"
 
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the templates of inline math, of each marked span and of quotations.
+
+        The writer passes the same text as ``{content}`` and ``{text}`` to inline math and to a
+        marked span; a marked span without a field names a command.
+        """
+        yield "inline_math_template", self.inline_math_template, ("content", "text")
+        for name, template in self.marked_spans.items():
+            yield f"marked_spans.{name}", template, ("content", "text")
+        yield "quotation_template", self.quotation_template, ("text",)
+
 
 @dataclass(frozen=True)
 class ParagraphConfig:
@@ -138,12 +168,6 @@ class ParagraphConfig:
     changes no output by itself. ``terminator_templates`` and ``qualified_terminator_templates``
     map a terminator, as written or ``default_terminator``, to the template of its lead-ins; a
     terminator absent from them takes ``lead_in_template`` or ``qualified_lead_in_template``.
-
-    Raises
-    ------
-    ValueError
-        If a template holds a field other than ``{label}``, ``{terminator}`` and, in a qualified
-        template, ``{qualifier}``, or is not a valid template.
     """
 
     lead_in_template: str = "\\textbf{{{label}{terminator}}} "
@@ -152,15 +176,16 @@ class ParagraphConfig:
     terminator_templates: Mapping[str, str] = field(default_factory=dict)
     qualified_terminator_templates: Mapping[str, str] = field(default_factory=dict)
 
-    def __post_init__(self) -> None:
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the lead-in templates; a qualified template also receives ``{qualifier}``."""
         plain = ("label", "terminator")
         qualified = ("label", "qualifier", "terminator")
-        _check_fields("lead_in_template", self.lead_in_template, plain)
-        _check_fields("qualified_lead_in_template", self.qualified_lead_in_template, qualified)
+        yield "lead_in_template", self.lead_in_template, plain
+        yield "qualified_lead_in_template", self.qualified_lead_in_template, qualified
         for terminator, template in self.terminator_templates.items():
-            _check_fields(f"terminator_templates.{terminator}", template, plain)
+            yield f"terminator_templates.{terminator}", template, plain
         for terminator, template in self.qualified_terminator_templates.items():
-            _check_fields(f"qualified_terminator_templates.{terminator}", template, qualified)
+            yield f"qualified_terminator_templates.{terminator}", template, qualified
 
     def template_for(self, terminator: str, qualified: bool) -> str:
         """Return the template of a lead-in from its terminator, as written or the default."""
@@ -171,13 +196,12 @@ class ParagraphConfig:
         return self.terminator_templates.get(terminator, self.lead_in_template)
 
 
-def _check_fields(key: str, template: str, allowed: tuple[str, ...]) -> None:
-    """Reject a template of ``write.latex.paragraphs`` that holds a field outside ``allowed``.
+def _check_fields(context: str, template: str, allowed: tuple[str, ...]) -> None:
+    """Reject a template that holds a field outside ``allowed``; ``context`` is its full key.
 
-    A field outside the allowed names would otherwise raise a bare ``KeyError`` when the writer
-    prints the first lead-in, and only in a document that holds one.
+    A field outside the fields that the writer passes would otherwise raise a bare ``KeyError``
+    when the writer prints the first node of its kind, and only in a document that holds one.
     """
-    context = f"write.latex.paragraphs.{key}"
     try:
         names = [name for _, name, _, _ in string.Formatter().parse(template) if name is not None]
     except ValueError as error:
@@ -198,6 +222,13 @@ class LinkConfig:
     url_only_template: str = r"\url{{{url}}}"
     autolink_template: str = r"\url{{{url}}}"
     internal_ref_template: str = r"\ref{{{label}}}"
+
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the link templates: ``{url}`` and ``{text}``, ``{url}``, or ``{label}``."""
+        yield "external_link_template", self.external_link_template, ("url", "text")
+        yield "url_only_template", self.url_only_template, ("url",)
+        yield "autolink_template", self.autolink_template, ("url",)
+        yield "internal_ref_template", self.internal_ref_template, ("label",)
 
     def format_external(self, url: str, text: str) -> str:
         """Render a link to a URL under a link text."""
@@ -226,6 +257,10 @@ class CrossReferenceConfig:
 
     template: str = r"\ref{{{label}}}"
 
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the template, which receives ``{label}``."""
+        yield "template", self.template, ("label",)
+
     def format(self, label: str) -> str:
         """Render one full target label, including its prefix."""
         template = _normalize_link_template(self.template)
@@ -240,6 +275,11 @@ class CitationConfig:
     cite_with_locator_template: str = r"\cite[{locator}]{{{keys}}}"
     separator: str = ","
     multi_cite_separator: str = " "
+
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the citation templates: ``{keys}``, and ``{locator}`` with a locator."""
+        yield "cite_template", self.cite_template, ("keys",)
+        yield "cite_with_locator_template", self.cite_with_locator_template, ("keys", "locator")
 
     def format_citation(self, keys: list[str]) -> str:
         """Render one citation of several keys, joined by the separator."""
@@ -258,6 +298,10 @@ class FootnoteConfig:
 
     footnote_template: str = r"\footnote{{{text}}}"
 
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the footnote template, which receives ``{text}``."""
+        yield "footnote_template", self.footnote_template, ("text",)
+
     def format_footnote(self, text: str) -> str:
         """Render the text of a footnote at the place of its reference."""
         template = _normalize_link_template(self.footnote_template)
@@ -275,6 +319,17 @@ class ImageConfig:
     block_template: str = DEFAULT_IMAGE_BLOCK_TEMPLATE
     base_dir: str | None = None
     validate_paths: bool = False
+
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the block template, with the fields that :meth:`format_block` passes."""
+        yield "block_template", self.block_template, (
+            "include_command",
+            "width",
+            "unit",
+            "path_prefix",
+            "source",
+            "path_suffix",
+        )
 
     def format_block(self, source_path: str, width_px: int) -> str:
         """Render an image, and warn if the paths are validated and the file does not exist.
@@ -325,6 +380,10 @@ class CodeBlockConfig:
     environment: str = "lstlisting"
     options_template: str | None = None
 
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the options template, which receives ``{language}``."""
+        yield "options_template", self.options_template, ("language",)
+
     def begin(self, language: str | None) -> str:
         """Open the environment of a code block, with the options that the language fills."""
         if not self.options_template:
@@ -358,6 +417,11 @@ class CalloutConfig:
     default_environment_template: str = DEFAULT_CALLOUT_ENV_TEMPLATE
     title_template: str | None = "[{title}]"
     type_normalization: str = "lower"
+
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the environment template, with ``{type}``, and the title template."""
+        yield "default_environment_template", self.default_environment_template, ("type",)
+        yield "title_template", self.title_template, ("title",)
 
     def normalize_type(self, callout_type: str) -> str:
         """Change the case of a callout type as the configuration requires."""
@@ -405,6 +469,10 @@ class MathConfig:
     block_style: str = "dollars"
     label_template: str = r"\label{{{label}}}"
 
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the label template, which receives ``{label}``."""
+        yield "label_template", self.label_template, ("label",)
+
     def format_block(self, content: str, label: str | None = None) -> str:
         """Render a display equation, in a numbered environment if it has a label."""
         if label is not None:
@@ -427,6 +495,10 @@ class LabelConfig:
     label_template: str = r"\label{{{label}}}"
     label_prefix: str = ""
 
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the label template, which receives ``{label}``."""
+        yield "label_template", self.label_template, ("label",)
+
     def label(self, identifier: str) -> str:
         """Return the label of an identifier."""
         return f"{self.label_prefix}{identifier}"
@@ -438,6 +510,11 @@ class WikiLinkConfig:
 
     link_template: str = r"\ref{{{label}}}"
     alias_template: str = r"\ref{{{label}}}"
+
+    def templates(self) -> Iterator[TemplateEntry]:
+        """Yield the link and alias templates, which receive ``{label}``."""
+        yield "link_template", self.link_template, ("label",)
+        yield "alias_template", self.alias_template, ("label",)
 
     def format_link(self, label: str) -> str:
         """Render a wiki link without an alias."""
@@ -458,7 +535,14 @@ class Substitution:
 
 @dataclass(frozen=True)
 class LaTeXConfig:
-    """Settings of the LaTeX writer, one group per kind of node, and the final substitutions."""
+    """Settings of the LaTeX writer, one group per kind of node, and the final substitutions.
+
+    Raises
+    ------
+    ValueError
+        If a template holds a field that its writer does not pass, or is not a valid template.
+        The error names the key, such as ``write.latex.footnotes.footnote_template``.
+    """
 
     headings: HeadingConfig = field(default_factory=HeadingConfig)
     inline: InlineConfig = field(default_factory=InlineConfig)
@@ -479,6 +563,15 @@ class LaTeXConfig:
     wiki_links: WikiLinkConfig = field(default_factory=WikiLinkConfig)
     substitutions: tuple[Substitution, ...] = ()
 
+    def __post_init__(self) -> None:
+        for item in fields(self):
+            group = getattr(self, item.name)
+            if not isinstance(group, _TemplateGroup):
+                continue
+            for key, template, allowed in group.templates():
+                if template is not None:
+                    _check_fields(f"write.latex.{item.name}.{key}", template, allowed)
+
     @classmethod
     def from_dict(cls, data: Mapping[str, Any] | None, context: str = "write.latex") -> LaTeXConfig:
         """Read the block ``write.latex``, where an absent key keeps its default.
@@ -486,7 +579,8 @@ class LaTeXConfig:
         Raises
         ------
         ValueError
-            If the block holds an unknown key or an invalid substitution pattern.
+            If the block holds an unknown key, an invalid substitution pattern, or a template
+            with a field that its writer does not pass.
         TypeError
             If a value has the wrong type.
         """

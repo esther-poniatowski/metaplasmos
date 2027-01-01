@@ -288,6 +288,8 @@ An output overwrites a record or its record template only under `--force`. `conv
 
 ## LaTeX Writer Settings: `write.latex`
 
+A template of `write.latex` is a Python format string. In a template, `{name}` stands for a field of its writer, and `{{` and `}}` print a brace. A template may omit a field. The settings fail to load when a template holds a field outside the fields of its writer, or when it is not a valid format string. The error names the key and the field, such as `write.latex.footnotes.footnote_template: unknown field {txt}`.
+
 ### `write.latex.headings`
 
 Controls the sectioning commands of the heading levels and the environments that replace headings.
@@ -343,8 +345,8 @@ Controls inline formatting: bold, italic, code, line breaks, math, marked spans,
 | `italic_command` | `str` | `"textit"` | LaTeX command for italic text. |
 | `code_command` | `str` | `"texttt"` | LaTeX command for inline code. |
 | `line_break_command` | `str` | `"newline"` | LaTeX command for hard line breaks. |
-| `inline_math_template` | `str` | `"${content}$"` | Template wrapping inline math. |
-| `marked_spans` | `map[str, str]` | `{highlight: "\\textbf{{{text}}}"}` | Name of each marked span, as `read.inline.marked_spans` declares it, mapped to its LaTeX template. `{text}` stands for the marked content. |
+| `inline_math_template` | `str` | `"${content}$"` | Template wrapping inline math. `{content}` and `{text}` stand for the formula; a template without a field precedes it. |
+| `marked_spans` | `map[str, str]` | `{highlight: "\\textbf{{{text}}}"}` | Name of each marked span, as `read.inline.marked_spans` declares it, mapped to its LaTeX template. `{text}` and `{content}` stand for the marked content. A template without a field names a command, and the content is its argument. |
 | `texttt_escape_map` | `map[str, str]` | *(see below)* | Character escape sequences inside `\texttt{}`. |
 | `text_escape_map` | `map[str, str]` | *(see below)* | Character escape sequences of literal text. An empty map leaves literal text unescaped. |
 | `character_normalization` | `list[list[str, str]]` | *(see below)* | Pairs `[source_char, replacement]` applied to literal text and to raw TeX. |
@@ -403,7 +405,7 @@ Controls the lead-ins read by `read.paragraphs.lead_ins`. `{label}` stands for t
 
 The defaults print the strong label with its terminator, so that reading the lead-ins changes no output by itself. A template that omits `{terminator}` prints the mark of its own text instead, as the macro `\lead` below does.
 
-A template with a field other than its fields stops the reading of the settings, with the key and the field named. When `read.paragraphs.lead_ins` is on, two settings raise a warning, since they print without an error but not as intended:
+When `read.paragraphs.lead_ins` is on, two settings raise a warning, since they print without an error but not as intended:
 
 - one template of a pair set while the other keeps its default, or one terminator in only one of the two maps, when `read.paragraphs.lead_in_qualifiers` holds a pattern;
 - a key of either map that is neither in `read.paragraphs.lead_in_terminators` nor `default_terminator`.

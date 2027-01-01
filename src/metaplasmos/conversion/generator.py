@@ -276,10 +276,8 @@ class LaTeXGenerator(NodeVisitor[str]):
         if node.display:
             return self._config.math.format_block(node.content)
         template = self._config.inline.inline_math_template
-        if "{content}" in template:
-            return template.format(content=node.content)
-        if "{text}" in template:
-            return template.format(text=node.content)
+        if "{content}" in template or "{text}" in template:
+            return template.format(content=node.content, text=node.content)
         return f"{template}{node.content}"
 
     def visit_line_break(self, node: LineBreak) -> str:
