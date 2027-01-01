@@ -17,6 +17,14 @@ Coercer = Callable[[Any, str], Any]
 """Function that reads the value of one key, given the dotted name of the key for errors."""
 
 
+class SettingsTypeError(TypeError, ValueError):
+    """Raised when a settings value has the wrong type, such as a number for a mapping.
+
+    The class derives from ``ValueError`` as well, so that the commands report it as a
+    configuration error, with status 2 and no traceback.
+    """
+
+
 def deep_merge(
     base: Mapping[str, Any],
     override: Mapping[str, Any],
@@ -81,7 +89,7 @@ def ensure_mapping(value: Any, context: str) -> Mapping[str, Any]:
     if value is None:
         return {}
     if not isinstance(value, Mapping):
-        raise TypeError(f"{context} must be a mapping")
+        raise SettingsTypeError(f"{context} must be a mapping")
     return value
 
 
@@ -101,7 +109,7 @@ def ensure_known_keys(data: Mapping[str, Any], *, allowed: set[str], context: st
 def as_str(value: Any, context: str) -> str:
     """Read a string."""
     if not isinstance(value, (str, int, float)) or isinstance(value, bool):
-        raise TypeError(f"{context} must be a string")
+        raise SettingsTypeError(f"{context} must be a string")
     return str(value)
 
 
@@ -113,14 +121,14 @@ def as_optional_str(value: Any, context: str) -> str | None:
 def as_bool(value: Any, context: str) -> bool:
     """Read a boolean."""
     if not isinstance(value, bool):
-        raise TypeError(f"{context} must be true or false")
+        raise SettingsTypeError(f"{context} must be true or false")
     return value
 
 
 def as_int(value: Any, context: str) -> int:
     """Read an integer."""
     if not isinstance(value, int) or isinstance(value, bool):
-        raise TypeError(f"{context} must be an integer")
+        raise SettingsTypeError(f"{context} must be an integer")
     return value
 
 
@@ -129,7 +137,7 @@ def as_str_tuple(value: Any, context: str) -> tuple[str, ...]:
     if value is None:
         return ()
     if not isinstance(value, (list, tuple)) or not all(isinstance(item, str) for item in value):
-        raise TypeError(f"{context} must be a list of strings")
+        raise SettingsTypeError(f"{context} must be a list of strings")
     return tuple(value)
 
 

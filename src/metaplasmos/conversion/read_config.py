@@ -13,7 +13,14 @@ from dataclasses import dataclass, field, fields
 import re
 from typing import Any, Mapping
 
-from ._settings import as_str, build_group, ensure_known_keys, ensure_mapping, group_to_dict
+from ._settings import (
+    SettingsTypeError,
+    as_str,
+    build_group,
+    ensure_known_keys,
+    ensure_mapping,
+    group_to_dict,
+)
 
 
 @dataclass(frozen=True)
@@ -170,7 +177,7 @@ class TemplateSource:
         if isinstance(value, str):
             return cls(path=value)
         if not isinstance(value, Mapping):
-            raise TypeError(f"{context} must be a path or a mapping {{package, path}}")
+            raise SettingsTypeError(f"{context} must be a path or a mapping {{package, path}}")
         mapping = value
         ensure_known_keys(mapping, allowed={"package", "path"}, context=context)
         if "package" not in mapping or "path" not in mapping:
@@ -219,7 +226,7 @@ def _as_parameters(value: Any, context: str) -> dict[str, dict[str, Scalar]]:
 def _as_scalar(value: Any, context: str) -> Scalar:
     """Read a string, a number or a boolean."""
     if not isinstance(value, (str, int, float, bool)):
-        raise TypeError(f"{context} must be a string, a number or a boolean")
+        raise SettingsTypeError(f"{context} must be a string, a number or a boolean")
     return value
 
 

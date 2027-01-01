@@ -199,3 +199,25 @@ def test_cli_invalid_spec_is_a_usage_error(tmp_path):
     result = runner.invoke(app, ["convert", "--spec", str(spec)])
     assert result.exit_code == 2
     assert "metaplasmos: error:" in result.stderr
+
+
+def test_cli_settings_value_of_the_wrong_type_is_a_usage_error(tmp_path):
+    """
+    Test that a settings value of the wrong type stops with status 2 and a message, not a
+    traceback, in both conversion commands.
+    """
+    source = tmp_path / "notes.md"
+    source.write_text("# Notes\n", encoding="utf-8")
+    config = tmp_path / "settings.yml"
+    config.write_text("read:\n  headings: 3\n", encoding="utf-8")
+    result = runner.invoke(app, ["convert-file", str(source), "--config", str(config)])
+    assert result.exit_code == 2
+    assert "read.headings must be a mapping" in result.stderr
+    spec = tmp_path / "metaplasmos.yml"
+    spec.write_text(
+        "read:\n  headings: 3\ndocuments: [{parts: [{file: notes.md, output: notes}]}]\n",
+        encoding="utf-8",
+    )
+    result = runner.invoke(app, ["convert", "--spec", str(spec)])
+    assert result.exit_code == 2
+    assert "must be a mapping" in result.stderr

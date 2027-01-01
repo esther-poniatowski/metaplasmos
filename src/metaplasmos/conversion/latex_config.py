@@ -16,6 +16,7 @@ from typing import Any, Mapping, Protocol, runtime_checkable
 import warnings
 
 from ._settings import (
+    SettingsTypeError,
     as_str,
     build_group,
     ensure_known_keys,
@@ -645,7 +646,7 @@ def _as_environments(value: Any, context: str) -> dict[str, HeadingEnvironment]:
             environments[str(title)] = HeadingEnvironment(entry)
             continue
         if not isinstance(entry, Mapping):
-            raise TypeError(f"Expected a string or a mapping for {entry_context}")
+            raise SettingsTypeError(f"Expected a string or a mapping for {entry_context}")
         ensure_known_keys(
             entry, allowed={item.name for item in fields(HeadingEnvironment)}, context=entry_context
         )
@@ -653,7 +654,9 @@ def _as_environments(value: Any, context: str) -> dict[str, HeadingEnvironment]:
             raise ValueError(f"{entry_context} requires a nonempty 'environment'")
         template = entry.get("title_template")
         if template is not None and not isinstance(template, str):
-            raise TypeError(f"Expected a string or null for {entry_context}.title_template")
+            raise SettingsTypeError(
+                f"Expected a string or null for {entry_context}.title_template"
+            )
         environments[str(title)] = HeadingEnvironment(entry["environment"], template)
     return environments
 
@@ -661,11 +664,11 @@ def _as_environments(value: Any, context: str) -> dict[str, HeadingEnvironment]:
 def _as_pairs(value: Any, context: str) -> tuple[tuple[str, str], ...]:
     """Read the pairs ``[source, replacement]`` of the character normalization."""
     if not isinstance(value, (list, tuple)):
-        raise TypeError(f"{context} must be a list of pairs")
+        raise SettingsTypeError(f"{context} must be a list of pairs")
     pairs = []
     for index, pair in enumerate(value):
         if not isinstance(pair, (list, tuple)) or len(pair) != 2:
-            raise TypeError(f"{context}[{index}] must be a pair of strings")
+            raise SettingsTypeError(f"{context}[{index}] must be a pair of strings")
         pairs.append((as_str(pair[0], context), as_str(pair[1], context)))
     return tuple(pairs)
 

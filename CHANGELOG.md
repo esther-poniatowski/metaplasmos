@@ -67,6 +67,7 @@ The command line follows the workspace [command-line conventions](https://github
 - `InlineTransformer`, and the `inline_transformer` argument of `LaTeXGenerator`. The inline parser and the generator replace them.
 
 ### Fixed
+- A settings value of the wrong type, such as a number for the group `read.headings`, stops `convert` and `convert-file` with status 2 and a message that names the key, as an invalid configuration does. It ended the command in a traceback with status 1. The type errors of the settings raise `SettingsTypeError`, which derives from both `TypeError` and `ValueError`.
 - A mapping entry of `read.records.templates` in the `read` block of a document or a part replaces the inherited entry whole, as the configuration guide states. The entry was merged key by key, so an entry that named only `path` kept the `package` of the inherited entry and read the template from that package; such an entry is now rejected.
 - An exception raised while a record template renders, such as a `KeyError` from `str.format`, a division by zero or a recursive macro, stops the run with a `RecordError` that names the record and the template. Such an exception ended the run in a traceback without these names.
 
