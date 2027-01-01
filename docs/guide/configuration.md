@@ -80,15 +80,23 @@ Controls the lead-in of a paragraph: strong emphasis that opens the paragraph, s
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `lead_ins` | `bool` | `false` | Read strong emphasis that opens a paragraph as its lead-in. A final period, inside or after the emphasis, belongs to the lead-in. |
+| `lead_ins` | `bool` | `false` | Read strong emphasis that opens a paragraph as its lead-in. |
+| `lead_in_terminators` | `list[str]` | `["."]` | Marks that end the label of a lead-in, inside the emphasis, after it, or after its qualifier. The lead-in keeps its terminator as written. |
 | `lead_in_qualifiers` | `list[str]` | `[]` | Regular expressions of a qualifier written in parentheses after a lead-in, such as `draft` in `**Method** (draft).`. Each pattern matches the whole text between the parentheses, and its first group, if any, is the qualifier. |
 
-The LaTeX writer writes a lead-in with the templates of `write.latex.paragraphs`. The reader leaves a text in parentheses as text when no pattern matches it.
+Three forms of strong emphasis stay strong emphasis, as written:
+
+- a label that ends with a mark of `.:;?!` absent from `lead_in_terminators`, such as `**Scope:**` or `**Scope**:` under the default;
+- a label without a mark followed by text on the same line, such as `**Do not** heat the sample.`;
+- a label followed by a text in parentheses that no pattern of `lead_in_qualifiers` matches, without a terminator.
+
+A label without a mark is a lead-in when the line ends after it, as in `**Warning**` alone on its line, or when a qualifier follows it. The LaTeX writer writes a lead-in with the templates of `write.latex.paragraphs`, and the Markdown writer writes its terminator as read.
 
 ```yaml
 read:
   paragraphs:
     lead_ins: true
+    lead_in_terminators: [".", ":"]
     lead_in_qualifiers: ["(draft|final)(?: version)?"]
 ```
 
@@ -383,14 +391,22 @@ write:
 
 ### `write.latex.paragraphs`
 
-Controls the lead-ins read by `read.paragraphs.lead_ins`. `{label}` stands for the label, without its final period, and `{qualifier}` for its qualifier.
+Controls the lead-ins read by `read.paragraphs.lead_ins`. `{label}` stands for the label, without its terminator, `{qualifier}` for its qualifier, and `{terminator}` for the terminator as written, or `default_terminator` when the source writes none.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `lead_in_template` | `str` | `"\\textbf{{{label}.}} "` | Template of a lead-in without a qualifier. |
-| `qualified_lead_in_template` | `str` | `"\\textbf{{{label}.}} ({qualifier}) "` | Template of a lead-in with a qualifier. |
+| `lead_in_template` | `str` | `"\\textbf{{{label}{terminator}}} "` | Template of a lead-in without a qualifier, with the fields `{label}` and `{terminator}`. |
+| `qualified_lead_in_template` | `str` | `"\\textbf{{{label}{terminator}}} ({qualifier}) "` | Template of a lead-in with a qualifier, with the fields `{label}`, `{qualifier}` and `{terminator}`. |
+| `default_terminator` | `str` | `"."` | Terminator of a lead-in written without one, in LaTeX. |
+| `terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins without a qualifier, for each terminator as printed. A terminator absent from the map takes `lead_in_template`. |
+| `qualified_terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins with a qualifier, for each terminator as printed. A terminator absent from the map takes `qualified_lead_in_template`. |
 
-The defaults keep the strong label with one final period, so that reading the lead-ins changes no output by itself.
+The defaults print the strong label with its terminator, so that reading the lead-ins changes no output by itself. A template that omits `{terminator}` prints the mark of its own text instead, as the macro `\lead` below does.
+
+A template with a field other than its fields stops the reading of the settings, with the key and the field named. When `read.paragraphs.lead_ins` is on, two settings raise a warning, since they print without an error but not as intended:
+
+- one template of a pair set while the other keeps its default, or one terminator in only one of the two maps, when `read.paragraphs.lead_in_qualifiers` holds a pattern;
+- a key of either map that is neither in `read.paragraphs.lead_in_terminators` nor `default_terminator`.
 
 ```yaml
 write:
@@ -398,6 +414,10 @@ write:
     paragraphs:
       lead_in_template: "\\lead{{{label}}} "
       qualified_lead_in_template: "\\lead[{qualifier}]{{{label}}} "
+      terminator_templates:
+        ":": "\\field{{{label}}} "
+      qualified_terminator_templates:
+        ":": "\\field[{qualifier}]{{{label}}} "
 ```
 
 ### `write.latex.links`

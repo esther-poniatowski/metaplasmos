@@ -206,16 +206,20 @@ class LeadIn(Node):
     Parameters
     ----------
     children : list[Inline]
-        Content of the label, without its final period.
+        Content of the label, without its terminator.
     qualifier : str | None
         Qualifier written in parentheses after the label, as its pattern selects it.
     qualifier_text : str | None
         Whole text between the parentheses, as written.
+    terminator : str
+        Mark that ends the label as written, such as ``.`` or ``:``; empty when the source
+        writes none. The writers decide the printed mark.
     """
 
     children: list[Inline] = field(default_factory=list)
     qualifier: str | None = None
     qualifier_text: str | None = None
+    terminator: str = ""
 
     def accept(self, visitor: NodeVisitor[T]) -> T:
         return visitor.visit_lead_in(self)

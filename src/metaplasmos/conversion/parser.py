@@ -12,6 +12,7 @@ each block from the regions of Merismos that lie in its lines.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 import re
 from typing import Sequence
 
@@ -29,6 +30,7 @@ from .nodes import (
     HorizontalRule,
     Image,
     Inline,
+    LineBreak,
     List,
     ListItem,
     MathBlock,
@@ -265,7 +267,10 @@ class MarkdownParser:
             consumed = self._paragraph_length(lines, i, ctx)
             children = ctx.read_inline(lines[i : i + consumed])
             if ctx.settings.paragraphs.lead_ins:
-                children = _read_lead_in(children, ctx.settings.paragraphs.lead_in_qualifiers)
+                paragraphs = ctx.settings.paragraphs
+                children = _read_lead_in(
+                    children, paragraphs.lead_in_terminators, paragraphs.lead_in_qualifiers
+                )
             nodes.append(Paragraph(children=children))
             i += consumed
         return nodes
@@ -514,42 +519,91 @@ class MarkdownParser:
         return alignments
 
 
-def _read_lead_in(children: list[Inline], qualifiers: Sequence[str]) -> list[Inline]:
+def _read_lead_in(
+    children: list[Inline], terminators: Sequence[str], qualifiers: Sequence[str]
+) -> list[Inline]:
     """Read strong emphasis that opens a paragraph as the lead-in of the paragraph.
 
-    A final period of the label, inside or after the emphasis, belongs to the lead-in, as do
-    the spaces after it and a qualifier in parentheses that one of the patterns matches.
+    The label ends with one of the terminators, inside the emphasis, after it, or after a
+    qualifier in parentheses that one of the patterns matches; the node keeps the terminator as
+    written. A label that ends with another mark of :data:`LABEL_MARKS`, inside or after the
+    emphasis, is not a lead-in. A label without a terminator is a lead-in only when the line ends
+    after the emphasis or a qualifier follows it, so that strong emphasis opening a sentence,
+    such as ``**Do not** heat``, stays strong emphasis.
 
     Examples
     --------
-    >>> _read_lead_in([Strong([Text("Method.")]), Text(" We measure.")], [])
-    [LeadIn(children=[Text(text='Method', literal=False)], qualifier=None, qualifier_text=None), Text(text='We measure.', literal=False)]
+    >>> _read_lead_in([Strong([Text("Method.")]), Text(" We measure.")], ["."], [])
+    [LeadIn(children=[Text(text='Method', literal=False)], qualifier=None, qualifier_text=None, terminator='.'), Text(text='We measure.', literal=False)]
+    >>> _read_lead_in([Strong([Text("Scope:")]), Text(" Two sites.")], ["."], [])
+    [Strong(children=[Text(text='Scope:', literal=False)]), Text(text=' Two sites.', literal=False)]
     """
     if not children or not isinstance(children[0], Strong):
         return children
     label = list(children[0].children)
-    if label and isinstance(label[-1], Text) and label[-1].text.endswith("."):
-        trimmed = label[-1].text[:-1]
-        label[-1:] = [Text(trimmed)] if trimmed else []
+    terminator = ""
+    if label and isinstance(label[-1], Text):
+        ending = label[-1].text
+        terminator = _terminator_at_end(ending, terminators)
+        if terminator:
+            trimmed = ending[: -len(terminator)]
+            label[-1:] = [Text(trimmed)] if trimmed else []
+        elif ending[-1:] and ending[-1] in LABEL_MARKS:
+            return children
     if not label:
         return children
     rest = list(children[1:])
     qualifier = qualifier_text = None
+    line_ends = not rest or isinstance(rest[0], LineBreak)
     if rest and isinstance(rest[0], Text):
         text = rest[0].text
-        match = _LEAD_IN_QUALIFIED.match(text)
-        selected = match and _qualifier(match.group("text"), qualifiers)
+        line_ends = text.lstrip(" \t")[:1] in ("", "\n")
+        qualified, end = _lead_in_patterns(tuple(terminators))
+        match = qualified.match(text)
+        selected = _qualifier(match.group("text"), qualifiers) if match else None
         if match and selected is not None:
             qualifier, qualifier_text = selected, match.group("text")
+            terminator = terminator or match.group("before") or match.group("after") or ""
+            consumed = match.end()
         else:
-            match = _LEAD_IN_END.match(text)
-        remainder = text[match.end() :] if match else text
+            # The pattern without a qualifier matches the empty string, so it matches every text.
+            match = end.match(text)
+            written = match.group("terminator") if match else None
+            terminator = terminator or written or ""
+            consumed = match.end() if match else 0
+        remainder = text[consumed:]
+        if not terminator and remainder[:1] and remainder[0] in LABEL_MARKS:
+            return children
         rest[0:1] = [Text(remainder)] if remainder else []
-    return [LeadIn(children=label, qualifier=qualifier, qualifier_text=qualifier_text), *rest]
+    if not terminator and qualifier is None and not line_ends:
+        return children
+    lead_in = LeadIn(
+        children=label, qualifier=qualifier, qualifier_text=qualifier_text, terminator=terminator
+    )
+    return [lead_in, *rest]
 
 
-_LEAD_IN_END = re.compile(r"\s*\.?\s*")
-_LEAD_IN_QUALIFIED = re.compile(r"\s*\.?\s*\((?P<text>[^()]*)\)\s*\.?\s*")
+LABEL_MARKS = ".:;?!"
+"""Marks that can end a label; a mark absent from the terminators ends no lead-in."""
+
+
+def _terminator_at_end(text: str, terminators: Sequence[str]) -> str:
+    """Return the longest terminator that ends a text, or an empty string."""
+    for terminator in sorted(terminators, key=len, reverse=True):
+        if text.endswith(terminator):
+            return terminator
+    return ""
+
+
+@lru_cache(maxsize=32)
+def _lead_in_patterns(terminators: tuple[str, ...]) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """Return the patterns of the text after a label: with a qualifier, and without one."""
+    ordered = sorted(terminators, key=len, reverse=True)
+    mark = "|".join(re.escape(item) for item in ordered) if ordered else "(?!)"
+    qualified = re.compile(
+        rf"\s*(?P<before>{mark})?\s*\((?P<text>[^()]*)\)\s*(?P<after>{mark})?\s*"
+    )
+    return qualified, re.compile(rf"\s*(?P<terminator>{mark})?\s*")
 
 
 def _qualifier(text: str, patterns: Sequence[str]) -> str | None:

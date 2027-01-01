@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 import re
+import string
 from typing import Any, Mapping
 import warnings
 
@@ -131,12 +132,61 @@ class InlineConfig:
 class ParagraphConfig:
     """Templates of the lead-in that opens a paragraph.
 
-    ``{label}`` stands for the label and ``{qualifier}`` for its qualifier. The defaults keep the
-    strong label with its period, so that reading the lead-ins changes no output by itself.
+    ``{label}`` stands for the label, ``{qualifier}`` for its qualifier, and ``{terminator}``
+    for the mark that ends the label as written, or ``default_terminator`` when the source writes
+    none. The defaults print the strong label with its terminator, so that reading the lead-ins
+    changes no output by itself. ``terminator_templates`` and ``qualified_terminator_templates``
+    map a terminator, as printed, to the template of its lead-ins; a terminator absent from them
+    takes ``lead_in_template`` or ``qualified_lead_in_template``.
+
+    Raises
+    ------
+    ValueError
+        If a template holds a field other than its fields, or is not a valid template.
     """
 
-    lead_in_template: str = "\\textbf{{{label}.}} "
-    qualified_lead_in_template: str = "\\textbf{{{label}.}} ({qualifier}) "
+    lead_in_template: str = "\\textbf{{{label}{terminator}}} "
+    qualified_lead_in_template: str = "\\textbf{{{label}{terminator}}} ({qualifier}) "
+    default_terminator: str = "."
+    terminator_templates: Mapping[str, str] = field(default_factory=dict)
+    qualified_terminator_templates: Mapping[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        plain = ("label", "terminator")
+        qualified = ("label", "qualifier", "terminator")
+        _check_fields("lead_in_template", self.lead_in_template, plain)
+        _check_fields("qualified_lead_in_template", self.qualified_lead_in_template, qualified)
+        for terminator, template in self.terminator_templates.items():
+            _check_fields(f"terminator_templates.{terminator}", template, plain)
+        for terminator, template in self.qualified_terminator_templates.items():
+            _check_fields(f"qualified_terminator_templates.{terminator}", template, qualified)
+
+    def template_for(self, terminator: str, qualified: bool) -> str:
+        """Return the template of a lead-in whose printed terminator is given."""
+        if qualified:
+            return self.qualified_terminator_templates.get(
+                terminator, self.qualified_lead_in_template
+            )
+        return self.terminator_templates.get(terminator, self.lead_in_template)
+
+
+def _check_fields(key: str, template: str, allowed: tuple[str, ...]) -> None:
+    """Reject a template of ``write.latex.paragraphs`` whose fields differ from its fields.
+
+    A field outside the allowed names would otherwise raise a bare ``KeyError`` when the writer
+    prints the first lead-in, and only in a document that holds one.
+    """
+    context = f"write.latex.paragraphs.{key}"
+    try:
+        names = [name for _, name, _, _ in string.Formatter().parse(template) if name is not None]
+    except ValueError as error:
+        raise ValueError(f"{context}: invalid template {template!r}: {error}") from error
+    for name in names:
+        if name not in allowed:
+            raise ValueError(
+                f"{context}: unknown field {{{name}}}; the fields are "
+                + ", ".join(f"{{{item}}}" for item in allowed)
+            )
 
 
 @dataclass(frozen=True)

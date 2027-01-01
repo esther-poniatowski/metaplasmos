@@ -17,11 +17,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Mapping
+import warnings
 
 from ._settings import deep_merge, ensure_known_keys, ensure_mapping
-from .latex_config import LaTeXConfig
+from .latex_config import LaTeXConfig, ParagraphConfig
 from .markdown_config import MarkdownConfig
-from .read_config import ReadConfig
+from .read_config import ReadConfig, ReadParagraphConfig
 
 WRITERS = ("latex", "markdown")
 """Output formats that the block ``write`` admits, each with the settings of its writer."""
@@ -80,11 +81,13 @@ class ConversionConfig:
         ensure_known_keys(data, allowed={"read", "write"}, context="settings")
         write = ensure_mapping(data.get("write"), "write")
         ensure_known_keys(write, allowed=set(WRITERS), context="write")
-        return cls(
+        config = cls(
             read=ReadConfig.from_dict(data.get("read")),
             latex=LaTeXConfig.from_dict(write.get("latex")),
             markdown=MarkdownConfig.from_dict(write.get("markdown")),
         )
+        _warn_on_lead_in_templates(config.read.paragraphs, config.latex.paragraphs)
+        return config
 
     def to_dict(self) -> dict[str, Any]:
         """Write the settings as the plain values of the blocks ``read`` and ``write``."""
@@ -98,3 +101,49 @@ class ConversionConfig:
         if not overrides:
             return self
         return ConversionConfig.from_dict(merge_settings(self.to_dict(), overrides))
+
+
+def _warn_on_lead_in_templates(read: ReadParagraphConfig, write: ParagraphConfig) -> None:
+    """Warn of lead-in templates of ``write.latex.paragraphs`` that the reading leaves unused.
+
+    Two cases print a document in two styles or ignore a template without an error: one template
+    of a pair set while the other keeps its default, when qualifiers are read; and a template for
+    a terminator that the reader never keeps, neither listed in ``read.paragraphs`` nor the
+    ``default_terminator`` of the lead-ins written without one.
+    """
+    if not read.lead_ins:
+        return
+    context = "write.latex.paragraphs"
+    if read.lead_in_qualifiers:
+        default = ParagraphConfig()
+        plain_set = write.lead_in_template != default.lead_in_template
+        qualified_set = write.qualified_lead_in_template != default.qualified_lead_in_template
+        if plain_set != qualified_set:
+            kept = "qualified_lead_in_template" if plain_set else "lead_in_template"
+            warnings.warn(
+                f"{context}.{kept} keeps its default while the other lead-in template is set, "
+                "so plain and qualified lead-ins print in two styles",
+                stacklevel=3,
+            )
+        plain_keys = set(write.terminator_templates)
+        qualified_keys = set(write.qualified_terminator_templates)
+        for terminator in sorted(plain_keys ^ qualified_keys):
+            missing = (
+                "qualified_terminator_templates"
+                if terminator in plain_keys
+                else "terminator_templates"
+            )
+            warnings.warn(
+                f"{context}.{missing} has no entry {terminator!r}, so plain and qualified "
+                f"lead-ins ending with {terminator!r} print in two styles",
+                stacklevel=3,
+            )
+    kept_terminators = {*read.lead_in_terminators, write.default_terminator}
+    for key in ("terminator_templates", "qualified_terminator_templates"):
+        for terminator in getattr(write, key):
+            if terminator not in kept_terminators:
+                warnings.warn(
+                    f"{context}.{key}.{terminator}: read.paragraphs.lead_in_terminators does not "
+                    f"list {terminator!r}, so no lead-in uses this template",
+                    stacklevel=3,
+                )

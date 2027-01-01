@@ -305,9 +305,15 @@ class MarkdownWriter(NodeVisitor[str]):
         return f'"{self.render_inlines(node.children)}"'
 
     def visit_lead_in(self, node: LeadIn) -> str:
-        """Write a lead-in as strong emphasis ending with a period, then its qualifier."""
-        qualifier = f" ({node.qualifier_text})" if node.qualifier_text is not None else ""
-        return f"**{self.render_inlines(node.children)}.**{qualifier} "
+        """Write a lead-in as strong emphasis with its written terminator, then its qualifier.
+
+        A lead-in without a terminator or a qualifier ends its line, since the reader reads
+        unmarked strong emphasis as a lead-in only when the line ends after it.
+        """
+        label = f"**{self.render_inlines(node.children)}{node.terminator}**"
+        if node.qualifier_text is not None:
+            return f"{label} ({node.qualifier_text}) "
+        return f"{label} " if node.terminator else f"{label}\n"
 
 
 def _prefix_lines(text: str, first: str, rest: str) -> str:

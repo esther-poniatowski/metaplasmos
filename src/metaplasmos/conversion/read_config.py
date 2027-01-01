@@ -69,16 +69,33 @@ class ReadParagraphConfig:
     ----------
     lead_ins : bool
         Whether strong emphasis that opens a paragraph is the lead-in of the paragraph, such as
-        ``**Method.** We measure``; a final period, inside or after the emphasis, belongs to the
-        lead-in.
+        ``**Method.** We measure``.
+    lead_in_terminators : tuple[str, ...]
+        Marks that end the label of a lead-in, inside or after the emphasis, or after its
+        qualifier. Strong emphasis that ends with another mark of ``.:;?!`` is not a lead-in, and
+        strong emphasis without a mark is a lead-in only when the line ends after it or a
+        qualifier follows it.
     lead_in_qualifiers : tuple[str, ...]
         Regular expressions of a qualifier written in parentheses after a lead-in, such as
         ``draft`` in ``**Method** (draft).``; each pattern matches the whole text between the
         parentheses, and its first group, if any, is the qualifier.
+
+    Raises
+    ------
+    ValueError
+        If a terminator is empty or holds only spaces.
     """
 
     lead_ins: bool = False
+    lead_in_terminators: tuple[str, ...] = (".",)
     lead_in_qualifiers: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        for terminator in self.lead_in_terminators:
+            if not terminator.strip():
+                raise ValueError(
+                    f"read.paragraphs.lead_in_terminators: {terminator!r} is not a mark"
+                )
 
 
 @dataclass(frozen=True)
