@@ -8,3 +8,12 @@
    :undoc-members:
    :show-inheritance:
 ```
+
+## Sequences
+
+```{eval-rst}
+.. automodule:: metaplasmos.utils.sequences
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```

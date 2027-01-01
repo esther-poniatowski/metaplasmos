@@ -37,3 +37,4 @@
   * [Templates](pipeline.md#module-metaplasmos.pipeline.templates)
 * [Utils](utils.md)
   * [Input and Output](utils.md#module-metaplasmos.utils.io)
+  * [Sequences](utils.md#module-metaplasmos.utils.sequences)

@@ -674,7 +674,8 @@ Write a quotation with the configured template.
 
 Write the lead-in of a paragraph with the template of its terminator.
 
-The terminator written in the source is escaped as text; without one, the terminator is
+The terminator written in the source and the qualifier are written as literal text, since
+a record supplies them from its data; without a terminator, the terminator is
 `default_terminator`, which is LaTeX already.
 
 <a id="module-metaplasmos.conversion.inline_parser"></a>
@@ -2078,7 +2079,8 @@ Write a quotation between straight double quotes.
 Write a lead-in as strong emphasis with its written terminator, then its qualifier.
 
 A lead-in without a terminator or a qualifier ends its line, since the reader reads
-unmarked strong emphasis as a lead-in only when the line ends after it.
+unmarked strong emphasis as a lead-in only when the line ends after it. The terminator
+and the qualifier are written as literal text, since a record supplies them from its data.
 
 <a id="module-metaplasmos.conversion.nodes"></a>
 
@@ -3741,6 +3743,13 @@ Contracts that the reader implements, in their order; a template declares one of
 
 Variable of a template, mapped to the first contract that defines it.
 
+<a id="metaplasmos.conversion.record_templates.CONTRACT_FILTERS"></a>
+
+### metaplasmos.conversion.record_templates.CONTRACT_FILTERS *= {'bullet_list': 'metaplasmos:record-template@1', 'collapse_ranges': 'metaplasmos:record-template@3', 'escape_markdown': 'metaplasmos:record-template@1', 'heading': 'metaplasmos:record-template@1', 'join_list': 'metaplasmos:record-template@3', 'lead_in': 'metaplasmos:record-template@3', 'shift_headings': 'metaplasmos:record-template@1'}*
+
+Filter of a template contract, mapped to the first contract that defines it; the reader
+registers each filter under its contract and the later ones.
+
 <a id="metaplasmos.conversion.record_templates.PARAMETER_KEYS"></a>
 
 ### metaplasmos.conversion.record_templates.PARAMETER_KEYS *= frozenset({'choices', 'default'})*
@@ -4049,7 +4058,14 @@ reader binds each declared parameter to its value or its default before the temp
 The contract `metaplasmos:record-template@3` adds the global `wording`, whose slots a
 comment `{# wording: ... #}` declares, and makes `parameters` a global, so that a macro
 imported without context reads both. [`metaplasmos.conversion.record_templates`](#module-metaplasmos.conversion.record_templates) reads the
-declarations, and [`metaplasmos.conversion.wording`](#module-metaplasmos.conversion.wording) checks and prints the values.
+declarations, and [`metaplasmos.conversion.wording`](#module-metaplasmos.conversion.wording) checks and prints the values. The
+contract also adds three filters, whose punctuation is wording:
+
+- `join_list` joins texts with the slot `list_separator`;
+- `collapse_ranges` prints each range of consecutive items as its ends, around the slot
+  `range_separator`;
+- `lead_in(terminator, qualifier=none)` declares the label of a lead-in, which
+  [`restore_literals()`](#metaplasmos.conversion.records.restore_literals) builds into the model.
 
 The dialect of the Markdown reader keeps some escapes as raw TeX, such as `\[` and `\\`,
 so no Markdown escape makes every character literal. `escape_markdown` therefore writes one
@@ -4152,12 +4168,17 @@ identifier that the Markdown reader derives from the restored text.
   * **literals** (*Sequence* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Value of each marker, as [`RenderedRecord`](#metaplasmos.conversion.records.RenderedRecord) holds them.
   * **settings** ([*ReadConfig*](#metaplasmos.conversion.read_config.ReadConfig)) – Settings of the readers, whose separators the derived identifiers use.
 * **Returns:**
-  Model without markers.
-* **Return type:**
-  [Document](#metaplasmos.conversion.nodes.Document)
+  * *Document* – Model without markers.
+  * A paragraph that opens with a label of the filter `lead_in` first becomes a paragraph that
+  * opens with a `LeadIn`, with the terminator and the qualifier that the filter stored.
 * **Raises:**
-  [**RecordError**](#metaplasmos.conversion.exceptions.RecordError) – If a character of plane 16 remains in the restored model, so that no reserved character
+  [**RecordError**](#metaplasmos.conversion.exceptions.RecordError) – If a lead-in of `lead_in` does not open a paragraph, if its label does not close every
+      emphasis and link that it opens, if its label is empty or ends with whitespace, with its
+      terminator or with a mark of [`LABEL_MARKS`](#metaplasmos.conversion.parser.LABEL_MARKS), or if a
+      character of plane 16 remains in the restored model, so that no reserved character
       reaches an output.
+* **Return type:**
+  [*Document*](#metaplasmos.conversion.nodes.Document)
 
 <a id="module-metaplasmos.conversion.registry"></a>
 
