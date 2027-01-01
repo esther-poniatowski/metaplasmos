@@ -277,6 +277,25 @@ def test_invalid_template_or_rendering_is_rejected(
         convert_file(path, config=_note_settings(), base_dir=records)
 
 
+@pytest.mark.parametrize(
+    ("expression", "cause"),
+    [
+        ('{{ "{a}".format(b=1) }}', KeyError),
+        ('{{ "{0}".format() }}', IndexError),
+        ("{{ 1 // 0 }}", ZeroDivisionError),
+        ("{{ range(10 ** 8) }}", OverflowError),
+        ("{% macro loop_() %}{{ loop_() }}{% endmacro %}{{ loop_() }}", RecursionError),
+    ],
+)
+def test_exception_of_a_template_names_the_record_and_the_template(
+    records: Path, expression: str, cause: type[Exception]
+) -> None:
+    path = _write_record(records, DECLARATION + expression + "\n")
+    with pytest.raises(RecordError, match=r"note\.yml: template note\.md\.j2: ") as error:
+        convert_file(path, config=_note_settings(), base_dir=records)
+    assert isinstance(error.value.__cause__, cause)
+
+
 def test_missing_template_file_is_rejected(records: Path) -> None:
     settings = {"read": {"records": {"templates": {"example:term@1": "absent.md.j2"}}}}
     with pytest.raises(RecordError, match="template not found"):

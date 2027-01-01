@@ -37,7 +37,7 @@ import re
 from typing import Any, Callable, Mapping, Sequence
 from urllib.parse import unquote
 
-from jinja2 import FileSystemLoader, StrictUndefined, TemplateError
+from jinja2 import FileSystemLoader, StrictUndefined
 from jinja2.sandbox import SandboxedEnvironment
 import yaml
 
@@ -234,7 +234,9 @@ class RecordsReader:
             markdown = environment.get_template(name).render(**context)
         except RecordError as error:
             raise RecordError(f"{path}: {error}") from error
-        except (TemplateError, TypeError, ValueError) as error:
+        except Exception as error:
+            # A template runs arbitrary expressions, such as a call of str.format, a division or
+            # a recursive macro, so any class of exception can arise; a list of classes misses some.
             raise RecordError(f"{path}: template {name}: {error}") from error
         _check_markers(markdown, len(literals), path)
         return RenderedRecord(markdown=markdown, literals=tuple(literals), template=template_file)
