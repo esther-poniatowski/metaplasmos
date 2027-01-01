@@ -183,7 +183,7 @@ Template used to build LaTeX environments from callout types.
 
 <a id="metaplasmos.conversion.constants.DEFAULT_IMAGE_BLOCK_TEMPLATE"></a>
 
-### metaplasmos.conversion.constants.DEFAULT_IMAGE_BLOCK_TEMPLATE *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\\\\\begin{{center}}\\\\n{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\\\\n\\\\\\\\end{{center}}'*
+### metaplasmos.conversion.constants.DEFAULT_IMAGE_BLOCK_TEMPLATE *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\begin{{center}}\\n{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\\n\\\\end{{center}}'*
 
 Default LaTeX block template for image includes.
 
@@ -1232,7 +1232,7 @@ Render the text of a footnote at the place of its reference.
 
 <a id="metaplasmos.conversion.latex_config.ImageConfig"></a>
 
-### *class* metaplasmos.conversion.latex_config.ImageConfig(path_prefix='../figures-pdfs', path_suffix='.pdf', width_unit='\\\\htmlpx', include_command='\\\\includegraphics', block_template='\\\\\\\\begin{{center}}\\\\n{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\\\\n\\\\\\\\end{{center}}', base_dir=None, validate_paths=False)
+### *class* metaplasmos.conversion.latex_config.ImageConfig(path_prefix='../figures-pdfs', path_suffix='.pdf', width_unit='\\\\htmlpx', include_command='\\\\includegraphics', block_template='\\\\begin{{center}}\\n{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\\n\\\\end{{center}}', base_dir=None, validate_paths=False)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -1256,7 +1256,7 @@ Graphics block of an image, and the check that the included file exists.
 
 <a id="metaplasmos.conversion.latex_config.ImageConfig.block_template"></a>
 
-#### block_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\\\\\begin{{center}}\\\\n{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\\\\n\\\\\\\\end{{center}}'*
+#### block_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\begin{{center}}\\n{include_command}[width={width}{unit}]{{{path_prefix}/{source}{path_suffix}}}\\n\\\\end{{center}}'*
 
 <a id="metaplasmos.conversion.latex_config.ImageConfig.base_dir"></a>
 
