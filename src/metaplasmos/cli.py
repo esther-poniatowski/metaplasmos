@@ -12,7 +12,8 @@ job file, not a configuration file: the paths written in it are relative to its 
 a document keeps its spec beside its Markdown. Metaplasmos searches for no configuration file, hence has
 no root: the conversion rules of ``convert-file`` come from ``--config`` only. An output never
 overwrites an input of the conversion without ``--force``. The exit status is 2 on a usage or spec
-error, and 1 when the conversion of the Markdown fails.
+error or a missing template, 3 when the package of a template is not installed, and 1 when the
+conversion of the Markdown fails.
 
 See Also
 --------
@@ -25,6 +26,7 @@ In the `Typer` constructor, `add_completion=False` disables automatic installati
 completion support (e.g., Bash, Zsh) to keep the CLI interface minimal.
 """
 
+import json
 from pathlib import Path
 
 import typer
@@ -34,6 +36,9 @@ from metaplasmos import info as pkg_info, __version__
 from metaplasmos.api import convert_file as api_convert_file
 from metaplasmos.api import convert_spec as api_convert_spec
 from metaplasmos.api import check_overwrites
+from metaplasmos.api import read_template_declarations
+from metaplasmos.conversion.read_config import TemplateSource
+from metaplasmos.conversion.record_templates import locate
 from metaplasmos.conversion import ConversionConfig, MetaplasmosError
 from metaplasmos.utils.io import load_yaml_spec
 
@@ -117,6 +122,53 @@ def convert(
                 typer.echo(f"[SUCCESS] Generated {output}")
             if outputs.main_output is not None:
                 typer.echo(f"[SUCCESS] Generated {outputs.main_output.name}")
+
+
+@app.command("template-declarations")
+def template_declarations(
+    template: Path = typer.Argument(
+        ...,
+        help="Record template, or, with --package, its path inside that package.",
+    ),
+    package: str | None = typer.Option(
+        None, "--package", help="Installed package that holds the template."
+    ),
+    output_format: str = typer.Option(
+        "text", "--format", help="Output format: text, printed as YAML, or json."
+    ),
+    output_path: Path | None = typer.Option(
+        None, "--output", "-o", help="Optional output path. Defaults to stdout."
+    ),
+) -> None:
+    """
+    Print the contract, the parameters and the wording slots of a record template, with the
+    files that it imports, includes or extends.
+    """
+    try:
+        if output_format not in ("text", "json"):
+            raise ValueError(f"--format must be text or json, not {output_format!r}")
+        declarations = read_template_declarations(template, package=package).to_dict()
+        if output_path is not None:
+            located = locate(TemplateSource(path=str(template), package=package), None, "template")
+            # The files read hold the template and every file that it loads, named in its folder.
+            read = {(located.parent / name).resolve() for name in declarations["files"]}
+            if output_path.resolve() in read:
+                raise ValueError(
+                    f"refusing to overwrite {output_path}, which the template {template} reads"
+                )
+    except ValueError as error:
+        raise _fail(error, USAGE_ERROR) from error
+    except MetaplasmosError as error:
+        raise _fail(error, error.exit_code) from error
+    if output_format == "json":
+        written = json.dumps(declarations, indent=2, ensure_ascii=False) + "\n"
+    else:
+        written = yaml.safe_dump(declarations, sort_keys=False, allow_unicode=True)
+    if output_path is None:
+        typer.echo(written, nl=False)
+        return
+    output_path.write_text(written, encoding="utf-8")
+    typer.echo(f"[SUCCESS] Wrote the declarations of {template} to {output_path}")
 
 
 @app.command("convert-file")

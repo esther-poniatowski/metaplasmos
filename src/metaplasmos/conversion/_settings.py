@@ -9,6 +9,7 @@ to plain values, so that :func:`build_group` reads the result into an equal grou
 from __future__ import annotations
 
 from dataclasses import fields, is_dataclass
+import re
 from typing import Any, Callable, Collection, Mapping, TypeVar
 
 G = TypeVar("G")
@@ -116,6 +117,24 @@ def as_str(value: Any, context: str) -> str:
 def as_optional_str(value: Any, context: str) -> str | None:
     """Read a string, or ``None``."""
     return None if value is None else as_str(value, context)
+
+
+LANGUAGE_TAG = re.compile(r"[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*\Z")
+"""Form of a language tag of BCP 47, such as ``fr`` or ``fr-CA``, checked without its registry."""
+
+
+def as_language_tag(value: Any, context: str) -> str:
+    """Read a language tag of BCP 47, such as ``en`` or ``fr-CA``.
+
+    Examples
+    --------
+    >>> as_language_tag("fr-CA", "language")
+    'fr-CA'
+    """
+    tag = as_str(value, context)
+    if not LANGUAGE_TAG.match(tag):
+        raise ValueError(f"{context}: {tag!r} is not a language tag, such as en or fr-CA")
+    return tag
 
 
 def as_bool(value: Any, context: str) -> bool:

@@ -69,11 +69,24 @@ MARKDOWN_ASSEMBLY_KEYS = frozenset({"template", "template_vars"})
 TITLE_FILE_KEYS = frozenset({"template"})
 """Keys of the group ``write.<writer>.title_file``, which only the title file of a part uses."""
 
-SPEC_KEYS = frozenset({"output_dir", "read", "write", "documents"})
+SPEC_KEYS = frozenset({"output_dir", "read", "write", "language", "documents"})
 DOCUMENT_KEYS = frozenset(
-    {"output_dir", "format", "title", "author", "date", "main_output", "read", "write", "parts"}
+    {
+        "output_dir",
+        "format",
+        "title",
+        "author",
+        "date",
+        "main_output",
+        "read",
+        "write",
+        "language",
+        "parts",
+    }
 )
-PART_KEYS = frozenset({"file", "output", "title_output", "select", "read", "write"})
+PART_KEYS = frozenset(
+    {"file", "output", "title_output", "select", "read", "write", "language"}
+)
 
 _FORMER_SPEC_KEYS = frozenset({"chapters", "title", "author", "date"})
 """Top-level keys of the format before the list of documents."""
@@ -655,14 +668,14 @@ def _selection(data: object) -> HeadingSelection | None:
 
 
 def _settings_blocks(data: dict, owner: str) -> dict:
-    """Return the blocks ``read`` and ``write`` of a spec, a document or a part, when present.
+    """Return the blocks ``read`` and ``write`` and the key ``language`` of an owner, when present.
 
     Raises
     ------
     SpecValidationError
-        If a block is not a mapping.
+        If a block is not a mapping, or if ``language`` is not a string.
     """
-    settings = {}
+    settings: dict = {}
     for block in ("read", "write"):
         value = data.get(block)
         if value is None:
@@ -670,6 +683,11 @@ def _settings_blocks(data: dict, owner: str) -> dict:
         if not isinstance(value, dict):
             raise SpecValidationError(f"{owner} block '{block}' must be a dictionary.")
         settings[block] = value
+    if "language" in data:
+        language = data["language"]
+        if language is not None and not isinstance(language, str):
+            raise SpecValidationError(f"{owner} key 'language' must be a language tag.")
+        settings["language"] = language  # null clears the language of a higher level
     return settings
 
 

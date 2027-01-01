@@ -23,7 +23,10 @@ from metaplasmos.conversion import (
     Transform,
 )
 from metaplasmos.conversion.engine import OutputFormat
-from metaplasmos.conversion.read_config import ReadConfig
+from metaplasmos.conversion.record_templates import (
+    TemplateDeclarations,
+    read_template_declarations,
+)
 from metaplasmos.conversion.records import RecordsReader, RenderedRecord, is_record
 from metaplasmos.utils.io import load_yaml_spec
 
@@ -112,7 +115,7 @@ def convert_file(
     """
     conversion_config = _coerce_config(config)
     settings = conversion_config.with_overrides(overrides) if overrides else conversion_config
-    source = _read_source(input_path, settings.read, base_dir)
+    source = _read_source(input_path, settings, base_dir)
     if output_path is not None:
         check_overwrites([output_path], _source_inputs(input_path, source), force)
     converter = MarkdownToLaTeXConverter(config=conversion_config, transforms=transforms)
@@ -268,7 +271,7 @@ def _convert_parts(
     auxiliary_outputs: list[Path] = []
     for part in document.parts:
         settings = config.with_overrides(part.settings) if part.settings else config
-        source = _read_source(part.source, settings.read, base_dir)
+        source = _read_source(part.source, settings, base_dir)
         inputs.extend(_source_inputs(part.source, source))
         try:
             result = converter.convert_result(
@@ -293,10 +296,15 @@ def _convert_parts(
     return part_outputs, auxiliary_outputs
 
 
-def _read_source(path: Path, settings: ReadConfig, base_dir: Path | None) -> RenderedRecord:
-    """Return the Markdown of a source: the file itself, or a record rendered by its template."""
+def _read_source(
+    path: Path, settings: ConversionConfig, base_dir: Path | None
+) -> RenderedRecord:
+    """Return the Markdown of a source: the file itself, or a record rendered by its template.
+
+    The key ``language`` of the settings selects the values of the wording slots of a record.
+    """
     if is_record(path):
-        return RecordsReader(settings, base_dir).render(path)
+        return RecordsReader(settings.read, base_dir, settings.language).render(path)
     return RenderedRecord(markdown=path.read_text(encoding="utf-8"))
 
 

@@ -22,6 +22,11 @@ name to ``{default: <value>, choices: [<value>, ...]}``; a parameter without ``d
 required. The spec sets the values in ``read.records.parameters.<contract>.<name>``, and the
 reader binds each declared parameter to its value or its default before the template renders.
 
+The contract ``metaplasmos:record-template@3`` adds the global ``wording``, whose slots a
+comment ``{# wording: ... #}`` declares, and makes ``parameters`` a global, so that a macro
+imported without context reads both. :mod:`metaplasmos.conversion.record_templates` reads the
+declarations, and :mod:`metaplasmos.conversion.wording` checks and prints the values.
+
 The dialect of the Markdown reader keeps some escapes as raw TeX, such as ``\\[`` and ``\\\\``,
 so no Markdown escape makes every character literal. ``escape_markdown`` therefore writes one
 private-use character of plane 16 in place of each value, and :func:`restore_literals` replaces
@@ -31,7 +36,6 @@ each such character by a literal text node once the Markdown reader has built th
 from __future__ import annotations
 
 from dataclasses import dataclass, fields, is_dataclass, replace
-from importlib.resources import files
 from pathlib import Path
 import re
 from typing import Any, Callable, Mapping, Sequence
@@ -41,23 +45,35 @@ from jinja2 import FileSystemLoader, StrictUndefined
 from jinja2.sandbox import SandboxedEnvironment
 import yaml
 
-from .exceptions import ConversionError
+from .exceptions import RecordError
 from .labels import slugify
 from .nodes import Document, Link, Section, Text, WikiLink
-from .read_config import ReadConfig, Scalar, TemplateSource
+from .read_config import ReadConfig, Scalar, WordingEntry
+from .record_templates import (
+    TEMPLATE_CONTRACT,
+    TEMPLATE_CONTRACT_V1,
+    TEMPLATE_CONTRACT_V2,
+    TEMPLATE_CONTRACTS,
+    TemplateDeclarations,
+    TemplateParameter,
+    locate,
+    read_declarations,
+)
+from .wording import TableSlot, Wording, check_values, load_values, resolve
 
-TEMPLATE_CONTRACT_V1 = "metaplasmos:record-template@1"
-"""Contract of the variable ``record`` and the four filters."""
-
-TEMPLATE_CONTRACT = "metaplasmos:record-template@2"
-"""Latest contract of the variables and filters that a template of a record may use: the
-contract ``@1`` and the variable ``parameters``."""
-
-TEMPLATE_CONTRACTS = (TEMPLATE_CONTRACT_V1, TEMPLATE_CONTRACT)
-"""Contracts that the reader implements; a template declares one of them."""
-
-PARAMETER_KEYS = frozenset({"default", "choices"})
-"""Keys of the declaration of one template parameter."""
+__all__ = [
+    "RECORD_SUFFIXES",
+    "TEMPLATE_CONTRACT",
+    "TEMPLATE_CONTRACTS",
+    "TEMPLATE_CONTRACT_V1",
+    "TEMPLATE_CONTRACT_V2",
+    "RecordError",
+    "RecordsReader",
+    "RenderedRecord",
+    "TemplateParameter",
+    "is_record",
+    "restore_literals",
+]
 
 RECORD_SUFFIXES = frozenset({".yml", ".yaml"})
 """File suffixes of the sources that the reader of records reads instead of the Markdown reader."""
@@ -69,38 +85,8 @@ MAX_HEADING_LEVEL = 6
 _MARKER_BASE = 0x100000
 _MARKER_LAST = 0x10FFFD
 _MARKER = re.compile("[\U00100000-\U0010fffd]")
-_DECLARATION = re.compile(r"\A\s*\{#-?\s*(\S+?)\s*-?#\}")
-_PARAMETERS = re.compile(r"\s*\{#-?\s*parameters:(.*?)-?#\}", re.DOTALL)
 _HEADING = re.compile(r"^(#{1,6})(?=[ \t]|$)")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-
-
-class RecordError(ConversionError):
-    """Raised when a record, its template or the rendering of the record fails."""
-
-
-@dataclass(frozen=True)
-class TemplateParameter:
-    """Declaration of one parameter of a template, read from its comment ``parameters``.
-
-    Parameters
-    ----------
-    name : str
-        Name that the template reads as ``parameters.<name>``.
-    default : Scalar | None
-        Value when the spec sets none; ``None`` for a required parameter.
-    choices : tuple[Scalar, ...]
-        Values that the parameter admits; empty for any value of the kind of the default.
-    """
-
-    name: str
-    default: Scalar | None = None
-    choices: tuple[Scalar, ...] = ()
-
-    @property
-    def required(self) -> bool:
-        """Whether the spec must set the value, since the template declares no default."""
-        return self.default is None
 
 
 class _Parameters(dict):
@@ -123,11 +109,13 @@ class _RecordEnvironment(SandboxedEnvironment):
 
     Jinja reads an attribute before an item, so ``record.items`` would return the method of the
     mapping instead of a field ``items``. The fields hold parsed YAML data, which exposes no
-    attribute to the sandbox. A read of an undeclared parameter raises an error that names the
-    parameter, also under ``default`` or ``is defined``, once the template runs that read.
+    attribute to the sandbox. A read of an undeclared parameter or slot raises an error that
+    names it, also under ``default`` or ``is defined``, once the template runs that read.
     """
 
     def getattr(self, obj: Any, attribute: str) -> Any:
+        if isinstance(obj, Wording):
+            return obj.read(attribute)
         if isinstance(obj, _Parameters) and attribute not in obj and not hasattr(dict, attribute):
             raise obj.undeclared(attribute)
         if isinstance(obj, Mapping) and attribute in obj:
@@ -135,6 +123,10 @@ class _RecordEnvironment(SandboxedEnvironment):
         return super().getattr(obj, attribute)
 
     def getitem(self, obj: Any, argument: Any) -> Any:
+        if isinstance(obj, Wording):
+            return obj.read(argument)
+        if isinstance(obj, TableSlot):
+            return obj.lookup(argument)
         if isinstance(obj, _Parameters) and argument not in obj:
             raise obj.undeclared(argument)
         return super().getitem(obj, argument)
@@ -180,13 +172,18 @@ class RecordsReader:
         Settings of the readers; the filters read its headings, and its group ``records``
         names the templates.
     base_dir : Path | None
-        Folder against which a relative template path resolves, such as the folder of the
-        specification; ``None`` keeps the path as written.
+        Folder against which a relative path of a template or of a file of values resolves,
+        such as the folder of the specification; ``None`` keeps the path as written.
+    language : str | None
+        Language tag that selects the values of the wording slots; ``None`` prints the defaults.
     """
 
-    def __init__(self, settings: ReadConfig, base_dir: Path | None = None) -> None:
+    def __init__(
+        self, settings: ReadConfig, base_dir: Path | None = None, language: str | None = None
+    ) -> None:
         self._settings = settings
         self._base_dir = base_dir
+        self._language = language
 
     def render(self, path: Path) -> RenderedRecord:
         """Render the record of a file into Markdown with the template of its contract.
@@ -196,8 +193,10 @@ class RecordsReader:
         RecordError
             If the file holds no mapping with a string ``_schema``, if no template is named for
             its contract, if the template does not declare a template contract, if the values
-            of ``read.records.parameters`` do not match the declaration of the template, or if
-            the rendering fails.
+            of ``read.records.parameters`` or ``read.records.wording`` do not match the
+            declarations of the template, or if the rendering fails. A missing file raises
+            :class:`~metaplasmos.conversion.exceptions.TemplateNotFoundError`, and a missing
+            package :class:`~metaplasmos.conversion.exceptions.PackageNotFoundError`.
         """
         record = self._load(path)
         _reject_markers(record, f"{path}: the record")
@@ -207,36 +206,29 @@ class RecordsReader:
             raise RecordError(
                 f"{path}: no template for the contract {contract!r} in read.records.templates"
             )
-        folder, name, template_file = self._locate(source, path)
-        literals: list[str] = []
-        environment = self._environment(folder, literals)
         try:
-            text = environment.loader.get_source(environment, name)[0]  # type: ignore[union-attr]
-            version = _check_declaration(text, name)
-            _reject_markers(text, f"template {name}")
-            values = self._settings.records.parameters.get(contract, {})
-            _reject_markers(dict(values), f"read.records.parameters.{contract}")
+            template_file = locate(source, self._base_dir, "template")
+        except RecordError as error:
+            raise type(error)(f"{path}: {error}") from error
+        name = template_file.name
+        literals: list[str] = []
+        environment = self._environment(template_file.parent, literals)
+        try:
+            declarations = read_declarations(environment, name)
+            for file in declarations.files:
+                loader = environment.loader
+                assert loader is not None
+                text = loader.get_source(environment, file)[0]
+                _reject_markers(text, f"template {file}")
             context: dict[str, Any] = {"record": record}
-            if version == TEMPLATE_CONTRACT:
-                declared = _declared_parameters(text, name)
-                context["parameters"] = _bind_parameters(declared, values, contract, name)
-            elif _parameters_comment(text) is not None:
-                raise RecordError(
-                    f"template {name} declares {version}, whose templates take no comment "
-                    f"parameters; declare {TEMPLATE_CONTRACT}"
-                )
-            elif values:
-                raise RecordError(
-                    f"read.records.parameters.{contract}: template {name} declares {version}, "
-                    f"whose templates take no parameter. A lower level clears inherited values "
-                    f"with read.records.parameters.{contract}: null"
-                )
+            self._bind(declarations, contract, name, environment, context, literals)
             markdown = environment.get_template(name).render(**context)
         except RecordError as error:
-            raise RecordError(f"{path}: {error}") from error
+            raise type(error)(f"{path}: {error}") from error
         except Exception as error:
-            # A template runs arbitrary expressions, such as a call of str.format, a division or
-            # a recursive macro, so any class of exception can arise; a list of classes misses some.
+            # A template runs arbitrary expressions, such as a call of str.format, a division
+            # or a recursive macro, so any class of exception can arise; a list of classes
+            # misses some.
             raise RecordError(f"{path}: template {name}: {error}") from error
         _check_markers(markdown, len(literals), path)
         return RenderedRecord(markdown=markdown, literals=tuple(literals), template=template_file)
@@ -253,33 +245,63 @@ class RecordsReader:
             raise RecordError(f"{path}: a record names its contract in a string _schema")
         return record
 
-    def _locate(self, source: TemplateSource, record_path: Path) -> tuple[Path, str, Path]:
-        """Return the folder of a template, its name in that folder and its file."""
-        if source.package is None:
-            template = Path(source.path)
-            if not template.is_absolute() and self._base_dir is not None:
-                template = self._base_dir / template
-            template = template.resolve()
-            if not template.is_file():
-                raise RecordError(f"{record_path}: template not found: {template}")
-            return template.parent, template.name, template
-        try:
-            root = files(source.package)
-        except ModuleNotFoundError as error:
+    def _bind(
+        self,
+        declarations: TemplateDeclarations,
+        contract: str,
+        name: str,
+        environment: SandboxedEnvironment,
+        context: dict[str, Any],
+        literals: list[str],
+    ) -> None:
+        """Give the template the parameters and the wording of its contract.
+
+        Under ``@2``, ``parameters`` joins the context of the render; under ``@3``, it is a
+        global, beside ``wording``, so that a macro imported without context reads both.
+        """
+        version = declarations.contract
+        values = self._settings.records.parameters.get(contract, {})
+        _reject_markers(dict(values), f"read.records.parameters.{contract}")
+        entry = self._settings.records.wording.get(contract)
+        if version == TEMPLATE_CONTRACT_V1 and values:
             raise RecordError(
-                f"{record_path}: package {source.package!r} of a template is not installed"
-            ) from error
-        if not isinstance(root, Path):
-            raise RecordError(
-                f"{record_path}: package {source.package!r} is not a folder on disk, so its "
-                "templates cannot be read"
+                f"read.records.parameters.{contract}: template {name} declares {version}, "
+                f"whose templates take no parameter. A lower level clears inherited values "
+                f"with read.records.parameters.{contract}: null"
             )
-        template = root.joinpath(source.path)
-        if not template.is_file():
+        if version != TEMPLATE_CONTRACT and entry is not None and (
+            entry.values or entry.values_file
+        ):
             raise RecordError(
-                f"{record_path}: template {source.path!r} not found in package {source.package!r}"
+                f"read.records.wording.{contract}: template {name} declares {version}, whose "
+                f"templates take no wording. A lower level clears inherited values with "
+                f"read.records.wording.{contract}: null"
             )
-        return template.parent, template.name, template
+        if version == TEMPLATE_CONTRACT_V1:
+            return
+        parameters = _bind_parameters(declarations.parameters, values, contract, name)
+        if version == TEMPLATE_CONTRACT_V2:
+            context["parameters"] = parameters
+            return
+        environment.globals["parameters"] = parameters
+        environment.globals["wording"] = self._wording(declarations, entry, contract, literals)
+
+    def _wording(
+        self,
+        declarations: TemplateDeclarations,
+        entry: WordingEntry | None,
+        contract: str,
+        literals: list[str],
+    ) -> Wording:
+        """Return the global ``wording``, once every value of the contract passes its checks."""
+        declaration = declarations.wording
+        assert declaration is not None
+        name = declarations.files[0]
+        value_set = load_values(entry, contract, self._base_dir)
+        _reject_markers(dict(value_set.values), f"read.records.wording.{contract}")
+        check_values(declaration, value_set, contract, name)
+        printed = resolve(declaration, value_set.values, self._language, contract, name)
+        return Wording(declaration.slots, printed, name, lambda text: _escape(text, literals))
 
     def _environment(self, folder: Path, literals: list[str]) -> SandboxedEnvironment:
         """Return a sandboxed environment with the filters of the template contract."""
@@ -395,85 +417,6 @@ def _substitute(text: str, literals: tuple[str, ...]) -> str:
     return _MARKER.sub(lambda match: literals[ord(match.group(0)) - _MARKER_BASE], text)
 
 
-def _check_declaration(text: str, name: str) -> str:
-    """Return the template contract that the first comment of a template declares.
-
-    Raises
-    ------
-    RecordError
-        If the template opens without the comment, or declares a contract that the reader does
-        not implement.
-    """
-    match = _DECLARATION.match(text)
-    if match is None:
-        raise RecordError(
-            f"template {name} must open with the comment {{# {TEMPLATE_CONTRACT} #}}"
-        )
-    if match.group(1) not in TEMPLATE_CONTRACTS:
-        raise RecordError(
-            f"template {name} declares {match.group(1)}, but this reader implements "
-            f"{' and '.join(TEMPLATE_CONTRACTS)}"
-        )
-    return match.group(1)
-
-
-def _declared_parameters(text: str, name: str) -> dict[str, TemplateParameter]:
-    """Read the comment ``parameters`` that follows the contract comment of a template.
-
-    A template without that comment declares no parameter.
-
-    Examples
-    --------
-    >>> text = "{# metaplasmos:record-template@2 #}\\n{# parameters:\\n  form: {default: short} #}"
-    >>> _declared_parameters(text, "note.md.j2")
-    {'form': TemplateParameter(name='form', default='short', choices=())}
-    """
-    match = _parameters_comment(text)
-    if match is None:
-        return {}
-    context = f"template {name}: the comment parameters"
-    try:
-        declaration = yaml.safe_load("parameters:" + match.group(1))["parameters"]
-    except yaml.YAMLError as error:
-        raise RecordError(f"{context} holds invalid YAML: {error}") from error
-    if declaration is None:
-        return {}
-    if not isinstance(declaration, Mapping):
-        raise RecordError(f"{context} must map each parameter name to its declaration")
-    return {
-        str(key): _declared_parameter(str(key), entry, f"{context}, parameter {key}")
-        for key, entry in declaration.items()
-    }
-
-
-def _parameters_comment(text: str) -> re.Match[str] | None:
-    """Return the comment ``parameters`` right after the contract comment, if a template has it."""
-    opening = _DECLARATION.match(text)
-    return None if opening is None else _PARAMETERS.match(text, opening.end())
-
-
-def _declared_parameter(name: str, entry: Any, context: str) -> TemplateParameter:
-    """Read the declaration of one parameter: a mapping of ``default`` and ``choices``."""
-    if entry is None:
-        entry = {}
-    if not isinstance(entry, Mapping):
-        raise RecordError(f"{context} must be a mapping of {', '.join(sorted(PARAMETER_KEYS))}")
-    unknown = sorted(str(key) for key in entry if key not in PARAMETER_KEYS)
-    if unknown:
-        raise RecordError(f"{context} declares unknown key(s): {', '.join(unknown)}")
-    default = entry.get("default")
-    if "default" in entry and not _is_scalar(default):
-        raise RecordError(f"{context}: default must be a string, a number or a boolean")
-    choices = entry.get("choices", [])
-    if not isinstance(choices, list) or not all(_is_scalar(item) for item in choices):
-        raise RecordError(f"{context}: choices must be a list of strings, numbers or booleans")
-    if "choices" in entry and not choices:
-        raise RecordError(f"{context}: choices must list at least one value")
-    if default is not None and choices and default not in choices:
-        raise RecordError(f"{context}: default {default!r} is not one of its choices")
-    return TemplateParameter(name=name, default=default, choices=tuple(choices))
-
-
 def _bind_parameters(
     declared: Mapping[str, TemplateParameter],
     values: Mapping[str, Scalar],
@@ -516,11 +459,6 @@ def _bind_parameters(
             )
         bound[name] = value
     return _Parameters(bound, template)
-
-
-def _is_scalar(value: Any) -> bool:
-    """Return whether a value is a string, a number or a boolean."""
-    return isinstance(value, (str, int, float, bool))
 
 
 def _kind(value: Scalar) -> str:

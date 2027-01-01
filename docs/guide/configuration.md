@@ -14,6 +14,8 @@ The two blocks appear in four places with one schema:
 - in a part entry of a document, where they override the blocks of the document key by key;
 - in the settings file that `metaplasmos convert-file --config` reads.
 
+The key `language` is set at the level of the two blocks, in the same four places. Its value is a language tag of BCP 47 (Best Current Practice 47, the standard for language tags), such as `fr` or `fr-CA`. This tag selects the language of the fixed text of record templates, as described in [Wording slots](#wording-slots). The `language` of a lower level replaces that of a higher level, and `language: null` clears it.
+
 Every group and every key is optional, and an omitted key keeps its default. The dataclasses `ReadConfig` (`src/metaplasmos/conversion/read_config.py`), `LaTeXConfig` (`src/metaplasmos/conversion/latex_config.py`) and `MarkdownConfig` (`src/metaplasmos/conversion/markdown_config.py`) define the defaults. An unknown block, group or key stops the conversion with an error that names it.
 
 ```yaml
@@ -191,6 +193,7 @@ Names the record template of each record contract. A YAML record names its contr
 | --- | ---- | ------- | ----------- |
 | `templates` | mapping | `{}` | Record template of each record contract. |
 | `parameters` | mapping | `{}` | Values of the template parameters, by record contract and parameter name. |
+| `wording` | mapping | `{}` | Values of the wording slots, by record contract: values by language and slot name, a file of values and an interface. |
 
 Each entry of `templates` names the file of a record template in one of two forms:
 
@@ -212,7 +215,7 @@ documents:
 
 A record is a YAML mapping. Metaplasmos rejects a record without a string `_schema`, and a record whose contract has no entry in `templates`. `convert-file` therefore needs a `--config` file that names the record template.
 
-A record template is a Jinja template under the template contract `metaplasmos:record-template@1` or `metaplasmos:record-template@2`. Its first comment holds the name of that contract alone. Metaplasmos rejects a template without that comment, or with another contract in it. The contract `@2` adds the parameters of [Template parameters](#template-parameters). Both contracts share the variable `record` and the four filters. The variable `record` holds the YAML mapping. A template reads each field as `record.<name>`, also a field that names a method of a mapping, such as `items`. Four filters write Markdown:
+A record template is a Jinja template under the template contract `metaplasmos:record-template@1`, `metaplasmos:record-template@2` or `metaplasmos:record-template@3`. Its first comment holds the name of that contract alone. Metaplasmos rejects a template without that comment, or with another contract in it. The contract `@2` adds the parameters of [Template parameters](#template-parameters), and the contract `@3` adds the wording slots of [Wording slots](#wording-slots) to the parameters. The three contracts share the variable `record` and the four filters. The variable `record` holds the YAML mapping. A template reads each field as `record.<name>`, also a field that names a method of a mapping, such as `items`. Four filters write Markdown:
 
 | Filter | Input | Result |
 | ------ | ----- | ------ |
@@ -236,7 +239,7 @@ The Markdown reader reads a field without `escape_markdown` as Markdown, so a fi
 
 #### Template parameters
 
-A template parameter carries a choice that varies by document, not by record, such as the form of a list. A template under `metaplasmos:record-template@2` declares its parameters in a second comment, right after the contract comment. The comment opens with `parameters:` and maps each name to a declaration with two optional keys:
+A template parameter carries a choice that varies by document, not by record, such as the form of a list. A template under `metaplasmos:record-template@2` declares its parameters in a second comment, right after the contract comment. Under `@3`, the [comment `wording`](#wording-slots) may precede it. The comment `parameters` opens with `parameters:` and maps each name to a declaration with two optional keys:
 
 - `default`, a string, a number or a boolean: the value that the template receives when the spec sets none. The spec must set each parameter that declares no `default`;
 - `choices`, a list of such values: the only values that the parameter admits.
@@ -281,6 +284,140 @@ Metaplasmos stops the run before it writes any file when:
 - the declaration holds a key other than `default` and `choices`, or a default outside its `choices`.
 
 A read of a parameter that the declaration does not list raises an error that names the parameter, also under `default` or `is defined`, once the template runs that read. A declared parameter that the template never reads raises no error.
+
+#### Wording slots
+
+A wording slot holds a fixed text of a record template, such as a heading or the sentence around a list. That text can print in the language of each document. A template under `metaplasmos:record-template@3` must declare each slot read in it, except the two implicit slots described below, in a comment that opens with `wording:`. This comment follows the contract comment, before or after the comment `parameters`, and holds three keys:
+
+- `interface`, required: the name and the version of the set of slots, such as `example-glossary@1`;
+- `language`, required: the language tag of the defaults, such as `en`;
+- `slots`: the declaration of each slot, by slot name. A slot name is a letter followed by letters, digits or `_`.
+
+The declaration of a slot holds a required `default` and, for a text slot only, optional `placeholders`. The `default` fixes the kind of the slot:
+
+- a string declares a text slot. Its `placeholders` list the fields of the text, each written `{name}`, as in the `str.format` syntax of Python. The fields of the default must be the placeholders. Each field is a plain name, without an attribute, an index, a conversion or a format specification, and a literal brace is written `{{` or `}}`;
+- a mapping of strings declares a table slot. A table slot maps each identifier of a record, such as the kind of an entry, to its word. A word of a table prints as written, braces included.
+
+Every interface under `@3` also holds two implicit slots: `list_separator`, whose default is `", "`, and `range_separator`, whose default is `"–"`. A template can read both without a declaration, and must not declare either.
+
+A slot is read in one of three forms:
+
+| Slot | Read | Result |
+| ---- | ---- | ------ |
+| text without placeholders | `{{ wording.heading }}` | The text. |
+| text with placeholders | `{{ wording.see(entries=...) }}` | The text, with the argument of the same name in place of each field. |
+| table | `{{ wording.kinds[entry.kind] }}` | The word of the identifier, or `none` for an identifier absent from the table or not a string. |
+
+`{{ none }}` prints `None`, so a template should give a table read its own fallback, such as `or entry.kind`:
+
+```jinja
+{# metaplasmos:record-template@3 #}
+{# wording:
+  interface: example-glossary@1
+  language: en
+  slots:
+    heading: {default: Glossary}
+    see: {default: "See {entries}.", placeholders: [entries]}
+    kinds: {default: {noun: noun, verb: verb}}
+#}
+{{ wording.heading | heading(1) }}
+{% for entry in record.entries %}
+- {{ entry.term | escape_markdown }}: {{ wording.kinds[entry.kind] or entry.kind | escape_markdown }}
+{%- endfor %}
+
+{{ wording.see(entries=record.refs | join(wording.list_separator)) }}
+```
+
+The text of a slot prints as literal text, as a value passed through `escape_markdown` does. As after `escape_markdown`, only `heading` may follow a wording value, and `bullet_list` may follow a list of such values. Another filter, such as `upper`, acts on the reserved character of the value and leaves the text unchanged. The argument of a placeholder reads as Markdown, as a field without `escape_markdown` does. Therefore, to print literally inside a slot, a record field must pass through `escape_markdown` first. The run stops, before any file is written, at a read that:
+
+- prints a text slot with placeholders without calling it;
+- prints a table slot, or `wording` itself;
+- calls a text slot without one of its placeholders or with an undeclared argument;
+- passes to a placeholder an argument other than a string or a number, such as `none` or a boolean;
+- reads an undeclared slot by a computed name, such as `wording[record.slot]`.
+
+Under `@3`, the slots of a template also include the slots of each file imported, included or extended by the template or by a loaded file. These files are read before the render, and a missing file stops the run, also under `ignore missing` or in a list of alternatives. Each loaded file must open with its own contract comment, and a file that reads `wording` must declare `@3`. The slots of a loaded file are declared in a comment `wording` that holds `slots` alone, since only the main template may carry `interface` and `language`. Only the main template may declare parameters. A file may read only the slots declared in its own comment `wording` and the implicit slots. When two files declare one slot, they must give it the same default and the same placeholders. A macro of an imported file can read `parameters` and `wording` without `with context`. The files loaded by a template `@1` or `@2` are not checked. The contract, the parameters and the slots of a template and of its files are returned by the function `read_template_declarations` and printed by the command [`metaplasmos template-declarations`](cli-reference.md#metaplasmos-template-declarations-template).
+
+The values of the slots are set in `read.records.wording.<contract>`, by three optional keys:
+
+- `values` maps each language tag to the values of the slots. A text value must hold every placeholder of its slot, in any order. A table value may give the words of some identifiers only, and may add identifiers absent from the default;
+- `values_file` names a [file of values](#files-of-values), in one of the two forms of an entry of `templates`;
+- `interface` names the interface filled by the values.
+
+```yaml
+language: fr
+read:
+  records:
+    templates:
+      example:glossary@1: templates/glossary.md.j2
+    wording:
+      example:glossary@1:
+        values:
+          fr:
+            heading: Glossaire
+            see: "Voir {entries}."
+            kinds: {noun: nom, verb: verbe}
+documents:
+  - parts:
+      - file: glossary.yml
+```
+
+The key `language` selects the values of one language. For each slot, the tags are read in turn: the tag of `language`, then that tag without its last subtag, and so on. The search stops at the `language` of the defaults. Under `fr-CA`, the tags are `fr-CA` and `fr`. Tags compare without regard to case. The value of `fr-CA` overrides a text value of `fr`, and overrides a table of `fr` entry by entry. A text slot without a value under any of these tags prints its default, and so does each table entry without a word. These slots and entries are listed in a `UserWarning` at each render of a record, and Python prints an identical warning once by default. No warning is issued when the tags read include the `language` of the defaults, such as `en` under `en-GB`, since the defaults are the values of that language. Without `language`, every slot prints its default, and no warning is issued. The implicit slots print their defaults without a warning. Only the form of a tag is checked, so a tag of that form outside the registry of BCP 47, such as `french`, prints the defaults with a warning.
+
+##### Files of values
+
+A file of values holds the values of one interface, so that a package can ship the values of its templates in several languages. Its first key must be `_schema: metaplasmos:wording-values@1`. The key `interface` is required, and the key `values` has the form of the settings:
+
+```yaml
+_schema: metaplasmos:wording-values@1
+interface: example-glossary@1
+values:
+  fr:
+    heading: Glossaire
+    see: "Voir {entries}."
+    kinds: {noun: nom, verb: verbe}
+```
+
+The `values` of the settings merge slot by slot, and the entries of a table entry by entry, from the spec to the document to the part. A lower `values_file` replaces the inherited file whole, as an entry of `templates` is replaced. After the merge, the `values` override the values of the file kept by the merge, named by the lowest level that names one. Therefore, a value set by the spec overrides the file of a document. The document can clear that value with `null`, such as `fr: {heading: null}`, so that the value of its file prints. Likewise, `null` can clear one language, such as `fr: null`, or one table entry, such as `kinds: {verb: null}`. A lower level can clear the whole entry of a contract with `example:glossary@1: null`.
+
+##### Errors of the wording
+
+The keys `language` and `read.records.wording` are checked when the settings load. The template of a contract, its loaded files and the values of the contract are checked whenever a record of that contract renders, in every language of `values`, selected or not. Each check stops the run before any file is written. The exit status is 2 when:
+
+- `language`, or a language key of `values`, lacks the form of a language tag, such as `fr-CA`;
+- `wording` sets values for a contract without an entry in `templates`;
+- the entry of a contract holds a key other than `values`, `values_file` and `interface`, or a `values_file` in neither form of an entry of `templates`;
+- a file loaded by a template is missing;
+- a file of values is missing;
+- a file of values breaks its format, such as a first key other than `_schema`, another format, invalid YAML, a missing `interface`, an unknown key or malformed `values`.
+
+The exit status is 3 when a file of values belongs to a package that is not installed, or is not a folder on disk. The exit status is 1 when:
+
+- a value names a slot absent from the declarations of the template;
+- a value has another kind than the default of its slot;
+- the fields of a text value differ from the placeholders of its slot;
+- a field of a text value holds an attribute, an index, a conversion or a format specification;
+- a word or an identifier of a table value is not a string;
+- a value holds a character of the reserved range;
+- the `interface` of the settings or of the file of values differs from the `interface` of the template;
+- `wording` sets values for a template `@1` or `@2`;
+- a template `@1` or `@2` holds a comment `wording`;
+- a template `@1` or `@2` reads `wording` without assigning it itself;
+- a comment `wording` holds invalid YAML or an unknown key;
+- the comment `wording` of the main template lacks `interface` or `language`;
+- the `interface` of that comment lacks its version, or its `language` lacks the form of a language tag;
+- a slot name is not a letter followed by letters, digits or `_`;
+- a slot declaration lacks a `default`;
+- a slot declaration holds a key other than `default` and `placeholders`;
+- the fields of a default differ from its `placeholders`;
+- a table slot declares `placeholders`;
+- a template declares an implicit slot;
+- a file reads a slot absent from its own comment `wording`;
+- two files declare one slot with different defaults or placeholders;
+- a loaded file opens without a contract comment;
+- a loaded file holds a comment `parameters`, or a comment `wording` with `interface` or `language`;
+- a loaded file declares slots while the main template holds no comment `wording`;
+- a template loads a file by a computed name, such as `{% include record.file %}`.
 
 An output overwrites a record or its record template only under `--force`. `convert-file` applies this check when `--output` names a file.
 

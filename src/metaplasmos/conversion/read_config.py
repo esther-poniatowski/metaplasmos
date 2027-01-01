@@ -15,6 +15,7 @@ from typing import Any, Mapping
 
 from ._settings import (
     SettingsTypeError,
+    as_language_tag,
     as_str,
     build_group,
     ensure_known_keys,
@@ -230,9 +231,93 @@ def _as_scalar(value: Any, context: str) -> Scalar:
     return value
 
 
+WORDING_ENTRY_KEYS = frozenset({"values", "values_file", "interface"})
+"""Keys of the entry of one contract in ``read.records.wording``."""
+
+
+@dataclass(frozen=True)
+class WordingEntry:
+    """Values of the wording slots of the template of one contract.
+
+    Parameters
+    ----------
+    values : Mapping[str, Mapping[str, Any]]
+        Value of each slot, by language tag then slot name: a string for a text slot, a mapping
+        of identifiers to words for a table slot. The reader checks each value against the
+        slots that the template declares.
+    values_file : TemplateSource | None
+        File of values, as a path relative to the folder of the specification or a file of a
+        package; the values of the entry override its values, slot by slot.
+    interface : str | None
+        Slot interface that the values fill, such as ``example-glossary@1``; the reader rejects
+        the values when the template declares another interface.
+    """
+
+    values: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    values_file: TemplateSource | None = None
+    interface: str | None = None
+
+
+def as_wording_values(value: Any, context: str) -> dict[str, dict[str, Any]]:
+    """Read values by language tag and slot name, where ``null`` clears a value.
+
+    A null language, slot or table entry is left out, so that the value below it applies: the
+    value of the file of values, then the default of the template.
+
+    Examples
+    --------
+    >>> as_wording_values({"fr": {"see": "Voir", "kinds": {"noun": "nom", "verb": None}}}, "v")
+    {'fr': {'see': 'Voir', 'kinds': {'noun': 'nom'}}}
+    """
+    values: dict[str, dict[str, Any]] = {}
+    for language, slots in ensure_mapping(value, context).items():
+        if slots is None:
+            continue
+        tag = as_language_tag(language, f"{context}.{language}")
+        slot_context = f"{context}.{language}"
+        read: dict[str, Any] = {}
+        for slot, item in ensure_mapping(slots, slot_context).items():
+            if item is None:
+                continue
+            if isinstance(item, Mapping):
+                read[str(slot)] = {key: word for key, word in item.items() if word is not None}
+            else:
+                read[str(slot)] = item
+        values[tag] = read
+    return values
+
+
+def _as_wording(value: Any, context: str) -> dict[str, WordingEntry]:
+    """Read the values of the wording slots, by record contract.
+
+    An entry ``null`` clears the values that a contract inherits from a higher level.
+    """
+    entries: dict[str, WordingEntry] = {}
+    for contract, entry in ensure_mapping(value, context).items():
+        if entry is None:
+            continue
+        entry_context = f"{context}.{contract}"
+        mapping = ensure_mapping(entry, entry_context)
+        ensure_known_keys(mapping, allowed=set(WORDING_ENTRY_KEYS), context=entry_context)
+        values_file = mapping.get("values_file")
+        interface = mapping.get("interface")
+        entries[str(contract)] = WordingEntry(
+            values=as_wording_values(mapping.get("values"), f"{entry_context}.values"),
+            values_file=(
+                None
+                if values_file is None
+                else TemplateSource.from_value(values_file, f"{entry_context}.values_file")
+            ),
+            interface=(
+                None if interface is None else as_str(interface, f"{entry_context}.interface")
+            ),
+        )
+    return entries
+
+
 @dataclass(frozen=True)
 class ReadRecordsConfig:
-    """Templates of the reader of YAML records, and the values of their parameters.
+    """Templates of the reader of YAML records, and the values of their parameters and wording.
 
     Parameters
     ----------
@@ -242,10 +327,13 @@ class ReadRecordsConfig:
     parameters : Mapping[str, Mapping[str, Scalar]]
         Values of the parameters that the template of each contract declares, by parameter
         name; the reader checks them against the declaration of the template.
+    wording : Mapping[str, WordingEntry]
+        Values of the wording slots that the template of each contract declares.
     """
 
     templates: Mapping[str, TemplateSource] = field(default_factory=dict)
     parameters: Mapping[str, Mapping[str, Scalar]] = field(default_factory=dict)
+    wording: Mapping[str, WordingEntry] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -271,7 +359,8 @@ class ReadConfig:
         ------
         ValueError
             If the block holds an unknown key, if two marked spans share a marker, or if
-            ``records.parameters`` sets values for a contract without a template.
+            ``records.parameters`` or ``records.wording`` sets values for a contract without
+            a template.
         TypeError
             If a value has the wrong type.
         """
@@ -296,10 +385,17 @@ class ReadConfig:
                 re.compile(pattern)
             except re.error as error:
                 raise ValueError(f"{context}: invalid pattern {pattern!r}: {error}") from error
-        for contract, values in config.records.parameters.items():
-            if values and contract not in config.records.templates:
+        set_values = [
+            ("parameters", contract, bool(values))
+            for contract, values in config.records.parameters.items()
+        ] + [
+            ("wording", contract, bool(entry.values or entry.values_file))
+            for contract, entry in config.records.wording.items()
+        ]
+        for group, contract, is_set in set_values:
+            if is_set and contract not in config.records.templates:
                 raise ValueError(
-                    f"{context}.records.parameters.{contract}: no template for this contract "
+                    f"{context}.records.{group}.{contract}: no template for this contract "
                     "in read.records.templates"
                 )
         return config
@@ -323,6 +419,10 @@ _GROUP_CLASSES: dict[str, type] = {
 }
 
 _GROUP_COERCERS: dict[str, dict[str, Any]] = {
-    "records": {"templates": _as_template_sources, "parameters": _as_parameters}
+    "records": {
+        "templates": _as_template_sources,
+        "parameters": _as_parameters,
+        "wording": _as_wording,
+    }
 }
 """Coercers of the fields whose annotation has no default coercer, by group."""

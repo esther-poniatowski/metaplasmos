@@ -1,4 +1,4 @@
-"""Settings of one conversion: the blocks ``read`` and ``write`` of a specification.
+"""Settings of one conversion: the blocks ``read`` and ``write`` and the key ``language``.
 
 A specification, each of its documents and parts, and the configuration file of
 ``convert-file`` share one schema::
@@ -8,6 +8,7 @@ A specification, each of its documents and parts, and the configuration file of
     write:
       latex:       # how the LaTeX writer writes the model
         headings: {commands: {1: chapter}}
+    language: fr   # selects the values of the wording slots of record templates
 
 :class:`ConversionConfig` holds both blocks; the reader receives :attr:`ConversionConfig.read`
 and the LaTeX writer :attr:`ConversionConfig.latex`.
@@ -19,7 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping
 import warnings
 
-from ._settings import deep_merge, ensure_known_keys, ensure_mapping
+from ._settings import as_language_tag, deep_merge, ensure_known_keys, ensure_mapping
 from .latex_config import LaTeXConfig, ParagraphConfig
 from .markdown_config import MarkdownConfig
 from .read_config import ReadConfig, ReadParagraphConfig
@@ -27,17 +28,21 @@ from .read_config import ReadConfig, ReadParagraphConfig
 WRITERS = ("latex", "markdown")
 """Output formats that the block ``write`` admits, each with the settings of its writer."""
 
-WHOLE_ENTRIES = (("read", "records", "templates", "*"),)
+WHOLE_ENTRIES = (
+    ("read", "records", "templates", "*"),
+    ("read", "records", "wording", "*", "values_file"),
+)
 """Settings that a lower block replaces whole instead of merging key by key.
 
-An entry of ``read.records.templates`` names one file, either as a path or as a package and a
-path. A merge key by key would join the package of an inherited entry to the path of a lower
-one, and so read a file of the consumer from the package of a producer.
+An entry of ``read.records.templates`` and a ``values_file`` of ``read.records.wording`` each
+name one file, either as a path or as a package and a path. A merge key by key would join the
+package of an inherited entry to the path of a lower one, and so read a file of the consumer
+from the package of a producer.
 """
 
 
 def merge_settings(base: Mapping[str, Any], override: Mapping[str, Any]) -> dict[str, Any]:
-    """Merge the blocks ``read`` and ``write`` of a lower level into those of a higher one.
+    """Merge the settings of a lower level into those of a higher one.
 
     Each key merges key by key, except the entries of :data:`WHOLE_ENTRIES`, which the lower
     block replaces whole.
@@ -65,10 +70,15 @@ class ConversionConfig:
     read: ReadConfig = field(default_factory=ReadConfig)
     latex: LaTeXConfig = field(default_factory=LaTeXConfig)
     markdown: MarkdownConfig = field(default_factory=MarkdownConfig)
+    language: str | None = None
+    """Language tag of BCP 47 that selects the values of the wording slots, such as ``fr``;
+    ``None`` prints the defaults of each template."""
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any] | None) -> ConversionConfig:
-        """Read the blocks ``read`` and ``write``, where an absent key keeps its default.
+        """Read the blocks ``read`` and ``write`` and the key ``language``.
+
+        An absent key keeps its default.
 
         Raises
         ------
@@ -78,23 +88,31 @@ class ConversionConfig:
             If a value has the wrong type.
         """
         data = ensure_mapping(data, "settings")
-        ensure_known_keys(data, allowed={"read", "write"}, context="settings")
+        ensure_known_keys(data, allowed={"read", "write", "language"}, context="settings")
         write = ensure_mapping(data.get("write"), "write")
         ensure_known_keys(write, allowed=set(WRITERS), context="write")
         config = cls(
             read=ReadConfig.from_dict(data.get("read")),
             latex=LaTeXConfig.from_dict(write.get("latex")),
             markdown=MarkdownConfig.from_dict(write.get("markdown")),
+            language=(
+                None
+                if data.get("language") is None
+                else as_language_tag(data["language"], "language")
+            ),
         )
         _warn_on_lead_in_templates(config.read.paragraphs, config.latex.paragraphs)
         return config
 
     def to_dict(self) -> dict[str, Any]:
         """Write the settings as the plain values of the blocks ``read`` and ``write``."""
-        return {
+        written: dict[str, Any] = {
             "read": self.read.to_dict(),
             "write": {"latex": self.latex.to_dict(), "markdown": self.markdown.to_dict()},
         }
+        if self.language is not None:
+            written["language"] = self.language
+        return written
 
     def with_overrides(self, overrides: Mapping[str, Any] | None) -> ConversionConfig:
         """Return the settings where the overrides replace the current values, key by key."""

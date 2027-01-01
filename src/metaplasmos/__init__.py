@@ -44,10 +44,12 @@ except PackageNotFoundError:
 from metaplasmos.api import (
     DocumentResult,
     SpecResult,
+    TemplateDeclarations,
     WriterOutputs,
     convert_file,
     convert_spec,
     convert_string,
+    read_template_declarations,
 )
 from metaplasmos.conversion import ConversionConfig, MarkdownToLaTeXConverter
 from metaplasmos.parsers.markdown_converter import convert_markdown_to_latex
@@ -57,6 +59,7 @@ __all__ = [
     "DocumentResult",
     "MarkdownToLaTeXConverter",
     "SpecResult",
+    "TemplateDeclarations",
     "WriterOutputs",
     "__version__",
     "convert_file",
@@ -64,6 +67,7 @@ __all__ = [
     "convert_spec",
     "convert_string",
     "info",
+    "read_template_declarations",
 ]
 
 

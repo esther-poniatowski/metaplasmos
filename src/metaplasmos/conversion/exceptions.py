@@ -36,6 +36,32 @@ class SelectionError(ConversionError):
     """Raised when the heading path of a part names no heading, or more than one."""
 
 
+class RecordError(ConversionError):
+    """Raised when a record, its template or the rendering of the record fails."""
+
+
+class TemplateNotFoundError(RecordError):
+    """Raised when the file of a template, an imported file or a file of values is missing."""
+
+    exit_code = 2
+
+
+class FileFormatError(RecordError):
+    """Raised when a file of a format of Metaplasmos, such as a file of values, declares no format
+    or another format in its first key ``_schema``, or breaks the structure of its format.
+
+    The exit status is 2, as the workspace command-line conventions fix for a wrong ``_schema``.
+    """
+
+    exit_code = 2
+
+
+class PackageNotFoundError(RecordError):
+    """Raised when the package named for a template or a file of values is not installed."""
+
+    exit_code = 3
+
+
 class OverwriteError(MetaplasmosError):
     """Raised when an output would overwrite an input of the conversion, without ``--force``.
 

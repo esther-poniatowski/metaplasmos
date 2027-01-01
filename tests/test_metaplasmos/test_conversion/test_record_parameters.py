@@ -8,12 +8,8 @@ import pytest
 
 from metaplasmos.api import convert_spec
 from metaplasmos.conversion.read_config import ReadConfig
-from metaplasmos.conversion.records import (
-    RecordError,
-    RecordsReader,
-    TemplateParameter,
-    _declared_parameters,
-)
+from metaplasmos.conversion.record_templates import declared_parameters
+from metaplasmos.conversion.records import RecordError, RecordsReader, TemplateParameter
 
 CONTRACT = "example:note@1"
 V2 = "{# metaplasmos:record-template@2 #}\n"
@@ -66,7 +62,7 @@ def test_parameter_named_after_a_method_of_a_mapping_is_read(tmp_path: Path) -> 
 
 def test_declaration_is_read_from_the_second_comment() -> None:
     text = V2 + "{# parameters:\n  mode: {}\n  size: {default: 2, choices: [1, 2]} #}\n"
-    assert _declared_parameters(text, "note.md.j2") == {
+    assert declared_parameters(text, "note.md.j2") == {
         "mode": TemplateParameter(name="mode"),
         "size": TemplateParameter(name="size", default=2, choices=(1, 2)),
     }
@@ -155,7 +151,7 @@ def test_contract_one_takes_no_parameter(tmp_path: Path) -> None:
         _render(tmp_path, v1 + "x\n", {"form": "list"})
     with pytest.raises(RecordError, match="take no comment parameters"):
         _render(tmp_path, v1 + "{# parameters:\n  form: {} #}\nx\n")
-    with pytest.raises(RecordError, match="'parameters' is undefined"):
+    with pytest.raises(RecordError, match="reads parameters, which metaplasmos:record-template@2"):
         _render(tmp_path, v1 + "{{ parameters }}\n")
 
 

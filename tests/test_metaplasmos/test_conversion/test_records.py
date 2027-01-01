@@ -250,7 +250,7 @@ def test_invalid_record_is_rejected(records: Path, record: str, message: str) ->
     ("template", "record", "message"),
     [
         ("No declaration.\n", "", "must open with the comment"),
-        ("{# metaplasmos:record-template@3 #}\n", "", "declares metaplasmos:record-template@3"),
+        ("{# metaplasmos:record-template@4 #}\n", "", "declares metaplasmos:record-template@4"),
         (DECLARATION + "{{ record.missing }}\n", "", "missing"),
         (DECLARATION + "{{ record.title | heading(7) }}\n", "title: x\n", "beyond 6"),
         (DECLARATION + "{{ record.title | heading(0) }}\n", "title: x\n", "level from 1"),
