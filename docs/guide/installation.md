@@ -19,7 +19,7 @@ pip install git+https://github.com/esther-poniatowski/metaplasmos.git
 The package is available on the `eresthanaconda` channel:
 
 ```sh
-conda install -c eresthanaconda metaplasmos
+conda install -c https://esther-poniatowski.github.io/eresthanaconda metaplasmos
 ```
 
 ## From Source
