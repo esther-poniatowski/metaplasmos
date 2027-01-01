@@ -4,11 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 
-## [Unreleased]
-
-The command line follows the workspace [command-line conventions](https://github.com/esther-poniatowski/keystone/blob/main/docs/internals/cli-conventions.md).
+## [0.3.0] - 2027-01-01
 
 ### Added
+- The tests run each example of the guide and of the README through the functions and the command line of Metaplasmos. Each output, warning and error must match the text of the guide. Every other fenced block of the guide states why it does not run.
 - The contract `metaplasmos:record-template@3` gives a record template the global `wording`, whose slots hold the fixed text of the template. This text can print in the language of each document. The template declares its interface, the language of its defaults and its slots in a comment `{# wording: ... #}`. A text slot may declare placeholders, and the template must fill them by a call. A table slot maps the identifiers of a record to their words. The values are set by language in `read.records.wording.<contract>`, directly or through a file of values that opens with `_schema: metaplasmos:wording-values@1`. The key `language` selects the values of one language, with a fallback from `fr-CA` to `fr`. A slot without a value under the selected tag or its shorter tags prints its default, and a warning lists it unless the search reaches the language of the defaults. The fixed text prints as literal text, and the arguments of placeholders read as Markdown. The slots `list_separator` and `range_separator` belong to every interface. A template under `@3` can read `parameters` as under `@2`, and a macro imported without context can read `parameters` and `wording`.
 - The slots of a template under `@3` include those of each file imported, included or extended by the template or by a loaded file. Each loaded file must declare its contract, and every file is read before the render. The run stops when a loaded file breaks a rule of its declarations, such as a read of an undeclared slot or a comment `parameters`.
 - The key `language` of a spec, a document, a part and the settings file of `convert-file` holds a language tag of BCP 47 (Best Current Practice 47). A lower level replaces it, and `null` clears it.
@@ -19,7 +18,6 @@ The command line follows the workspace [command-line conventions](https://github
 - The key `format` of a document names its writers, `latex`, `markdown` or both, and each writer writes every part. The group `write.markdown.title_file` gives the template of the Markdown title file of a part, and a writer outside the `format` ignores its forms.
 - The key `select` of a part keeps one heading of its source and the subtree of that heading. Its `heading` joins heading texts with `#`, as an Obsidian link to a nested heading does, and its `level` sets the level of the heading, or `source` keeps it. A missing or repeated heading raises `SelectionError` before any file is written. `HeadingSelection` and `select_heading` carry the selection, and `MarkdownParser.read_body` and `MarkdownParser.take_first_heading` let it run before the first heading titles the document.
 - A heading mapped in `headings.environments` can pass its text to its environment. The mapping form `{environment: <name>, title_template: <template>}` opens the environment followed by the template, in which `{title}` stands for the converted heading. The name form keeps opening the environment without an argument.
-- `metaplasmos convert --force` and `metaplasmos convert-file --force` allow an output to overwrite an input of the conversion. Without `--force`, an output that names the Markdown source, the spec, the template or the `--config` file stops the command with status 2 and an error naming the file, before any file is written.
 - Inline nodes in the document model: `Text`, `RawInline`, `Code`, `Math`, `LineBreak`, `Strong`, `Emphasis`, `MarkedSpan`, `Link`, `Citation`, `CrossReference`, `Footnote` and `WikiLink`, read by `InlineParser`. `NodeVisitor` is generic in the return type of its visit methods.
 - `inline.text_escape_map` escapes the special characters of literal text; its default escapes `#`, `%` and `&`.
 - The blocks `read` and `write.latex` of a spec, of a chapter and of the settings file of `convert-file -c`. `read` holds the reader settings: `parsing`, `headings.anchor_level`, `headings.drop_first_heading`, `inline.marked_spans`, `cross_references.prefixes`, `code_blocks.raw_tex_languages` and the label separators. `write.latex` holds the settings of the LaTeX writer. `ReadConfig` and `LaTeXConfig` model the two blocks, and `ConversionConfig` holds both.
@@ -63,8 +61,6 @@ The command line follows the workspace [command-line conventions](https://github
   - emphasis may surround a formula, marked spans may hold code spans, and footnotes read code spans, formulas and links;
   - a link to `#My%20Title` decodes its target before the identifier is derived.
 - `metaplasmos --help` states the purpose of the command.
-- `metaplasmos convert-file` names its output file `--output` (short form `-o`), the name that the conventions reserve for one output file. The former name `--out` is no longer accepted.
-- An absent `--spec`, `--config` or input file, an invalid spec and an invalid conversion config stop the command with status 2 and a message, instead of a traceback.
 
 ### Removed
 - The block `conversion` and its aliases `rules` and `options`, the top-level and chapter key `anchor_level`, the group aliases `list` and `code-blocks`, the string form of `horizontal_rule`, and `has_anchor_override`. A spec that holds them stops with an error naming the key.
@@ -74,10 +70,22 @@ The command line follows the workspace [command-line conventions](https://github
 - `InlineTransformer`, and the `inline_transformer` argument of `LaTeXGenerator`. The inline parser and the generator replace them.
 
 ### Fixed
+- The default template of images, `write.latex.images.block_template`, prints the environment `center` around the include command, on three lines. The former template printed one line with doubled backslashes and a literal `\n`.
 - A wording value or an escaped field passed through `escape_markdown` again prints its text; it printed a reserved character of plane 16 in the output. The reader now reserves the whole plane, U+100000 to U+10FFFF, in records and templates, and stops the run when a reserved character remains in a converted record.
 - A settings value of the wrong type, such as a number for the group `read.headings`, stops `convert` and `convert-file` with status 2 and a message that names the key, as an invalid configuration does. Such a value ended the command in a traceback with status 1. The type errors of the settings raise `SettingsTypeError`, a subclass of both `TypeError` and `ValueError`.
 - A mapping entry of `read.records.templates` in the `read` block of a document or a part replaces the inherited entry whole, as the configuration guide states. The entry was merged key by key, so an entry that named only `path` kept the `package` of the inherited entry and read the template from that package; such an entry is now rejected.
 - An exception raised while a record template renders, such as a `KeyError` from `str.format`, a division by zero or a recursive macro, stops the run with a `RecordError` that names the record and the template. Such an exception ended the run in a traceback without these names.
+
+## [0.2.0] - 2026-11-11
+
+The command line follows the workspace [command-line conventions](https://github.com/esther-poniatowski/keystone/blob/main/docs/internals/cli-conventions.md).
+
+### Added
+- `loretex convert --force` and `loretex convert-file --force` allow an output to overwrite an input of the conversion. Without `--force`, an output that names the Markdown source, the spec, the template or the `--config` file stops the command with status 2 and an error naming the file, before any file is written.
+
+### Changed
+- `loretex convert-file` names its output file `--output` (short form `-o`), the name that the conventions reserve for one output file. The former name `--out` is no longer accepted.
+- An absent `--spec`, `--config` or input file, an invalid spec and an invalid conversion config stop the command with status 2 and a message, instead of a traceback.
 
 ## [0.1.0] - 2026-02-03
 

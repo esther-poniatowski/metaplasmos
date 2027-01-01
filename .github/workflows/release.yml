@@ -46,7 +46,8 @@ jobs:
           python-version: "3.12"
 
       - name: Install Semantic Release
-        run: pip install python-semantic-release
+        # The stamp of CITATION.cff by version_variables is verified for this version only.
+        run: pip install python-semantic-release==10.0.2
 
       - name: Record Starting Commit
         id: head
