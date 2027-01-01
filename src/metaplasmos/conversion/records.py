@@ -25,7 +25,14 @@ reader binds each declared parameter to its value or its default before the temp
 The contract ``metaplasmos:record-template@3`` adds the global ``wording``, whose slots a
 comment ``{# wording: ... #}`` declares, and makes ``parameters`` a global, so that a macro
 imported without context reads both. :mod:`metaplasmos.conversion.record_templates` reads the
-declarations, and :mod:`metaplasmos.conversion.wording` checks and prints the values.
+declarations, and :mod:`metaplasmos.conversion.wording` checks and prints the values. The
+contract also adds three filters, whose punctuation is wording:
+
+- ``join_list`` joins texts with the slot ``list_separator``;
+- ``collapse_ranges`` prints each range of consecutive items as its ends, around the slot
+  ``range_separator``;
+- ``lead_in(terminator, qualifier=none)`` declares the label of a lead-in, which
+  :func:`restore_literals` builds into the model.
 
 The dialect of the Markdown reader keeps some escapes as raw TeX, such as ``\\[`` and ``\\\\``,
 so no Markdown escape makes every character literal. ``escape_markdown`` therefore writes one
@@ -38,18 +45,21 @@ from __future__ import annotations
 from dataclasses import dataclass, fields, is_dataclass, replace
 from pathlib import Path
 import re
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 from urllib.parse import unquote
 
 from jinja2 import FileSystemLoader, StrictUndefined
 from jinja2.sandbox import SandboxedEnvironment
 import yaml
 
+from ..utils.sequences import collapse_ranges, join_texts
 from .exceptions import RecordError
 from .labels import slugify
-from .nodes import Document, Link, Section, Text, WikiLink
+from .nodes import Document, Inline, LeadIn, Link, Paragraph, Section, Text, WikiLink
+from .parser import LABEL_MARKS
 from .read_config import ReadConfig, Scalar, WordingEntry
 from .record_templates import (
+    CONTRACT_FILTERS,
     TEMPLATE_CONTRACT,
     TEMPLATE_CONTRACT_V1,
     TEMPLATE_CONTRACT_V2,
@@ -87,6 +97,11 @@ _MARKER_BASE = 0x100000
 _MARKER_LAST = 0x10FFFD
 _MARKER = re.compile("[\U00100000-\U0010fffd]")
 _RESERVED = re.compile("[\U00100000-\U0010ffff]")
+# The two noncharacters of plane 16 enclose the label that the filter lead_in declares; two
+# literal markers follow the closing one, for the terminator and the qualifier.
+_LEAD_IN_OPEN = "\U0010fffe"
+_LEAD_IN_CLOSE = "\U0010ffff"
+_LEAD_IN_MARKERS = re.compile("[\U0010fffe\U0010ffff]")
 _HEADING = re.compile(r"^(#{1,6})(?=[ \t]|$)")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
@@ -286,7 +301,9 @@ class RecordsReader:
             context["parameters"] = parameters
             return
         environment.globals["parameters"] = parameters
-        environment.globals["wording"] = self._wording(declarations, entry, contract, literals)
+        wording = self._wording(declarations, entry, contract, literals)
+        environment.globals["wording"] = wording
+        environment.filters.update(_filters_of_wording(wording, literals))
 
     def _wording(
         self,
@@ -321,8 +338,48 @@ class RecordsReader:
             "shift_headings": _shift_headings,
             "bullet_list": _bullet_list,
         }
+        assert set(filters) == {
+            name for name, first in CONTRACT_FILTERS.items() if first == TEMPLATE_CONTRACT_V1
+        }
         environment.filters.update(filters)
         return environment
+
+
+def _filters_of_wording(wording: Wording, literals: list[str]) -> dict[str, Callable[..., Any]]:
+    """Return the filters of the contract ``@3``, whose punctuation comes from the wording.
+
+    The separators print as the markers of the values of ``list_separator`` and
+    ``range_separator``, so that they read as literal text.
+    """
+    list_separator = str(wording.read("list_separator"))
+    range_separator = str(wording.read("range_separator"))
+
+    def join_list(items: Any) -> str:
+        return join_texts(_items(items, "join_list"), list_separator)
+
+    def collapse(
+        items: Any,
+        group: str | None = None,
+        ordinal: str | None = None,
+        name: str | None = None,
+        minimum: int = 3,
+    ) -> list[str]:
+        return collapse_ranges(
+            _items(items, "collapse_ranges"), range_separator, group, ordinal, name, minimum
+        )
+
+    def lead_in(value: Any, terminator: Any, qualifier: Any = None) -> str:
+        return _lead_in(value, terminator, qualifier, literals)
+
+    filters: dict[str, Callable[..., Any]] = {
+        "join_list": join_list,
+        "collapse_ranges": collapse,
+        "lead_in": lead_in,
+    }
+    assert set(filters) == {
+        name for name, first in CONTRACT_FILTERS.items() if first == TEMPLATE_CONTRACT
+    }
+    return filters
 
 
 def restore_literals(
@@ -349,15 +406,29 @@ def restore_literals(
     Document
         Model without markers.
 
+    A paragraph that opens with a label of the filter ``lead_in`` first becomes a paragraph that
+    opens with a :class:`LeadIn`, with the terminator and the qualifier that the filter stored.
+
     Raises
     ------
     RecordError
-        If a character of plane 16 remains in the restored model, so that no reserved character
+        If a lead-in of ``lead_in`` does not open a paragraph, if its label does not close every
+        emphasis and link that it opens, if its label is empty or ends with whitespace, with its
+        terminator or with a mark of :data:`~metaplasmos.conversion.parser.LABEL_MARKS`, or if a
+        character of plane 16 remains in the restored model, so that no reserved character
         reaches an output.
     """
     if not literals:
         return document
-    restored = _restore(document, tuple(literals), settings)
+    values = tuple(literals)
+    declared = _build_lead_ins(document, values)
+    if _reserved_character(declared, _LEAD_IN_MARKERS) is not None:
+        raise RecordError(
+            "a lead-in of the filter lead_in must open a paragraph: at the top level, in a list "
+            "item, in a quotation or in a callout, not in a heading, a table cell, a link, code "
+            "or the middle of a paragraph"
+        )
+    restored = _restore(declared, values, settings)
     assert isinstance(restored, Document)
     remaining = _reserved_character(restored)
     if remaining is not None:
@@ -396,10 +467,111 @@ def _restore(value: Any, literals: tuple[str, ...], settings: ReadConfig) -> Any
     return value
 
 
-def _reserved_character(value: Any) -> str | None:
-    """Return the first character of plane 16 in any string of a model, or ``None``."""
+def _build_lead_ins(value: Any, literals: tuple[str, ...]) -> Any:
+    """Turn each paragraph that opens with a label of ``lead_in`` into one with a lead-in."""
+    if isinstance(value, Paragraph):
+        return _declared_lead_in(value, literals)
+    if isinstance(value, list):
+        return [_build_lead_ins(item, literals) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_build_lead_ins(item, literals) for item in value)
+    if is_dataclass(value) and not isinstance(value, type):
+        changes = {
+            item.name: _build_lead_ins(getattr(value, item.name), literals)
+            for item in fields(value)
+        }
+        return replace(value, **changes)
+    return value
+
+
+def _declared_lead_in(paragraph: Paragraph, literals: tuple[str, ...]) -> Paragraph:
+    """Return a paragraph whose opening label of ``lead_in`` becomes a :class:`LeadIn`.
+
+    The filter writes the opening marker, the label, the closing marker, and the markers of the
+    terminator and of the qualifier. The closing marker must lie at the top level of the
+    paragraph, so that the label closes every emphasis and link that it opens.
+    """
+    children = paragraph.children
+    first = children[0] if children else None
+    if not (isinstance(first, Text) and first.text.startswith(_LEAD_IN_OPEN)):
+        return paragraph
+    items: list[Inline] = [Text(first.text[1:], literal=first.literal), *children[1:]]
+    label: list[Inline] = []
+    for index, node in enumerate(items):
+        if not (isinstance(node, Text) and _LEAD_IN_CLOSE in node.text):
+            label.append(node)
+            continue
+        before, after = node.text.split(_LEAD_IN_CLOSE, 1)
+        if before:
+            label.append(Text(before, literal=node.literal))
+        terminator, qualifier = (_literal_at(after, position, literals) for position in (0, 1))
+        tail = after[2:].lstrip(" \t")
+        rest: list[Inline] = [Text(tail, literal=node.literal)] if tail else []
+        _check_label(label, terminator, literals)
+        lead_in = LeadIn(
+            children=label,
+            qualifier=qualifier or None,
+            qualifier_text=qualifier or None,
+            terminator=terminator,
+        )
+        return replace(paragraph, children=[lead_in, *rest, *items[index + 1 :]])
+    raise RecordError(
+        "the label of the filter lead_in must close every emphasis and link that it opens"
+    )
+
+
+def _literal_at(text: str, position: int, literals: tuple[str, ...]) -> str:
+    """Return the value of the literal marker at a position of a text, as ``lead_in`` wrote it."""
+    if position >= len(text) or _MARKER.fullmatch(text[position]) is None:
+        raise RecordError(
+            "a lead-in of the filter lead_in lost its terminator or its qualifier; print the "
+            "output of the filter whole"
+        )
+    index = ord(text[position]) - _MARKER_BASE
+    if index >= len(literals):
+        raise RecordError("a lead-in of the filter lead_in holds an unknown marker")
+    return literals[index]
+
+
+def _check_label(label: list[Inline], terminator: str, literals: tuple[str, ...]) -> None:
+    """Reject an empty label, and a label that ends with whitespace, its terminator or a mark."""
+    texts = [_substitute(node.text, literals) for node in label if isinstance(node, Text)]
+    if len(texts) == len(label) and not "".join(texts).strip():
+        raise RecordError("the filter lead_in needs a nonempty label")
+    ending = _final_text(label)
+    if ending is None:
+        return
+    ending = _substitute(ending, literals)
+    if ending[-1:].isspace():
+        raise RecordError(f"the label {ending!r} of the filter lead_in ends with whitespace")
+    if terminator and ending.endswith(terminator):
+        raise RecordError(
+            f"the label {ending!r} of the filter lead_in already ends with its terminator "
+            f"{terminator!r}"
+        )
+    if ending[-1:] and ending[-1] in LABEL_MARKS:
+        raise RecordError(
+            f"the label {ending!r} of the filter lead_in ends with the mark {ending[-1]!r}, "
+            f"which would print beside the terminator; pass that mark as the terminator"
+        )
+
+
+def _final_text(nodes: Sequence[Any]) -> str | None:
+    """Return the text of the last text node at the end of inlines, or ``None`` for none."""
+    if not nodes:
+        return None
+    last = nodes[-1]
+    if isinstance(last, Text):
+        return last.text
+    children = getattr(last, "children", None)
+    return _final_text(children) if isinstance(children, list) else None
+
+
+def _reserved_character(value: Any, pattern: re.Pattern[str] = _RESERVED) -> str | None:
+    """Return the first character of a pattern of plane 16 in any string of a model, or
+    ``None``."""
     if isinstance(value, str):
-        match = _RESERVED.search(value)
+        match = pattern.search(value)
         return None if match is None else match.group(0)
     if isinstance(value, (list, tuple)):
         items: Any = value
@@ -410,7 +582,7 @@ def _reserved_character(value: Any) -> str | None:
     else:
         return None
     for item in items:
-        found = _reserved_character(item)
+        found = _reserved_character(item, pattern)
         if found is not None:
             return found
     return None
@@ -532,9 +704,14 @@ def _check_markers(markdown: str, count: int, path: Path) -> None:
     """Reject a character of plane 16 that ``escape_markdown`` did not write.
 
     A template can still produce such a character from an expression, such as a string escape,
-    after the scans of the record and of the template text.
+    after the scans of the record and of the template text. The two markers of ``lead_in`` pass
+    when the render wrote a literal, since each call of the filter writes two and
+    :func:`restore_literals` then stops the run at a marker outside a declared lead-in; without
+    a literal, :func:`restore_literals` reads no marker, so a lead-in marker is rejected here.
     """
     for match in _RESERVED.finditer(markdown):
+        if count and _LEAD_IN_MARKERS.fullmatch(match.group(0)):
+            continue
         if ord(match.group(0)) - _MARKER_BASE >= count:
             raise RecordError(
                 f"{path}: the record or its template holds the private-use character "
@@ -634,10 +811,59 @@ def _bullet_list(items: Any) -> str:
     >>> _bullet_list(["one", "two\\nlines"])
     '- one\\n- two\\n  lines'
     """
-    if items is None or isinstance(items, (str, Mapping)) or not isinstance(items, (list, tuple)):
-        raise RecordError(f"bullet_list needs a sequence, not {items!r}")
     written: list[str] = []
-    for item in items:
+    for item in _items(items, "bullet_list"):
         first, *rest = _scalar(item, "bullet_list").split("\n")
         written.append("\n".join([f"- {first}", *(f"  {line}" if line else "" for line in rest)]))
     return "\n".join(written)
+
+
+def _items(value: Any, filter_name: str) -> list[Any]:
+    """Return the items of a list, a tuple or the output of a filter such as ``map``.
+
+    A string, a mapping and a set are rejected: the first two are no list of items, and a set
+    holds its items in an arbitrary order.
+
+    Examples
+    --------
+    >>> _items((item for item in "ab"), "join_list")
+    ['a', 'b']
+    """
+    if isinstance(value, (str, bytes, Mapping, set, frozenset)) or not isinstance(
+        value, Iterable
+    ):
+        raise RecordError(
+            f"{filter_name} needs a sequence: a list, a tuple or the output of a filter such as "
+            f"map, not {value!r}"
+        )
+    return list(value)
+
+
+def _lead_in(value: Any, terminator: Any, qualifier: Any, literals: list[str]) -> str:
+    """Write a label with the markers that :func:`restore_literals` reads as a lead-in.
+
+    The terminator and the qualifier are stored as literal values, so that a wording value or a
+    text passes as either; an empty terminator lets the writer print ``default_terminator``.
+    """
+    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+        raise RecordError(f"lead_in needs a label that is a string or a number, not {value!r}")
+    label = str(value)
+    for match in _RESERVED.finditer(label):
+        if ord(match.group(0)) - _MARKER_BASE >= len(literals):
+            raise RecordError(
+                f"the label of lead_in holds the character U+{ord(match.group(0)):X}, which the "
+                "reader reserves; a lead-in cannot hold another lead-in"
+            )
+    if "\n" in _substitute(label, tuple(literals)):
+        raise RecordError("lead_in needs a label on one line")
+    if not isinstance(terminator, str):
+        raise RecordError(f"lead_in needs a terminator that is a string, not {terminator!r}")
+    if qualifier is not None and not isinstance(qualifier, str):
+        raise RecordError(f"lead_in needs a qualifier that is a string, not {qualifier!r}")
+    markers = _escape(terminator, literals) + _escape(qualifier or "", literals)
+    written_terminator, written_qualifier = literals[-2], literals[-1]
+    if "\n" in written_terminator:
+        raise RecordError("lead_in needs a terminator on one line")
+    if qualifier is not None and (not written_qualifier.strip() or "\n" in written_qualifier):
+        raise RecordError("lead_in needs a nonempty qualifier on one line")
+    return f"{_LEAD_IN_OPEN}{label}{_LEAD_IN_CLOSE}{markers}"

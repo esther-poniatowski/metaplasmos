@@ -46,6 +46,18 @@ TEMPLATE_CONTRACTS = (TEMPLATE_CONTRACT_V1, TEMPLATE_CONTRACT_V2, TEMPLATE_CONTR
 CONTRACT_NAMES = {"parameters": TEMPLATE_CONTRACT_V2, "wording": TEMPLATE_CONTRACT}
 """Variable of a template, mapped to the first contract that defines it."""
 
+CONTRACT_FILTERS = {
+    "escape_markdown": TEMPLATE_CONTRACT_V1,
+    "heading": TEMPLATE_CONTRACT_V1,
+    "shift_headings": TEMPLATE_CONTRACT_V1,
+    "bullet_list": TEMPLATE_CONTRACT_V1,
+    "join_list": TEMPLATE_CONTRACT,
+    "collapse_ranges": TEMPLATE_CONTRACT,
+    "lead_in": TEMPLATE_CONTRACT,
+}
+"""Filter of a template contract, mapped to the first contract that defines it; the reader
+registers each filter under its contract and the later ones."""
+
 PARAMETER_KEYS = frozenset({"default", "choices"})
 """Keys of the declaration of one template parameter."""
 
@@ -309,6 +321,7 @@ def read_declarations(environment: Environment, name: str) -> TemplateDeclaratio
     )
     tree = _parse(environment, text, name)
     _reject_later_names(tree, contract, name)
+    _reject_later_filters(tree, contract, name)
     if contract != TEMPLATE_CONTRACT:
         return TemplateDeclarations(contract=contract, parameters=parameters, files=(name,))
     wording, loaded = _read_files(environment, name, comments.get("wording"), tree)
@@ -465,6 +478,17 @@ def _reject_later_names(tree: nodes.Template, contract: str, name: str) -> None:
                 )
 
 
+def _reject_later_filters(tree: nodes.Template, contract: str, name: str) -> None:
+    """Reject a filter that a later contract defines, such as ``join_list`` under ``@2``."""
+    for node in tree.find_all(nodes.Filter):
+        first = CONTRACT_FILTERS.get(node.name)
+        if first is not None and _later(first, contract):
+            raise RecordError(
+                f"template {name} declares {contract} and applies the filter {node.name}, "
+                f"which {first} defines; declare {first}"
+            )
+
+
 def _later(contract: str, than: str) -> bool:
     """Return whether a contract comes after another in :data:`TEMPLATE_CONTRACTS`."""
     return TEMPLATE_CONTRACTS.index(contract) > TEMPLATE_CONTRACTS.index(than)
@@ -529,6 +553,7 @@ def _read_loaded(
         )
     tree = _parse(environment, text, name)
     _reject_later_names(tree, contract, name)
+    _reject_later_filters(tree, contract, name)
     declared: dict[str, WordingSlot] = {}
     if "wording" in comments:
         _, _, declared = _parse_wording(comments["wording"], name, main=False)

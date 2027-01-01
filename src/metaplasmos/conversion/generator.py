@@ -367,20 +367,22 @@ class LaTeXGenerator(NodeVisitor[str]):
     def visit_lead_in(self, node: LeadIn) -> str:
         """Write the lead-in of a paragraph with the template of its terminator.
 
-        The terminator written in the source is escaped as text; without one, the terminator is
+        The terminator written in the source and the qualifier are written as literal text, since
+        a record supplies them from its data; without a terminator, the terminator is
         ``default_terminator``, which is LaTeX already.
         """
         label = self.render_inlines(node.children)
         paragraphs = self._config.paragraphs
         if node.terminator:
-            terminator = self.render_inlines([Text(node.terminator)])
+            terminator = self.render_inlines([Text(node.terminator, literal=True)])
         else:
             terminator = paragraphs.default_terminator
         template = paragraphs.template_for(
             node.terminator or paragraphs.default_terminator, node.qualifier is not None
         )
         if node.qualifier is not None:
-            return template.format(label=label, qualifier=node.qualifier, terminator=terminator)
+            qualifier = self.render_inlines([Text(node.qualifier, literal=True)])
+            return template.format(label=label, qualifier=qualifier, terminator=terminator)
         return template.format(label=label, terminator=terminator)
 
     # --- Helpers -----------------------------------------------

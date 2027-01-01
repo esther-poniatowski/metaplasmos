@@ -222,7 +222,7 @@ A record template is a Jinja template under the template contract `metaplasmos:r
 | `escape_markdown` | a string or a number | The value, read as literal text: no character of the value acts as Markdown, TeX or a marked span. |
 | `heading(level)` | a string or a number on one line | The value as a heading of level `level` of the model, from 1, with the number of `#` mapped to that level by [`read.headings.anchor_level`](#readheadings). |
 | `shift_headings(n)` | Markdown text | The text with each heading lowered by `n` levels, outside fenced code. |
-| `bullet_list` | a list of strings or numbers | Each item as a list item, with its continuation lines indented. |
+| `bullet_list` | a list, a tuple or the output of a filter such as `map`, of strings or numbers | Each item as a list item, with its continuation lines indented. |
 
 ```jinja
 {# metaplasmos:record-template@1 #}
@@ -298,7 +298,7 @@ The declaration of a slot holds a required `default` and, for a text slot only, 
 - a string declares a text slot. Its `placeholders` list the fields of the text, each written `{name}`, as in the `str.format` syntax of Python. The fields of the default must be the placeholders. Each field must be a plain name, without an attribute, an index, a conversion or a format specification, and a literal brace must be written `{{` or `}}`;
 - a mapping of strings declares a table slot. A table slot maps each identifier of a record, such as the kind of an entry, to its word. A word of a table prints as written, braces included.
 
-Every interface under `@3` also holds two implicit slots: `list_separator`, whose default is `", "`, and `range_separator`, whose default is `"–"`. Both can be read without a declaration, and must not be declared in a template.
+Every interface under `@3` also holds two implicit slots, `list_separator` and `range_separator`. Their defaults are `", "` and `"–"`. The [filters of the wording](#filters-of-the-wording) print these slots. A template reads both slots without declaring them. The run stops when a template declares either of them.
 
 A slot is read in one of three forms:
 
@@ -325,10 +325,10 @@ A slot is read in one of three forms:
 - {{ entry.term | escape_markdown }}: {{ wording.kinds[entry.kind] or entry.kind | escape_markdown }}
 {%- endfor %}
 
-{{ wording.see(entries=record.refs | join(wording.list_separator)) }}
+{{ wording.see(entries=record.refs | join_list) }}
 ```
 
-The text of a slot prints as literal text, as a value passed through `escape_markdown` does. As after `escape_markdown`, only `heading` and `escape_markdown` may follow a wording value, and `bullet_list` may follow a list of such values. Another filter, such as `upper`, acts on the reserved character of the value and leaves the text unchanged. The argument of a placeholder reads as Markdown, as a field without `escape_markdown` does. Therefore, to print literally inside a slot, a record field must pass through `escape_markdown` first. The run stops, before any file is written, at a read that:
+The text of a slot prints as literal text, as a value passed through `escape_markdown` does. As after `escape_markdown`, only `heading`, `escape_markdown` and `lead_in` may follow a wording value. A list of such values may pass through `bullet_list` or `join_list`. Another filter, such as `upper`, acts on the reserved character of the value and leaves the text unchanged. The argument of a placeholder reads as Markdown, as a field without `escape_markdown` does. Therefore, to print literally inside a slot, a record field must pass through `escape_markdown` first. The run stops, before any file is written, at a read that:
 
 - prints a text slot with placeholders without calling it;
 - prints a table slot, or `wording` itself;
@@ -363,6 +363,30 @@ documents:
 ```
 
 The values of one language are selected by the key `language`. For each slot, the tags are read in turn: the tag of `language`, then that tag without its last subtag, and so on. The search stops at the `language` of the defaults. Under `fr-CA`, the tags are `fr-CA` and `fr`. Tags compare without regard to case. The value of `fr-CA` overrides a text value of `fr`, and overrides a table of `fr` entry by entry. A text slot without a value under any of these tags prints its default, and so does each table entry without a word. These slots and entries are listed in a `UserWarning` at each render of a record, and Python prints an identical warning once by default. No warning is issued when the tags read include the `language` of the defaults, such as `en` under `en-GB`, since the defaults are the values of that language. Without `language`, every slot prints its default, and no warning is issued. The implicit slots print their defaults without a warning. Only the form of a tag is checked, so a tag of that form outside the registry of BCP 47, such as `french`, prints the defaults with a warning.
+
+##### Filters of the wording
+
+Under `@3`, three filters print punctuation taken from the wording:
+
+| Filter | Input | Result |
+| ------ | ----- | ------ |
+| `join_list` | a list, a tuple or the output of a filter such as `map`, of strings or numbers | The items, joined by `list_separator`. |
+| `collapse_ranges(group, ordinal, name, minimum=3)` | a list of integers or of mappings | A list of texts, in which each range of consecutive items prints as the names of its first and last items around `range_separator`. |
+| `lead_in(terminator, qualifier=none)` | a string or a number on one line | The value as the label of a lead-in that ends with `terminator`, followed by `qualifier` between parentheses. |
+
+A range holds at least `minimum` consecutive items of one group: the ordinal of each item exceeds the ordinal of the previous item by one. Each range extends as far as the ordinals allow, and the items outside a range print one by one. An integer item, such as a page number, serves as its own ordinal and name. The arguments `ordinal` and `name` each name a key of every mapping item. When given, `group` names a third key. Without `group`, all items form one group. The filter keeps the order of the items and removes no item. Therefore, a repeated ordinal ends a range. A separator prints as literal text, whereas an item or a name reads as Markdown. Therefore, a template prints the names literally when it passes the output of `collapse_ranges` through `map("escape_markdown")`. With `pages: [1, 2, 3, 4, 7]`, this line prints `See 1–4, 7.` in Markdown. In LaTeX, the en dash becomes `-` under the default `character_normalization` of [`write.latex.inline`](#writelatexinline):
+
+```jinja
+{{ wording.see(entries=record.pages | collapse_ranges | join_list) }}
+```
+
+The filter `lead_in` depends on no key of `read.paragraphs`. Both writers print its lead-in as they print a lead-in read from Markdown. Thus, the LaTeX writer applies the templates of [`write.latex.paragraphs`](#writelatexparagraphs) to it. The terminator and the qualifier may each be a wording value. An empty terminator prints `default_terminator`, as a label without a mark does. Metaplasmos removes the spaces and tabs that separate the lead-in from the next text. With the value `colon: " :"` under `fr`, this line prints `\textbf{Méthode :}` before the summary, under the default `lead_in_template`:
+
+```jinja
+{{ record.title | lead_in(wording.colon) }} {{ record.summary }}
+```
+
+The lead-in must open a paragraph: at the top level, in a list item, in a quotation or in a callout. The label must not end with whitespace, with its terminator or with another mark of `.:;?!`. Therefore, the run stops on the label `Scope:` under the terminator `.`. Such a lead-in would print `Scope:.`. Instead, the terminator carries the final mark: the label `Scope` takes `lead_in(':')`.
 
 ##### Files of values
 
@@ -417,7 +441,16 @@ The exit status is 3 when a file of values belongs to a package that is not inst
 - a loaded file opens without a contract comment;
 - a loaded file holds a comment `parameters`, or a comment `wording` with `interface` or `language`;
 - a loaded file declares slots while the main template holds no comment `wording`;
-- a template loads a file by a computed name, such as `{% include record.file %}`.
+- a template loads a file by a computed name, such as `{% include record.file %}`;
+- a template `@1` or `@2` applies `join_list`, `collapse_ranges` or `lead_in`;
+- the input of `join_list`, `collapse_ranges` or `bullet_list` is a string, a mapping or a set;
+- an item of `join_list`, or a name read by `collapse_ranges`, is a boolean, `none` or a composite value;
+- the items of `collapse_ranges` mix integers and mappings, or an integer item receives `group`, `ordinal` or `name`;
+- a mapping item of `collapse_ranges` lacks a key named by the arguments, an ordinal is not an integer, or `minimum` is not an integer from 2;
+- the label of `lead_in` is not a string or a number, is empty or spans two lines;
+- the label of `lead_in` ends with whitespace, with its terminator or with another mark of `.:;?!`;
+- the terminator of `lead_in` is not a string on one line, or its qualifier is not a nonempty string on one line;
+- a lead-in of `lead_in` does not open a paragraph, its label leaves an emphasis or a link open, or the template cuts the output of the filter.
 
 A record or its record template can be overwritten by an output only under the option `--force`. For the command `convert-file`, this check applies when a file is named by the option `--output`.
 
@@ -540,12 +573,12 @@ Controls the lead-ins read by `read.paragraphs.lead_ins`. `{label}` stands for t
 | `terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins without a qualifier, for each terminator as written, or `default_terminator` when the source writes none. A terminator absent from the map takes `lead_in_template`. |
 | `qualified_terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins with a qualifier, for each terminator as written, or `default_terminator` when the source writes none. A terminator absent from the map takes `qualified_lead_in_template`. |
 
-With the defaults, the strong label is printed with its terminator. Therefore, a lead-in whose terminator is written inside the emphasis is printed as it is without `lead_ins`. A terminator written after the emphasis moves inside it, and a label without a terminator receives `default_terminator`. When a template omits `{terminator}`, the only mark printed is the one written in the template itself, as with the macro `\lead` below.
+With the defaults, the strong label is printed with its terminator. Therefore, a lead-in whose terminator is written inside the emphasis is printed as it is without `lead_ins`. A terminator written after the emphasis moves inside it, and a label without a terminator receives `default_terminator`. When a template omits `{terminator}`, the template itself supplies the only mark of the lead-in, as the macro `\lead` below does. Both writers print the terminator and the qualifier as literal text.
 
 When `read.paragraphs.lead_ins` is on, a warning is raised for two settings, which print without an error but not as intended:
 
 - one template of a pair set while the other keeps its default, or one terminator in only one of the two maps, when `read.paragraphs.lead_in_qualifiers` holds a pattern;
-- a key of either map that is neither in `read.paragraphs.lead_in_terminators` nor `default_terminator`.
+- a key of either map that is neither in `read.paragraphs.lead_in_terminators` nor `default_terminator`, while `read.records.templates` names no template, since the filter `lead_in` of a record template may pass any terminator.
 
 ```yaml
 write:

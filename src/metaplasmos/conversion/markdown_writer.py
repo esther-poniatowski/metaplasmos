@@ -308,11 +308,14 @@ class MarkdownWriter(NodeVisitor[str]):
         """Write a lead-in as strong emphasis with its written terminator, then its qualifier.
 
         A lead-in without a terminator or a qualifier ends its line, since the reader reads
-        unmarked strong emphasis as a lead-in only when the line ends after it.
+        unmarked strong emphasis as a lead-in only when the line ends after it. The terminator
+        and the qualifier are written as literal text, since a record supplies them from its data.
         """
-        label = f"**{self.render_inlines(node.children)}{node.terminator}**"
+        terminator = _write_literal(node.terminator, self._inline_syntax)
+        label = f"**{self.render_inlines(node.children)}{terminator}**"
         if node.qualifier_text is not None:
-            return f"{label} ({node.qualifier_text}) "
+            qualifier = _write_literal(node.qualifier_text, self._inline_syntax)
+            return f"{label} ({qualifier}) "
         return f"{label} " if node.terminator else f"{label}\n"
 
 

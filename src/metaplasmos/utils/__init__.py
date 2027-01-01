@@ -10,4 +10,6 @@ Modules
 -------
 metaplasmos.utils.io
     Functions for file and specification I/O operations.
+metaplasmos.utils.sequences
+    Functions that join and collapse sequences of texts.
 """

@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import stat
 import tempfile
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping, TypeVar
 
 from metaplasmos.config.params import OUTPUT_SUFFIXES, DocumentParams, SpecParams
 from metaplasmos.conversion import (
@@ -27,8 +27,11 @@ from metaplasmos.conversion.record_templates import (
     TemplateDeclarations,
     read_template_declarations,
 )
+from metaplasmos.conversion.exceptions import RecordError
 from metaplasmos.conversion.records import RecordsReader, RenderedRecord, is_record
 from metaplasmos.utils.io import load_yaml_spec
+
+T = TypeVar("T")
 
 # ---------------------------------------------------------------------------
 # String / file conversion (Fix 1: single authoritative path)
@@ -119,7 +122,13 @@ def convert_file(
     if output_path is not None:
         check_overwrites([output_path], _source_inputs(input_path, source), force)
     converter = MarkdownToLaTeXConverter(config=conversion_config, transforms=transforms)
-    text = converter.convert_string(source.markdown, overrides, to=to, literals=source.literals)
+    text = _named_errors(
+        input_path,
+        source,
+        lambda: converter.convert_string(
+            source.markdown, overrides, to=to, literals=source.literals
+        ),
+    )
 
     if output_path is not None:
         output_path.write_text(text, encoding="utf-8")
@@ -274,8 +283,12 @@ def _convert_parts(
         source = _read_source(part.source, settings, base_dir)
         inputs.extend(_source_inputs(part.source, source))
         try:
-            result = converter.convert_result(
-                source.markdown, part.settings, source.literals, part.selection, to=writer
+            result = _named_errors(
+                part.source,
+                source,
+                lambda: converter.convert_result(
+                    source.markdown, part.settings, source.literals, part.selection, to=writer
+                ),
             )
         except SelectionError as error:
             raise SelectionError(f"{part.source}: {error}") from error
@@ -306,6 +319,20 @@ def _read_source(
     if is_record(path):
         return RecordsReader(settings.read, base_dir, settings.language).render(path)
     return RenderedRecord(markdown=path.read_text(encoding="utf-8"))
+
+
+def _named_errors(path: Path, source: RenderedRecord, convert: Callable[[], T]) -> T:
+    """Run a conversion, naming the record and its template in an error of the record.
+
+    The checks of a declared lead-in run once the Markdown reader has read the rendered
+    record, where the converter knows neither file.
+    """
+    try:
+        return convert()
+    except RecordError as error:
+        if source.template is None:
+            raise
+        raise type(error)(f"{path}: template {source.template.name}: {error}") from error
 
 
 def _source_inputs(path: Path, source: RenderedRecord) -> list[Path]:

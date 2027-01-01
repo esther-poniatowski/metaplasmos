@@ -101,7 +101,9 @@ class ConversionConfig:
                 else as_language_tag(data["language"], "language")
             ),
         )
-        _warn_on_lead_in_templates(config.read.paragraphs, config.latex.paragraphs)
+        _warn_on_lead_in_templates(
+            config.read.paragraphs, config.latex.paragraphs, bool(config.read.records.templates)
+        )
         return config
 
     def to_dict(self) -> dict[str, Any]:
@@ -121,13 +123,17 @@ class ConversionConfig:
         return ConversionConfig.from_dict(merge_settings(self.to_dict(), overrides))
 
 
-def _warn_on_lead_in_templates(read: ReadParagraphConfig, write: ParagraphConfig) -> None:
+def _warn_on_lead_in_templates(
+    read: ReadParagraphConfig, write: ParagraphConfig, records_named: bool
+) -> None:
     """Warn of lead-in templates of ``write.latex.paragraphs`` that the reading leaves unused.
 
     Two cases print a document in two styles or ignore a template without an error: one template
     of a pair set while the other keeps its default, when qualifiers are read; and a template for
     a terminator that the reader never keeps, neither listed in ``read.paragraphs`` nor the
-    ``default_terminator`` of the lead-ins written without one.
+    ``default_terminator`` of the lead-ins written without one. The second case is not
+    checked while the settings name a record template, since the filter ``lead_in`` of a
+    record may pass any terminator.
     """
     if not read.lead_ins:
         return
@@ -156,6 +162,8 @@ def _warn_on_lead_in_templates(read: ReadParagraphConfig, write: ParagraphConfig
                 f"lead-ins ending with {terminator!r} print in two styles",
                 stacklevel=3,
             )
+    if records_named:
+        return
     kept_terminators = {*read.lead_in_terminators, write.default_terminator}
     for key in ("terminator_templates", "qualified_terminator_templates"):
         for terminator in getattr(write, key):
