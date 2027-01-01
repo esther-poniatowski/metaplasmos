@@ -1,6 +1,6 @@
 # ADR 0003: Reader of YAML records
 
-**Status**: Accepted, 2026-12-29; amended 2026-12-30 (the work of each reader in answer 1); amended 2026-12-31 (template parameters in answers 6 and 8); amended 2027-01-01 (fixed text of templates in question 6 and answers 6 and 9); amended 2027-01-01 (declared lead-ins in the justification, answer 9, the limits and steps W3 and W6; reader of declarations in step W2); amended 2027-01-01 (the merge of `values_file` and the key `_schema` of a file of values in answer 6; extended files and the parameters of imported files in answer 9; the command of declarations and the imported files in step W2; step W4; the rules fixed by W2, the warning and the filters after a value in answer 9)
+**Status**: Accepted, 2026-12-29; amended 2026-12-30 (the work of each reader in answer 1); amended 2026-12-31 (template parameters in answers 6 and 8); amended 2027-01-01 (fixed text of templates in question 6 and answers 6 and 9); amended 2027-01-01 (declared lead-ins in the justification, answer 9, the limits and steps W3 and W6; reader of declarations in step W2); amended 2027-01-01 (the merge of `values_file` and the key `_schema` of a file of values in answer 6; extended files and the parameters of imported files in answer 9; the command of declarations and the imported files in step W2; step W4; the rules fixed by W2, the warning and the filters after a value in answer 9); amended 2027-01-01 (the qualifier, the rules of step W3 and the filters after a value in answer 9; the dependency of step W3; the fifth limit; steps W3 and W5)
 
 ---
 
@@ -223,7 +223,7 @@ The fixed text of a template becomes a set of declared wording slots. The name a
    - a text slot with placeholders, printed without a call;
    - a read of an undeclared slot.
 
-   The fixed text of a value prints as literal text. Each placeholder receives the text passed by the template, read as Markdown, so the template must apply `escape_markdown` to a field that must read literally. Only `heading` and `lead_in` may follow a wording value, and `bullet_list` may follow a list of such values, since another filter acts on the marker of the value instead of its text. For the same reason, the Markdown reader does not see the characters of a value. Therefore, punctuation recognized by the reader, such as the straight quotes of a quotation or the terminator of strong emphasis written in the template, must stay in the text of the template. A lead-in declared with `lead_in` receives its terminator as an argument instead.
+   The fixed text of a value prints as literal text. Each placeholder receives the text passed by the template, read as Markdown, so the template must apply `escape_markdown` to a field that must read literally. Only `heading`, `escape_markdown` and `lead_in` may follow a wording value, and `bullet_list` and `join_list` may follow a list of such values, since another filter acts on the marker of the value instead of its text. A value passed again through `escape_markdown` keeps its text, since the filter restores each marker inside its input before it writes its own. For the same reason, the Markdown reader does not see the characters of a value. Therefore, punctuation recognized by the reader, such as the straight quotes of a quotation or the terminator of strong emphasis written in the template, must stay in the text of the template. A lead-in declared with `lead_in` receives its terminator as an argument instead.
 
    The specification selects the language through the key `language` of answer 6. Tags compare without regard to case, and a tag without values falls back to the tag without its last subtag, as `fr-CA` falls back to `fr`. When the selected language or one of its fallback tags matches the language of the defaults, the reader prints the defaults and does not warn. Under another language, a slot without a value prints its default, and the reader issues a `UserWarning` at each render of a record, listing each such slot. Python prints an identical warning once by default. A table slot merges entry by entry, so that a lower level or the selected language replaces one word without a copy of the table. An identifier listed in the default table but absent from the selected language prints its default entry, and the same `UserWarning` lists it. Without a key `language`, the reader prints the defaults and does not warn.
 
@@ -256,7 +256,21 @@ The fixed text of a template becomes a set of declared wording slots. The name a
 
    The default of `range_separator` is the en dash. Each item of `collapse_ranges` is either a mapping, read through the attribute names given as arguments, or an integer. An integer serves as its own ordinal and name, as for page numbers. The filter keeps the order of the items, and neither sorts nor removes duplicates. Without `group`, the items form one group. The run stops when an ordinal is not an integer, when an attribute is missing, or when `minimum` is below 2. The argument is named `name`, since `label` already names the group `read.labels`. Every interface `@3` includes `list_separator` and `range_separator` implicitly, with these defaults, and a template must not declare them. Their values sit in the entry of the contract, beside the other slots, and a new reserved slot requires a new version of the contract.
 
-   The contract also adds the filter `lead_in(terminator)`. The filter makes its input the label of a lead-in with the given terminator, and the terminator may be a wording value. The lead-in opens its paragraph independently of `read.paragraphs`, as stated in the [decision on lead-ins](0005-lead-ins-of-paragraphs.md). The run stops when a label already ends with its terminator.
+   The contract also adds the filter `lead_in(terminator, qualifier=none)`. The filter makes its input the label of a lead-in with the given terminator, and the terminator may be a wording value. A qualifier prints between parentheses after the label, as a qualifier read from a Markdown source does, so that the writers print a record lead-in and a Markdown lead-in in one style. The lead-in opens its paragraph independently of `read.paragraphs`, as stated in the [decision on lead-ins](0005-lead-ins-of-paragraphs.md). The run stops when a label ends with its terminator or with another mark of `.:;?!`, since the mark of the label and the terminator would then print side by side, as in `Scope:.`.
+
+   Step W3 also fixes these rules:
+   - `join_list`, `collapse_ranges` and `bullet_list` take a list, a tuple or the output of a filter such as `map`, and a string, a mapping or a set stops the run, since the order of a set is arbitrary;
+   - an item of `join_list` and a name read by `collapse_ranges` is a string or a number, read as Markdown, and a boolean, `none` or a composite value stops the run;
+   - an integer item of `collapse_ranges` takes no attribute argument, a mapping item requires `ordinal` and `name`, and a list that mixes the two kinds stops the run;
+   - the ordinal and `minimum` are integers, and a boolean is no integer;
+   - the label of `lead_in` is Markdown on one line, and an empty label or a label that ends with whitespace stops the run;
+   - the terminator is a string on one line. An empty terminator means that the label writes none, so the writer prints `default_terminator`, as for a Markdown label without a mark. The rule of W2 on an empty value governs text that the template prints, whereas the terminator is a field of the node;
+   - the qualifier is a nonempty string on one line;
+   - a record lead-in opens a paragraph at the top level, in a list item, in a quotation or in a callout, as a Markdown lead-in does. A lead-in at any other place stops the run, and so does a label whose emphasis or link extends past its end;
+   - the text after a record lead-in loses its leading spaces, as after a Markdown lead-in;
+   - the writers write the terminator and the qualifier as literal text;
+   - an error found once the Markdown reader has read the rendered record names the part source and the template;
+   - under `@1` and `@2`, a template that applies one of the three filters stops the run, as a read of `wording` does.
 
    The converter ships no words per language, such as "see" or "and", since the choice of generic words would bind the converter to the domains of its producers. A slot takes no plural or agreement form.
 
@@ -272,26 +286,28 @@ The fixed text of a template becomes a set of declared wording slots. The name a
 - the default templates of a producer depend on a version of the template contract, and their tests depend on the converter; the other code of the producer depends on no code of the converter;
 - `spec` passes the key `language` to `readers.records`;
 - at step W2, `readers.records` splits into three units: the first reads the headers and the imported files of a template, the second binds the wording values, and the third renders the record. These units depend on Jinja2, PyYAML and the module `warnings` of the standard library.
+- at step W3, `readers.records` depends on `utils.sequences`, which joins and collapses sequences of texts and depends on no other unit.
 
 **Third input of the converter.** The [shared document model](0001-shared-document-model.md) accepts two inputs, Markdown and the model, from a producer that selects, groups and numbers the parts of a document. A YAML record with its template forms a third input. For that input, the producer computes the derived values, and the template arranges the parts of the document. The model needs no package of its own, since every producer hands over Markdown or YAML.
 
 **Limitation.** A template can filter and compute. Therefore, the rule that a producer computes its derived values binds the authors of templates. No check of the converter detects a template that computes a derived value again.
 
-**Limits of the fixed text.** Four limits remain under the contract `@3`:
+**Limits of the fixed text.** Five limits remain under the contract `@3`:
 
 - until step W6, the Markdown writer keeps its straight quotes fixed, so the punctuation of a quotation has two owners;
 - no contract lists the Jinja built-in filters used by templates, such as `upper`, `trim`, `unique` and `indent`;
 - a template may still select a word by the value of a field, such as a role, through an `if` of its own instead of a table slot;
-- a layout defined by the guide of a producer binds the template of that producer, and the contract leaves that binding to the producer.
+- a layout defined by the guide of a producer binds the template of that producer, and the contract leaves that binding to the producer;
+- a list prints `list_separator` between every two items, so a final word, as in "a, b and c", needs a loop of the template, and a reserved slot for that word requires a new version of the contract.
 
 **Migration.** Step S8 adds `readers.records`, and depends on S3 and S4. The gate of S8 requires two public fixtures, a record without derived values and a resolved record, each with its template. Each fixture must convert to LaTeX and to Markdown. A default template must load from a package, and a template of the consumer must replace it. Each fixture is written for the tests, and holds no record of an existing tool or project.
 
 The contract `@3` needs six steps, W1 to W6, of which W4 is merged into W2. Their letter separates them from the steps of the [migration](0001-shared-document-model.md#^migration). In step W1, every exception raised by the render of a template becomes an error that names the record and the template. Each later step has a gate that rejects its known-bad inputs before any write:
 
 - W2 reads the contract `@3` and keeps `@1` and `@2`. W2 also publishes a function that returns the contract, the parameters and the wording slots of a template and of its imported, included and extended files. A producer can compare its guide with the declared slots through that function, and needs no parser of its own. The command `metaplasmos template-declarations` prints the declarations returned by the function. The gate of W2 covers each check of answer 9, with a fixture of a glossary whose French values come from a file of a package.
-- W3 adds the filters `join_list`, `collapse_ranges` and `lead_in`. Its gate requires that an ordinal that is not an integer stop the run, that a run of two items stay uncollapsed under `minimum=3`, and that `range_separator: "-"` print `1-4`. The gate also requires that a label ending with its terminator and a `lead_in` that does not open a paragraph stop the run. A terminator `" :"` given by a wording value must print `\textbf{Méthode :}`.
+- W3 adds the filters `join_list`, `collapse_ranges` and `lead_in`. Its gate requires that an ordinal that is not an integer stop the run, that a run of two items stay uncollapsed under `minimum=3`, and that `range_separator: "-"` print `1-4`. The gate also requires that a label ending with its terminator and a `lead_in` that does not open a paragraph stop the run. A terminator `" :"` given by a wording value must print `\textbf{Méthode :}`, and a qualified record lead-in must print through `qualified_lead_in_template`.
 - W4 is merged into W2, whose gate covers the contracts of the loaded files, since the pass that combines the slots of these files also reads their contracts.
-- W5 documents the wording in the guide, whose examples run as tests, and publishes a revision.
+- W5 makes the examples of the guide run as tests, and publishes a revision. Steps W2 and W3 document their own parts of the guide.
 - W6 gives the Markdown writer a template for its quotes, with the current text as default, so that the current outputs stay unchanged. The lead-ins of the Markdown writer copy their terminator, since the [decision on lead-ins](0005-lead-ins-of-paragraphs.md) replaces the lead-in template of this step.
 
 ---

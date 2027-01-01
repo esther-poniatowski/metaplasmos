@@ -1,6 +1,6 @@
 # ADR 0005: Lead-ins of paragraphs
 
-**Status**: Accepted, 2027-01-01
+**Status**: Accepted, 2027-01-01; amended 2027-01-01 (the qualifier of a record lead-in in answers 1 and 3, the warning in answer 4, the dependency of the check, the guide and the limitations)
 
 ---
 
@@ -96,12 +96,12 @@ The column Output preservation rests on the three consumers that read lead-ins. 
    - a label without a mark followed by text on the same line;
    - a label without a mark followed by parentheses that no qualifier pattern matches.
 
-   For a record, a template declares a lead-in with the filter `lead_in` of the contract `@3`, independently of `read.paragraphs`, as stated in answer 9 of the [reader of YAML records](0003-records-reader.md). The run stops when a label given to `lead_in` already ends with its terminator. The Markdown reader still recognizes strong emphasis that a template prints in its own text.
+   For a record, a template declares a lead-in with the filter `lead_in` of the contract `@3`, independently of `read.paragraphs`, as stated in answer 9 of the [reader of YAML records](0003-records-reader.md). The filter takes the terminator and an optional qualifier. The run stops when a label given to `lead_in` ends with its terminator or with another mark of `.:;?!`. The Markdown reader still recognizes strong emphasis that a template prints in its own text.
 2. **Terminator.** The node `LeadIn` carries the terminator as written, or an empty terminator when the source writes none. The Markdown writer copies the terminator. A lead-in without a terminator or a qualifier ends its line, so that the Markdown reader reads it again as a lead-in.
-3. **Font and printed terminator.** The writer alone prints the font and the terminator of a lead-in. The LaTeX templates receive `{label}`, `{qualifier}` and `{terminator}`. The field `{terminator}` holds the terminator as written, or `default_terminator` when the source writes none. `terminator_templates` and `qualified_terminator_templates` map the same value, the terminator as written or `default_terminator`, to a template. Without `{terminator}`, a template imposes the mark of its own text.
+3. **Font and printed terminator.** The writer alone prints the font and the terminator of a lead-in. The LaTeX templates receive `{label}`, `{qualifier}` and `{terminator}`. The field `{terminator}` holds the terminator as written, or `default_terminator` when the source writes none. `terminator_templates` and `qualified_terminator_templates` map the same value, the terminator as written or `default_terminator`, to a template. Without `{terminator}`, a template imposes the mark of its own text. The LaTeX writer writes the qualifier and the terminator as literal text, since a record supplies them from its data.
 4. **Errors and warnings.** The settings fail to load when a lead-in template holds a field other than `{label}`, `{terminator}` and, in a qualified template, `{qualifier}`. The error names the key and the field. When `read.paragraphs.lead_ins` is on, the check of the settings warns of these settings:
    - when qualifiers are read, one template of a pair changed while the other keeps its default, or a terminator with a template in only one of the two maps;
-   - a template for a terminator outside both `lead_in_terminators` and `default_terminator`.
+   - a template for a terminator outside both `lead_in_terminators` and `default_terminator`, when the settings name no template in `read.records.templates`, since the filter `lead_in` of a record may pass any terminator.
 
 ---
 
@@ -113,7 +113,7 @@ The column Output preservation rests on the three consumers that read lead-ins. 
 - `readers.markdown` depends on `read.paragraphs` for its terminators and qualifiers, and on no writer setting;
 - `readers.records` builds a declared lead-in into the model, without `read.paragraphs`;
 - `writers.latex` reads the templates of `write.latex.paragraphs`, and `writers.markdown` reads only the node;
-- the check of the settings compares `read.paragraphs` with `write.latex.paragraphs` for the two warnings alone.
+- the check of the settings compares `read.paragraphs` with `write.latex.paragraphs` for the two warnings alone, and reads whether `read.records.templates` is empty for the second warning.
 
 **Migration.** Six steps change the reader and the writers:
 
@@ -124,7 +124,7 @@ The column Output preservation rests on the three consumers that read lead-ins. 
 - F5 reads strong emphasis without a mark as a lead-in only at the end of a line or before a qualifier;
 - F6 adds the templates per terminator.
 
-The filter `lead_in` belongs to step W3 of the reader of YAML records. The guide documents the filter in step W5.
+The filter `lead_in` belongs to step W3 of the reader of YAML records, which also documents the filter in the guide.
 
 **Limitations.**
 
@@ -132,7 +132,8 @@ The filter `lead_in` belongs to step W3 of the reader of YAML records. The guide
 - The model has no kinds of lead-in, so the template of a lead-in depends on its terminator alone.
 - No node represents a paragraph that opens with two labels, such as a field label followed by a title.
 - The Markdown writer writes every terminator inside the emphasis, so `**Method**.` becomes `**Method.**`.
-- With the filter `lead_in`, a record lead-in can carry a terminator absent from `lead_in_terminators`, and the warning on the template of that terminator becomes a false alarm. Whether the warning stays is decided with step W3 of the reader of YAML records.
+- While the settings name a record template, the check does not warn of a template for a terminator outside `lead_in_terminators`, so a mistyped key of `terminator_templates` goes unreported.
+- A record lead-in whose terminator is absent from `lead_in_terminators` reads back from the Markdown output as strong emphasis.
 
 ---
 
