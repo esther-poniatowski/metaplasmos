@@ -4155,6 +4155,9 @@ identifier that the Markdown reader derives from the restored text.
   Model without markers.
 * **Return type:**
   [Document](#metaplasmos.conversion.nodes.Document)
+* **Raises:**
+  [**RecordError**](#metaplasmos.conversion.exceptions.RecordError) – If a character of plane 16 remains in the restored model, so that no reserved character
+      reaches an output.
 
 <a id="module-metaplasmos.conversion.registry"></a>
 
