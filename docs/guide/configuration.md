@@ -398,8 +398,8 @@ Controls the lead-ins read by `read.paragraphs.lead_ins`. `{label}` stands for t
 | `lead_in_template` | `str` | `"\\textbf{{{label}{terminator}}} "` | Template of a lead-in without a qualifier, with the fields `{label}` and `{terminator}`. |
 | `qualified_lead_in_template` | `str` | `"\\textbf{{{label}{terminator}}} ({qualifier}) "` | Template of a lead-in with a qualifier, with the fields `{label}`, `{qualifier}` and `{terminator}`. |
 | `default_terminator` | `str` | `"."` | Terminator of a lead-in written without one, in LaTeX. |
-| `terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins without a qualifier, for each terminator as printed. A terminator absent from the map takes `lead_in_template`. |
-| `qualified_terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins with a qualifier, for each terminator as printed. A terminator absent from the map takes `qualified_lead_in_template`. |
+| `terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins without a qualifier, for each terminator as written, or `default_terminator` when the source writes none. A terminator absent from the map takes `lead_in_template`. |
+| `qualified_terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins with a qualifier, for each terminator as written, or `default_terminator` when the source writes none. A terminator absent from the map takes `qualified_lead_in_template`. |
 
 The defaults print the strong label with its terminator, so that reading the lead-ins changes no output by itself. A template that omits `{terminator}` prints the mark of its own text instead, as the macro `\lead` below does.
 

@@ -136,13 +136,14 @@ class ParagraphConfig:
     for the mark that ends the label as written, or ``default_terminator`` when the source writes
     none. The defaults print the strong label with its terminator, so that reading the lead-ins
     changes no output by itself. ``terminator_templates`` and ``qualified_terminator_templates``
-    map a terminator, as printed, to the template of its lead-ins; a terminator absent from them
-    takes ``lead_in_template`` or ``qualified_lead_in_template``.
+    map a terminator, as written or ``default_terminator``, to the template of its lead-ins; a
+    terminator absent from them takes ``lead_in_template`` or ``qualified_lead_in_template``.
 
     Raises
     ------
     ValueError
-        If a template holds a field other than its fields, or is not a valid template.
+        If a template holds a field other than ``{label}``, ``{terminator}`` and, in a qualified
+        template, ``{qualifier}``, or is not a valid template.
     """
 
     lead_in_template: str = "\\textbf{{{label}{terminator}}} "
@@ -162,7 +163,7 @@ class ParagraphConfig:
             _check_fields(f"qualified_terminator_templates.{terminator}", template, qualified)
 
     def template_for(self, terminator: str, qualified: bool) -> str:
-        """Return the template of a lead-in whose printed terminator is given."""
+        """Return the template of a lead-in from its terminator, as written or the default."""
         if qualified:
             return self.qualified_terminator_templates.get(
                 terminator, self.qualified_lead_in_template
@@ -171,7 +172,7 @@ class ParagraphConfig:
 
 
 def _check_fields(key: str, template: str, allowed: tuple[str, ...]) -> None:
-    """Reject a template of ``write.latex.paragraphs`` whose fields differ from its fields.
+    """Reject a template of ``write.latex.paragraphs`` that holds a field outside ``allowed``.
 
     A field outside the allowed names would otherwise raise a bare ``KeyError`` when the writer
     prints the first lead-in, and only in a document that holds one.
