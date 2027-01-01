@@ -36,7 +36,7 @@ documents:
             drop_first_heading: true
 ```
 
-When a group concerns both reading and writing, such as `headings`, the group has the same name in both blocks, with different keys in each.
+When a group concerns both reading and writing, such as `headings`, the group has the same name in both blocks, and each block holds its own keys.
 
 > [!IMPORTANT]
 > **Migration from the block conversion**
@@ -171,7 +171,7 @@ Controls the identifiers derived by the reader from heading texts and from the t
 | --- | ---- | ------- | ----------- |
 | `label_separator` | `str` | `"-"` | Character that replaces each run of non-alphanumeric characters in an identifier. |
 
-An identifier is the text in lower case, with the separator in place of each run of other characters. The heading `## Some Section` and the link `[see](#Some Section)` both receive the identifier `some-section`.
+An identifier is the text in lower case, with the separator in place of each run of other characters. The heading `## Some Section` and the link `[see](#Some%20Section)` both receive the identifier `some-section`.
 
 ### `read.wiki_links`
 
@@ -233,7 +233,7 @@ A record template is a Jinja template under the template contract `metaplasmos:r
 {{ record.examples | map("escape_markdown") | list | bullet_list }}
 ```
 
-The value passed to the filter `escape_markdown` is replaced by a reserved character until the template output has been read by the Markdown reader. Each filter after `escape_markdown` acts on that character, so only `heading` and `bullet_list` may follow it. A record or a template is rejected when it holds a character of the reserved range, U+100000 to U+10FFFD.
+The value passed to the filter `escape_markdown` is replaced by a reserved character until the template output has been read by the Markdown reader. Each filter after `escape_markdown` acts on that character, so among the four filters, only `heading` and `bullet_list` may follow it. A record or a template is rejected when it holds a character of the reserved range, U+100000 to U+10FFFD.
 
 A field without `escape_markdown` is read as Markdown, so a field that holds Markdown keeps its headings, emphasis and links. A template that reads a missing field is rejected, also inside `{% if %}`. To read an optional field, a template can test it first with `{% if record.note is defined %}`. A heading deeper than six `#` is rejected by the filters `heading` and `shift_headings`. The template runs in the sandbox of Jinja, and no HTML escaping applies.
 
@@ -278,9 +278,9 @@ The run stops before any file is written when:
 
 - a parameter set in the spec is not declared by the template; a template `@1` declares no parameter;
 - a required parameter is left unset in the spec;
-- a value is a list or a mapping, has another kind than the default, or lies outside `choices`;
+- a value is `null`, a list or a mapping, has another kind than the default, or lies outside `choices`;
 - a value holds a character of the reserved range;
-- values are set in `parameters` for a contract without an entry in `templates`, in the `read` block of the spec or of the document;
+- values are set in `parameters` for a contract without an entry in `templates`;
 - the declaration holds a key other than `default` and `choices`, or a default outside its `choices`.
 
 When a parameter absent from the declaration is read during the rendering, an error that names the parameter is raised, also under `default` or `is defined`. No error is raised for a declared parameter that is never read by the template.
@@ -425,7 +425,7 @@ A record or its record template can be overwritten by an output only under the o
 
 ## LaTeX Writer Settings: `write.latex`
 
-A template of `write.latex` is a Python format string. In a template, `{name}` stands for a field of its writer, and `{{` and `}}` print a brace. A template may omit a field. The settings fail to load when a template holds a field outside the fields of its writer, or when it is not a valid format string. The key and the field are named in the error, such as `write.latex.footnotes.footnote_template: unknown field {txt}`.
+A template of `write.latex` is a Python format string, with three exceptions: `horizontal_rule.template` is printed as is, a template of `inline.marked_spans` without a field names a command, and `assembly.template` is a path. In a template, `{name}` stands for a field of its writer, and `{{` and `}}` print a brace. A template may omit a field. The settings fail to load when a template holds a field outside the fields of its writer, or when it is not a valid format string. The key and the field are named in the error, such as `write.latex.footnotes.footnote_template: unknown field {txt}`.
 
 ### `write.latex.headings`
 
@@ -540,7 +540,7 @@ Controls the lead-ins read by `read.paragraphs.lead_ins`. `{label}` stands for t
 | `terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins without a qualifier, for each terminator as written, or `default_terminator` when the source writes none. A terminator absent from the map takes `lead_in_template`. |
 | `qualified_terminator_templates` | `dict[str, str]` | `{}` | Template of the lead-ins with a qualifier, for each terminator as written, or `default_terminator` when the source writes none. A terminator absent from the map takes `qualified_lead_in_template`. |
 
-With the defaults, the strong label is printed with its terminator, so that reading the lead-ins changes no output by itself. When a template omits `{terminator}`, the only mark printed is the one written in the template itself, as with the macro `\lead` below.
+With the defaults, the strong label is printed with its terminator. Therefore, a lead-in whose terminator is written inside the emphasis is printed as it is without `lead_ins`. A terminator written after the emphasis moves inside it, and a label without a terminator receives `default_terminator`. When a template omits `{terminator}`, the only mark printed is the one written in the template itself, as with the macro `\lead` below.
 
 When `read.paragraphs.lead_ins` is on, a warning is raised for two settings, which print without an error but not as intended:
 
@@ -595,7 +595,7 @@ Controls BibTeX citation rendering.
 | `cite_template` | `str` | `"\\cite{{{keys}}}"` | Template for `[@key]` citations. `{keys}` expands to comma-separated cite keys. |
 | `cite_with_locator_template` | `str` | `"\\cite[{locator}]{{{keys}}}"` | Template for `[@key, p. 12]` citations. `{locator}` expands to the page/locator string. |
 | `separator` | `str` | `","` | Delimiter joining multiple keys inside one `\cite`. |
-| `multi_cite_separator` | `str` | `" "` | Separator between independently grouped citations. |
+| `multi_cite_separator` | `str` | `" "` | Separator between the commands of one citation group, when a key of the group has a locator. |
 
 ```yaml
 write:
@@ -733,7 +733,7 @@ Column and row spans use inline markers:
 ```markdown
 | A | B | C |
 |---|---|---|
-| Span{col=2} | X |
+| Span{col=2} | | X |
 ```
 
 ### `write.latex.math`
@@ -762,7 +762,7 @@ Controls the labels written after headings and the labels of internal links.
 | `label_template` | `str` | `"\\label{{{label}}}"` | LaTeX template for labels. |
 | `label_prefix` | `str` | `""` | Text prepended as is to each identifier, separator included, such as `sec-`. |
 
-An identifier is derived from each heading by the reader. To form the label, the writer prepends `label_prefix` to this identifier. With the settings below, `## Some Section` receives `\label{sec-some-section}`, and `[see](#Some Section)` becomes `\ref{sec-some-section}`.
+An identifier is derived from each heading by the reader. To form the label, the writer prepends `label_prefix` to this identifier. With the settings below, `## Some Section` receives `\label{sec-some-section}`, and `[see](#Some%20Section)` becomes `\ref{sec-some-section}`.
 
 ```yaml
 write:
@@ -783,7 +783,7 @@ Controls the templates of wiki links, which receive the identifier of the target
 
 ### `write.latex.substitutions`
 
-Lists regular-expression substitutions applied, in order, to the converted LaTeX of each document. Each substitution is applied to the output of the previous one, so a later pattern can rely on an earlier rewrite. The substitutions are intended for a convention of the source that is expressed by no other rule, such as a run-in label or a citation syntax.
+Lists regular-expression substitutions applied, in order, to the converted LaTeX of each part. Each substitution is applied to the output of the previous one, so a later pattern can rely on an earlier rewrite. The substitutions are intended for a convention of the source that is expressed by no other rule.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
@@ -804,7 +804,7 @@ When the key `substitutions` is declared in a document or a part, the inherited 
 
 ### `write.<writer>.title_file`
 
-Controls the title file of a part for one writer, in `write.latex.title_file` or `write.markdown.title_file`. A title file holds the first heading of the part, written by the writer of the group. The title file of a writer is written for a part under two conditions: the part names a `title_output`, and the writer belongs to the `format` of its document. The group may be set in a spec, a document or a part. The group of a part overrides that of its document key by key, and the group of a document overrides that of the spec. The conversion stops with an error when the group is set in a settings file of the command `convert-file`.
+Controls the title file of a part for one writer, in `write.latex.title_file` or `write.markdown.title_file`. A title file holds the first heading of the part, written by the writer of the group. The title file of a writer is written for a part under three conditions: the part names a `title_output`, the writer belongs to the `format` of its document, and a `template` is set in the group of the writer. The group may be set in a spec, a document or a part. The group of a part overrides that of its document key by key, and the group of a document overrides that of the spec. The conversion stops with an error when the group is set in a settings file of the command `convert-file`.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |

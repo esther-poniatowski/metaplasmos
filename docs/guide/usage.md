@@ -1,6 +1,6 @@
 # Usage
 
-Markdown notes can be converted into LaTeX or Obsidian Markdown in two modes: single-file conversion and spec-based builds of documents. The same functionality is available through the CLI and through the Python API.
+Markdown notes and YAML records can be converted into LaTeX or Obsidian Markdown in two modes: single-file conversion and spec-based builds of documents. Both modes are available through the CLI and through the Python API. [Custom transforms](#custom-ast-transforms) are available through the Python API only.
 
 For the full list of commands and options, see [CLI Reference](cli-reference.md). For conversion rules and formatting options, see [Configuration](configuration.md).
 
@@ -47,7 +47,7 @@ The paths written in a spec are relative to the folder of the spec, not to the c
 
 > [!IMPORTANT]
 > **Migration from the list chapters**
-> A spec with the key `chapters`, or with `title`, `author` or `date` at its top level, stops with an error. Such a spec can be rewritten into a spec with one document by the script `scripts/migrate_spec.py`. The same files are written from the migrated spec.
+> A spec with the key `chapters`, or with `title`, `author` or `date` at its top level, stops with an error. Such a spec, when it has no list `documents`, can be rewritten into a spec with one document by the script `scripts/migrate_spec.py`. The same files are written from the migrated spec.
 
 ### Spec-Level Keys
 
@@ -55,6 +55,7 @@ The paths written in a spec are relative to the folder of the spec, not to the c
 | --- | ---- | ------- | ----------- |
 | `output_dir` | `str` | `"./tex"` | Output folder of every document without its own. |
 | `documents` | `list` | `[]` | Documents of the spec, with the [document keys](#document-entry-keys). |
+| `language` | `str` | none | Language tag of the fixed text of record templates, as described in [Wording slots](configuration.md#wording-slots). |
 | `read` | `map` | `{}` | Reader settings of every part, as listed in the [configuration guide](configuration.md). |
 | `write` | `map` | `{}` | Writer settings of every part under `write.latex` and `write.markdown`. The form of the title files of a writer is set in the group `write.<writer>.title_file`, and the form of the main LaTeX files in the group `write.latex.assembly`. |
 
@@ -72,6 +73,7 @@ The keys below are accepted in each entry of `documents`, and only `parts` is re
 | `main_output` | `str` | `main` when an assembly sets a template | Path of the main file of each writer that assembles one, relative to the `output_dir` of the document. The key requires a writer of the `format` whose group `write.<writer>.assembly` sets a template. |
 | `read` | `map` | `{}` | Reader settings of the parts of this document. These settings override the spec-level `read` block key by key. |
 | `write` | `map` | `{}` | Writer settings and forms of this document. These settings override the spec-level `write` block key by key. |
+| `language` | `str` | the `language` of the spec | Language tag of the fixed text of record templates for this document. |
 | `parts` | `list` | required | Parts of the document, in order, with the [part keys](#part-entry-keys). |
 
 A source may appear in several documents. The settings shared by the documents can be placed in the spec-level blocks, so that each shared setting is written once.
@@ -86,6 +88,7 @@ The keys below are accepted in each entry of `parts`, and only `file` is require
 | `output` | `str` | the path of `file` without its suffix | Output path, relative to the `output_dir` of the document. Without `output`, a relative source keeps its folders, and an absolute source keeps only its file name. |
 | `title_output` | `str` | none | Path of a title file that holds the first heading of the part. This file is written by each writer of the `format` with a template in `write.<writer>.title_file`, and at least one such writer is required. |
 | `select` | `map` | none | Heading kept in the part with its subtree, given by a `heading` path and a `level`, as described in [Selection of a Part](#selection-of-a-part). |
+| `language` | `str` | the `language` of the document | Language tag of the fixed text of record templates for this part. |
 | `read` | `map` | `{}` | Reader settings of this part. These settings override those of its document key by key. |
 | `write` | `map` | `{}` | Writer settings of this part, with its title templates under `write.<writer>.title_file`. These settings override those of its document key by key. |
 

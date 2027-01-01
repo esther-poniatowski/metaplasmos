@@ -93,7 +93,7 @@ write:
 documents:
   - title: My Document
     author: Me
-    date: 2026-02-03
+    date: "2026-02-03"
     parts:
       - file: notes/intro.md
 ```
@@ -331,7 +331,7 @@ Produces:
 ```markdown
 | A | B | C |
 |---|---|---|
-| Span{col=2} | X |
+| Span{col=2} | | X |
 ```
 
 Produces:

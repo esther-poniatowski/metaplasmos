@@ -43,7 +43,7 @@ Markdown is commonly used to draft and organize content for its simplicity, whil
 - [x] **Declarative configurations**: Define document structure, input/output paths, and conversion parameters in a static YAML spec.
 - [x] **Precise hierarchy mapping**: Map Markdown headings (`#`, `##`, ...) to LaTeX sections (`\section{}`, `\subsection{}`, ...) with flexible anchoring logic.
 - [x] **Formatting transforms**: Convert emphasis, code blocks, inline markers (`==TODO==`), horizontal rules, lists, tables, math expressions, and citations.
-- [x] **Link and media resolution**: Translate internal links to `\ref{}`, external links to `\url{}`, and embedded images to `\includegraphics{}`.
+- [x] **Link and media resolution**: Translate internal links to `\ref{}`, external links to `\href{}{}` or `\url{}`, and HTML image tags to `\includegraphics{}`.
 - [x] **Customizable admonitions**: Translate Markdown callouts (`> [!NOTE]`, `> [!WARNING]`, ...) into configurable LaTeX environments.
 - [x] **Selective exclusions**: Omit specific content (e.g., YAML front matter) from the conversion output.
 - [x] **Batch or partial builds**: Process full documents or selected subsets of notes.

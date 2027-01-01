@@ -11,7 +11,7 @@ metaplasmos [OPTIONS] COMMAND [ARGS]
 | `--version`, `-v` | Display the version and exit. |
 | `--help` | Display the help message and exit. |
 
-A path given on the command line is relative to the current folder. The conversion rules come only from the file given by the option `--config` or from the spec: Metaplasmos searches for no configuration file, hence has no root. An input of the conversion is never overwritten by an output unless the option `--force` is given, whereas a generated `.tex` file is overwritten freely. The inputs are the Markdown source, a YAML record and its record template, the spec, the template, and the `--config` file. The exit status of every command is one of four values:
+A path given on the command line is relative to the current folder. The conversion rules come only from the file given by the option `--config` or from the spec: Metaplasmos searches for no configuration file, hence has no root. An input of the conversion is never overwritten by an output unless the option `--force` is given, whereas a generated file is overwritten freely. The inputs are the Markdown source, a YAML record and its record template, the spec, the template, and the `--config` file. The exit status of every command is one of four values:
 
 | Status | Cause |
 | ------ | ----- |
@@ -57,7 +57,7 @@ metaplasmos convert -s spec.yml
 
 ### `metaplasmos template-declarations <template>`
 
-Print the declarations of a record template: its contract, its parameters, its [wording slots](configuration.md#wording-slots) with their interface and language, and the files read. The list of files opens with the template, followed by each file imported, included or extended by the template or by a loaded file. Each slot is printed with the first file that declares it, and each implicit slot with `implicit: true`. Under `@1` and `@2`, the list of files holds the template alone, and the wording is `null`. To check its own documentation of the template, a producer of records can compare it with these declarations, and need not parse the template comments.
+Print the declarations of a record template: its contract, its parameters, its [wording slots](configuration.md#wording-slots) with their interface and language, and the files read. The list of files opens with the template, followed by each file imported, included or extended by the template or by a loaded file. Each declared slot is printed with the first file that declares it, and each implicit slot with `implicit: true` instead of a file. Under `@1` and `@2`, the list of files holds the template alone, and the wording is `null`. To check its own documentation of the template, a producer of records can compare it with these declarations, and need not parse the template comments.
 
 ```sh
 metaplasmos template-declarations templates/glossary.md.j2

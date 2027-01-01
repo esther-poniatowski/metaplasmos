@@ -8,8 +8,8 @@ The fixtures of the complex integration test are in the folder `tests/fixtures/c
 
 Notes:
 - The key `output_dir`, the assembly `template`, and the `main_output` of the document are intentionally absent from `spec.yml`. These values are filled in by the test, so that the fixture remains portable.
-- The image of the fixture must be at `tests/fixtures/complex/assets/figs/diagram.pdf`.
-- The outputs are written to a temporary working directory by the test, unless the conversion is run manually.
+- To build the PDF, the test needs the image `tests/fixtures/complex/assets/figs/diagram.pdf`. Without this image, the test is skipped after the conversion.
+- The outputs of the test are written to a temporary working directory.
 
 ## Running the Complex Integration Test
 
@@ -51,7 +51,7 @@ A refactoring of the converter must leave its LaTeX output unchanged. The output
 
 ### Fixtures per Settings Group
 
-Each group of conversion settings has its own folder in `tests/fixtures/parity/`, with an input, a settings file and the expected LaTeX. Each input is converted by the test, and the result is compared with the expected file:
+Each group of the former block `conversion` has its own folder in `tests/fixtures/parity/`, with an input, a settings file and the expected LaTeX. Each input is converted by the test, and the result is compared with the expected file:
 
 ```bash
 conda run -n metaplasmos python -m pytest tests/test_metaplasmos/test_parity.py
@@ -72,6 +72,6 @@ In a specs file, the specification paths are listed under the key `specs`, and t
 
 - With the option `--show-diff`, each differing line is printed.
 - To test the script itself, the option `--plant` adds a line to one output and checks that the planted line is reported.
-- For a baseline commit that predates the blocks `read` and `write`, the option `--migrate` rewrites each specification with the script `scripts/migrate_spec.py` before the run of the working tree.
+- For a baseline commit that predates the list `documents`, the option `--migrate` rewrites each specification with the script `scripts/migrate_spec.py` before the run of the working tree.
 
-The exit status is 1 when a line differs, and 2 when the conversion of a specification fails.
+The exit status is 1 when a line differs or a file is missing on one side, and 2 when the comparison cannot run, for example after a failed conversion. With the option `--plant`, the exit status is 0 when the planted line is reported, and 2 otherwise.
