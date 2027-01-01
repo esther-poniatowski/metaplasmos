@@ -826,6 +826,14 @@ Each group of [`LaTeXConfig`](#metaplasmos.conversion.latex_config.LaTeXConfig) 
 node, such as the command of a heading level or the template of a citation. The settings that
 change how the source is read live in [`metaplasmos.conversion.read_config`](#module-metaplasmos.conversion.read_config).
 
+<a id="metaplasmos.conversion.latex_config.TemplateEntry"></a>
+
+### metaplasmos.conversion.latex_config.TemplateEntry
+
+Key of a template within its group, the template or `None`, and the fields it may hold.
+
+alias of [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), str | None, [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), …]]
+
 <a id="metaplasmos.conversion.latex_config.HeadingEnvironment"></a>
 
 ### *class* metaplasmos.conversion.latex_config.HeadingEnvironment(environment, title_template=None)
@@ -909,6 +917,12 @@ Return the sectioning command of a heading level.
 
 Return the environment mapped to a heading text, or `None` for a plain heading.
 
+<a id="metaplasmos.conversion.latex_config.HeadingConfig.templates"></a>
+
+#### templates()
+
+Yield the title template of each environment, which receives `{title}`.
+
 <a id="metaplasmos.conversion.latex_config.InlineConfig"></a>
 
 ### *class* metaplasmos.conversion.latex_config.InlineConfig(bold_command='textbf', italic_command='textit', code_command='texttt', line_break_command='newline', inline_math_template='${content}$', marked_spans=<factory>, texttt_escape_map=<factory>, text_escape_map=<factory>, character_normalization=(('’', "'"), ('≤', '\\\\leq'), ('≥', '\\\\geq'), ('œ', 'oe'), ('–', '-')), quotation_template="\`\`{text}''")
@@ -957,6 +971,15 @@ Commands and templates of inline content, and the escaping of literal text.
 
 #### quotation_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= "\`\`{text}''"*
 
+<a id="metaplasmos.conversion.latex_config.InlineConfig.templates"></a>
+
+#### templates()
+
+Yield the templates of inline math, of each marked span and of quotations.
+
+The writer passes the same text as `{content}` and `{text}` to inline math and to a
+marked span; a marked span without a field names a command.
+
 <a id="metaplasmos.conversion.latex_config.ParagraphConfig"></a>
 
 ### *class* metaplasmos.conversion.latex_config.ParagraphConfig(lead_in_template='\\\\textbf{{{label}{terminator}}} ', qualified_lead_in_template='\\\\textbf{{{label}{terminator}}} ({qualifier}) ', default_terminator='.', terminator_templates=<factory>, qualified_terminator_templates=<factory>)
@@ -971,10 +994,6 @@ none. The defaults print the strong label with its terminator, so that reading t
 changes no output by itself. `terminator_templates` and `qualified_terminator_templates`
 map a terminator, as written or `default_terminator`, to the template of its lead-ins; a
 terminator absent from them takes `lead_in_template` or `qualified_lead_in_template`.
-
-* **Raises:**
-  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If a template holds a field other than `{label}`, `{terminator}` and, in a qualified
-      template, `{qualifier}`, or is not a valid template.
 
 <a id="metaplasmos.conversion.latex_config.ParagraphConfig.lead_in_template"></a>
 
@@ -995,6 +1014,12 @@ terminator absent from them takes `lead_in_template` or `qualified_lead_in_templ
 <a id="metaplasmos.conversion.latex_config.ParagraphConfig.qualified_terminator_templates"></a>
 
 #### qualified_terminator_templates *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+<a id="metaplasmos.conversion.latex_config.ParagraphConfig.templates"></a>
+
+#### templates()
+
+Yield the lead-in templates; a qualified template also receives `{qualifier}`.
 
 <a id="metaplasmos.conversion.latex_config.ParagraphConfig.template_for"></a>
 
@@ -1025,6 +1050,12 @@ Templates of Markdown links.
 <a id="metaplasmos.conversion.latex_config.LinkConfig.internal_ref_template"></a>
 
 #### internal_ref_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\ref{{{label}}}'*
+
+<a id="metaplasmos.conversion.latex_config.LinkConfig.templates"></a>
+
+#### templates()
+
+Yield the link templates: `{url}` and `{text}`, `{url}`, or `{label}`.
 
 <a id="metaplasmos.conversion.latex_config.LinkConfig.format_external"></a>
 
@@ -1062,6 +1093,12 @@ Template of a cross-reference to a full label.
 
 #### template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\ref{{{label}}}'*
 
+<a id="metaplasmos.conversion.latex_config.CrossReferenceConfig.templates"></a>
+
+#### templates()
+
+Yield the template, which receives `{label}`.
+
 <a id="metaplasmos.conversion.latex_config.CrossReferenceConfig.format"></a>
 
 #### format(label)
@@ -1092,6 +1129,12 @@ Templates of citations.
 
 #### multi_cite_separator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ' '*
 
+<a id="metaplasmos.conversion.latex_config.CitationConfig.templates"></a>
+
+#### templates()
+
+Yield the citation templates: `{keys}`, and `{locator}` with a locator.
+
 <a id="metaplasmos.conversion.latex_config.CitationConfig.format_citation"></a>
 
 #### format_citation(keys)
@@ -1115,6 +1158,12 @@ Template of a footnote.
 <a id="metaplasmos.conversion.latex_config.FootnoteConfig.footnote_template"></a>
 
 #### footnote_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\footnote{{{text}}}'*
+
+<a id="metaplasmos.conversion.latex_config.FootnoteConfig.templates"></a>
+
+#### templates()
+
+Yield the footnote template, which receives `{text}`.
 
 <a id="metaplasmos.conversion.latex_config.FootnoteConfig.format_footnote"></a>
 
@@ -1157,6 +1206,12 @@ Graphics block of an image, and the check that the included file exists.
 <a id="metaplasmos.conversion.latex_config.ImageConfig.validate_paths"></a>
 
 #### validate_paths *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+<a id="metaplasmos.conversion.latex_config.ImageConfig.templates"></a>
+
+#### templates()
+
+Yield the block template, with the fields that [`format_block()`](#metaplasmos.conversion.latex_config.ImageConfig.format_block) passes.
 
 <a id="metaplasmos.conversion.latex_config.ImageConfig.format_block"></a>
 
@@ -1203,6 +1258,12 @@ Environment of code blocks.
 <a id="metaplasmos.conversion.latex_config.CodeBlockConfig.options_template"></a>
 
 #### options_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.latex_config.CodeBlockConfig.templates"></a>
+
+#### templates()
+
+Yield the options template, which receives `{language}`.
 
 <a id="metaplasmos.conversion.latex_config.CodeBlockConfig.begin"></a>
 
@@ -1257,6 +1318,12 @@ Environments of callouts, selected by the type of each callout.
 <a id="metaplasmos.conversion.latex_config.CalloutConfig.type_normalization"></a>
 
 #### type_normalization *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'lower'*
+
+<a id="metaplasmos.conversion.latex_config.CalloutConfig.templates"></a>
+
+#### templates()
+
+Yield the environment template, with `{type}`, and the title template.
 
 <a id="metaplasmos.conversion.latex_config.CalloutConfig.normalize_type"></a>
 
@@ -1325,6 +1392,12 @@ Writing of display equations.
 
 #### label_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\label{{{label}}}'*
 
+<a id="metaplasmos.conversion.latex_config.MathConfig.templates"></a>
+
+#### templates()
+
+Yield the label template, which receives `{label}`.
+
 <a id="metaplasmos.conversion.latex_config.MathConfig.format_block"></a>
 
 #### format_block(content, label=None)
@@ -1354,6 +1427,12 @@ derives from the heading; the prefix carries its own separator, such as `sec-`.
 
 #### label_prefix *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
+<a id="metaplasmos.conversion.latex_config.LabelConfig.templates"></a>
+
+#### templates()
+
+Yield the label template, which receives `{label}`.
+
 <a id="metaplasmos.conversion.latex_config.LabelConfig.label"></a>
 
 #### label(identifier)
@@ -1375,6 +1454,12 @@ Templates of wiki links, which receive the identifier of the target.
 <a id="metaplasmos.conversion.latex_config.WikiLinkConfig.alias_template"></a>
 
 #### alias_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\ref{{{label}}}'*
+
+<a id="metaplasmos.conversion.latex_config.WikiLinkConfig.templates"></a>
+
+#### templates()
+
+Yield the link and alias templates, which receive `{label}`.
 
 <a id="metaplasmos.conversion.latex_config.WikiLinkConfig.format_link"></a>
 
@@ -1411,6 +1496,10 @@ Regular-expression substitution applied to the LaTeX of a document.
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Settings of the LaTeX writer, one group per kind of node, and the final substitutions.
+
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If a template holds a field that its writer does not pass, or is not a valid template.
+      The error names the key, such as `write.latex.footnotes.footnote_template`.
 
 <a id="metaplasmos.conversion.latex_config.LaTeXConfig.headings"></a>
 
@@ -1491,7 +1580,8 @@ Settings of the LaTeX writer, one group per kind of node, and the final substitu
 Read the block `write.latex`, where an absent key keeps its default.
 
 * **Raises:**
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the block holds an unknown key or an invalid substitution pattern.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the block holds an unknown key, an invalid substitution pattern, or a template
+        with a field that its writer does not pass.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If a value has the wrong type.
 
 <a id="metaplasmos.conversion.latex_config.LaTeXConfig.to_dict"></a>
