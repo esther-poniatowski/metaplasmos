@@ -19,8 +19,9 @@ Examples
 To programmatically retrieve the package version:
 
     >>> import metaplasmos
-    >>> metaplasmos.__version__
-    '0.1.0'
+    >>> from importlib.metadata import version
+    >>> metaplasmos.__version__ == version("metaplasmos")
+    True
 
 See Also
 --------
