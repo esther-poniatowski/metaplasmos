@@ -124,7 +124,7 @@ The column Output preservation rests on the three consumers that read lead-ins. 
 - F5 reads strong emphasis without a mark as a lead-in only at the end of a line or before a qualifier;
 - F6 adds the templates per terminator.
 
-The filter `lead_in` belongs to step W3 of the reader of YAML records, which also documents the filter in the guide.
+The filter `lead_in` belongs to step W3 of the reader of YAML records. Step W3 also documents the filter in the guide.
 
 **Limitations.**
 
