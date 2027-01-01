@@ -6,6 +6,7 @@ Converts Markdown documents and YAML records into LaTeX and Obsidian Markdown th
 
 - [Installation](guide/installation.md)
 - [Usage](guide/usage.md)
+- [Usage Examples](guide/usage-examples.md)
 - [CLI Reference](guide/cli-reference.md)
 - [Configuration](guide/configuration.md)
 - [Development Notes](guide/development.md)

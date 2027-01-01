@@ -98,6 +98,7 @@ metaplasmos convert --spec spec.yml
 | ----- | ------- |
 | [Installation](docs/guide/installation.md) | Prerequisites, pip/conda/source setup |
 | [Usage](docs/guide/usage.md) | Workflows, spec files, template assembly |
+| [Usage Examples](docs/guide/usage-examples.md) | Input and output of the converted constructs |
 | [CLI Reference](docs/guide/cli-reference.md) | Full command registry and options |
 | [Configuration](docs/guide/configuration.md) | Conversion rules, callouts, labels, citations |
 | [Architecture](docs/internals/architecture.md) | Module organization and data flow |
