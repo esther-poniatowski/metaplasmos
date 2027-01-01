@@ -614,7 +614,10 @@ Write a quotation with the configured template.
 
 #### visit_lead_in(node)
 
-Write the lead-in of a paragraph with its template, qualified or not.
+Write the lead-in of a paragraph with the template of its terminator.
+
+The terminator written in the source is escaped as text; without one, the terminator is
+`default_terminator`, which is LaTeX already.
 
 <a id="module-metaplasmos.conversion.inline_parser"></a>
 
@@ -956,22 +959,47 @@ Commands and templates of inline content, and the escaping of literal text.
 
 <a id="metaplasmos.conversion.latex_config.ParagraphConfig"></a>
 
-### *class* metaplasmos.conversion.latex_config.ParagraphConfig(lead_in_template='\\\\textbf{{{label}.}} ', qualified_lead_in_template='\\\\textbf{{{label}.}} ({qualifier}) ')
+### *class* metaplasmos.conversion.latex_config.ParagraphConfig(lead_in_template='\\\\textbf{{{label}{terminator}}} ', qualified_lead_in_template='\\\\textbf{{{label}{terminator}}} ({qualifier}) ', default_terminator='.', terminator_templates=<factory>, qualified_terminator_templates=<factory>)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Templates of the lead-in that opens a paragraph.
 
-`{label}` stands for the label and `{qualifier}` for its qualifier. The defaults keep the
-strong label with its period, so that reading the lead-ins changes no output by itself.
+`{label}` stands for the label, `{qualifier}` for its qualifier, and `{terminator}`
+for the mark that ends the label as written, or `default_terminator` when the source writes
+none. The defaults print the strong label with its terminator, so that reading the lead-ins
+changes no output by itself. `terminator_templates` and `qualified_terminator_templates`
+map a terminator, as printed, to the template of its lead-ins; a terminator absent from them
+takes `lead_in_template` or `qualified_lead_in_template`.
+
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If a template holds a field other than its fields, or is not a valid template.
 
 <a id="metaplasmos.conversion.latex_config.ParagraphConfig.lead_in_template"></a>
 
-#### lead_in_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\textbf{{{label}.}} '*
+#### lead_in_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\textbf{{{label}{terminator}}} '*
 
 <a id="metaplasmos.conversion.latex_config.ParagraphConfig.qualified_lead_in_template"></a>
 
-#### qualified_lead_in_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\textbf{{{label}.}} ({qualifier}) '*
+#### qualified_lead_in_template *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '\\\\textbf{{{label}{terminator}}} ({qualifier}) '*
+
+<a id="metaplasmos.conversion.latex_config.ParagraphConfig.default_terminator"></a>
+
+#### default_terminator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= '.'*
+
+<a id="metaplasmos.conversion.latex_config.ParagraphConfig.terminator_templates"></a>
+
+#### terminator_templates *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+<a id="metaplasmos.conversion.latex_config.ParagraphConfig.qualified_terminator_templates"></a>
+
+#### qualified_terminator_templates *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+<a id="metaplasmos.conversion.latex_config.ParagraphConfig.template_for"></a>
+
+#### template_for(terminator, qualified)
+
+Return the template of a lead-in whose printed terminator is given.
 
 <a id="metaplasmos.conversion.latex_config.LinkConfig"></a>
 
@@ -1898,7 +1926,10 @@ Write a quotation between straight double quotes.
 
 #### visit_lead_in(node)
 
-Write a lead-in as strong emphasis ending with a period, then its qualifier.
+Write a lead-in as strong emphasis with its written terminator, then its qualifier.
+
+A lead-in without a terminator or a qualifier ends its line, since the reader reads
+unmarked strong emphasis as a lead-in only when the line ends after it.
 
 <a id="module-metaplasmos.conversion.nodes"></a>
 
@@ -2252,16 +2283,18 @@ Dispatch the node to the visit method of its class.
 
 <a id="metaplasmos.conversion.nodes.LeadIn"></a>
 
-### *class* metaplasmos.conversion.nodes.LeadIn(children=<factory>, qualifier=None, qualifier_text=None)
+### *class* metaplasmos.conversion.nodes.LeadIn(children=<factory>, qualifier=None, qualifier_text=None, terminator='')
 
 Bases: [`Node`](#metaplasmos.conversion.nodes.Node)
 
 Label that opens a paragraph, such as `Method` in `**Method.** We measure`.
 
 * **Parameters:**
-  * **children** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*Inline*](#metaplasmos.conversion.nodes.Inline) *]*) – Content of the label, without its final period.
+  * **children** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*Inline*](#metaplasmos.conversion.nodes.Inline) *]*) – Content of the label, without its terminator.
   * **qualifier** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Qualifier written in parentheses after the label, as its pattern selects it.
   * **qualifier_text** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Whole text between the parentheses, as written.
+  * **terminator** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Mark that ends the label as written, such as `.` or `:`; empty when the source
+    writes none. The writers decide the printed mark.
 
 <a id="metaplasmos.conversion.nodes.LeadIn.children"></a>
 
@@ -2274,6 +2307,10 @@ Label that opens a paragraph, such as `Method` in `**Method.** We measure`.
 <a id="metaplasmos.conversion.nodes.LeadIn.qualifier_text"></a>
 
 #### qualifier_text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.nodes.LeadIn.terminator"></a>
+
+#### terminator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
 <a id="metaplasmos.conversion.nodes.LeadIn.accept"></a>
 
@@ -3132,6 +3169,12 @@ Title a document by its first heading, and drop that heading if the settings ask
 * **Return type:**
   [Document](#metaplasmos.conversion.nodes.Document)
 
+<a id="metaplasmos.conversion.parser.LABEL_MARKS"></a>
+
+### metaplasmos.conversion.parser.LABEL_MARKS *= '.:;?!'*
+
+Marks that can end a label; a mark absent from the terminators ends no lead-in.
+
 <a id="module-metaplasmos.conversion.read_config"></a>
 
 <a id="read-config"></a>
@@ -3208,7 +3251,7 @@ Markers of the marked spans, and the reading of straight double quotes.
 
 <a id="metaplasmos.conversion.read_config.ReadParagraphConfig"></a>
 
-### *class* metaplasmos.conversion.read_config.ReadParagraphConfig(lead_ins=False, lead_in_qualifiers=())
+### *class* metaplasmos.conversion.read_config.ReadParagraphConfig(lead_ins=False, lead_in_terminators=('.',), lead_in_qualifiers=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3216,15 +3259,24 @@ Reading of the lead-in that opens a paragraph.
 
 * **Parameters:**
   * **lead_ins** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Whether strong emphasis that opens a paragraph is the lead-in of the paragraph, such as
-    `**Method.** We measure`; a final period, inside or after the emphasis, belongs to the
-    lead-in.
+    `**Method.** We measure`.
+  * **lead_in_terminators** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,*  *...* *]*) – Marks that end the label of a lead-in, inside or after the emphasis, or after its
+    qualifier. Strong emphasis that ends with another mark of `.:;?!` is not a lead-in, and
+    strong emphasis without a mark is a lead-in only when the line ends after it or a
+    qualifier follows it.
   * **lead_in_qualifiers** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,*  *...* *]*) – Regular expressions of a qualifier written in parentheses after a lead-in, such as
     `draft` in `**Method** (draft).`; each pattern matches the whole text between the
     parentheses, and its first group, if any, is the qualifier.
+* **Raises:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If a terminator is empty or holds only spaces.
 
 <a id="metaplasmos.conversion.read_config.ReadParagraphConfig.lead_ins"></a>
 
 #### lead_ins *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+<a id="metaplasmos.conversion.read_config.ReadParagraphConfig.lead_in_terminators"></a>
+
+#### lead_in_terminators *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ('.',)*
 
 <a id="metaplasmos.conversion.read_config.ReadParagraphConfig.lead_in_qualifiers"></a>
 
