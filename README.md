@@ -56,17 +56,39 @@ Markdown is commonly used to draft and organize content for its simplicity, whil
 
 ## Quick Start
 
+<!-- example: quick-start -->
 Convert a single Markdown file:
 
-```sh
+```markdown file notes.md
+# Notes
+
+Some **bold** text.
+```
+
+```sh command
 metaplasmos convert-file notes.md --output notes.tex
+```
+
+After the command, the file `notes.tex` holds:
+
+```tex output notes.tex
+\section{Notes}
+
+Some \textbf{bold} text.
 ```
 
 Convert the documents of a YAML spec, each assembled from parts:
 
-```sh
+```yaml file spec.yml
+documents:
+  - parts:
+      - file: notes.md
+```
+
+```sh command
 metaplasmos convert --spec spec.yml
 ```
+<!-- /example -->
 
 ---
 

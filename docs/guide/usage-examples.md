@@ -4,43 +4,18 @@ This document provides practical examples for all major features.
 
 ## 1. Quick Start (Single File)
 
-```bash
-metaplasmos convert-file notes.md
-```
-
-```bash
-metaplasmos convert-file notes.md --output notes.tex
-```
-
-```python
-from metaplasmos import convert_string
-
-latex = convert_string("# Title\n\nSome **bold** text.")
-```
+[Single-File Conversion](usage.md#single-file-conversion) shows the commands that convert one file, and [Python API](usage.md#python-api) shows the function `convert_string`.
 
 ## 2. Spec-Based Conversion (Multiple Files)
 
-```yaml
-# spec.yml
-output_dir: ./tex
-read:
-  headings:
-    anchor_level: 1
-documents:
-  - parts:
-      - file: notes/intro.md
-      - file: notes/methods.md
-```
-
-```bash
-metaplasmos convert --spec spec.yml
-```
+[Spec-Based Conversion](usage.md#spec-based-conversion) shows a spec of two notes.
 
 ## 3. Template Assembly (main.tex)
 
+<!-- example: template-assembly -->
 Template file (`templates/main.tex`):
 
-```tex
+```tex file templates/main.tex
 \documentclass{article}
 \usepackage{hyperref}
 \begin{document}
@@ -50,7 +25,7 @@ Template file (`templates/main.tex`):
 
 Spec file:
 
-```yaml
+```yaml spec
 output_dir: ./tex
 write:
   latex:
@@ -62,13 +37,31 @@ documents:
       - file: notes/intro.md
 ```
 
-Result: `main.tex` contains `\input{notes/intro.tex}`.
+Source file (`notes/intro.md`):
+
+```markdown file notes/intro.md
+# Introduction
+
+The first note.
+```
+
+Result, the file `tex/main.tex`, with the statement `\input{notes/intro.tex}`:
+
+```tex output tex/main.tex
+\documentclass{article}
+\usepackage{hyperref}
+\begin{document}
+\input{notes/intro.tex}
+\end{document}
+```
+<!-- /example -->
 
 ## 4. Template Variables
 
+<!-- example: template-variables -->
 Template:
 
-```tex
+```tex file templates/main.tex
 \title{{title}}
 \author{{author}}
 \date{{date}}
@@ -81,7 +74,7 @@ Template:
 
 Spec:
 
-```yaml
+```yaml spec
 output_dir: ./tex
 
 write:
@@ -97,32 +90,18 @@ documents:
     parts:
       - file: notes/intro.md
 ```
+<!-- /example -->
 
 ## 5. Reader and Writer Settings (Global + Per Part)
 
-```yaml
-output_dir: ./tex
-read:
-  headings:
-    anchor_level: 1
-write:
-  latex:
-    callouts:
-      environment_map:
-        note: notebox
-documents:
-  - parts:
-      - file: notes/intro.md
-        read:
-          headings:
-            anchor_level: 2
-```
+The settings of a document and of a part override those of the spec, as [Overrides by Document and Part](usage.md#overrides-by-document-and-part) shows.
 
 ## 6. Callouts + Fonts
 
+<!-- example: callouts-and-fonts -->
 Spec:
 
-```yaml
+```yaml spec
 write:
   latex:
     assembly:
@@ -136,81 +115,64 @@ write:
 ```
 
 Ensure `metaplasmos-callouts.sty` and its `icons/` folder are available to LaTeX at compile time (e.g., in the same directory as `main.tex` or on the LaTeX path).
+<!-- /example -->
 
 ## 7. Headings & Labels
 
-```yaml
-write:
-  latex:
-    labels:
-      auto_label_headings: true
-      label_prefix: sec-
-```
-
-```markdown
-# Introduction
-```
-
-Produces:
-
-```tex
-\section{Introduction}
-\label{sec-introduction}
-```
+[`write.latex.labels`](configuration.md#writelatexlabels) shows the label of a heading with its result. The same example converts a link to that heading into a reference.
 
 ## 8. Internal Links
 
-```markdown
+<!-- example: internal-links -->
+```markdown input
 See [Introduction](#introduction).
 ```
 
 Produces:
 
-```tex
+```tex output
 See \ref{introduction}.
 ```
+<!-- /example -->
 
 ## 9. External Links
 
-```markdown
+<!-- example: external-links -->
+```markdown input
 Read [the docs](https://example.com).
 <https://example.com>
 ```
 
 Produces:
 
-```tex
-\href{https://example.com}{the docs}
+```tex output
+Read \href{https://example.com}{the docs}.
 \url{https://example.com}
 ```
+<!-- /example -->
 
 ## 10. Citations (With Locators)
 
-```markdown
+<!-- example: citations -->
+```markdown input
 See [@doe2020].
 See [@doe2020, p. 12; @smith2021].
 ```
 
 Produces:
 
-```tex
-\cite{doe2020}
-\cite[p. 12]{doe2020} \cite{smith2021}
+```tex output
+See \cite{doe2020}.
+See \cite[p. 12]{doe2020} \cite{smith2021}.
 ```
+<!-- /example -->
 
-Config:
-
-```yaml
-write:
-  latex:
-    citations:
-      cite_template: "\\cite{{{keys}}}"
-      cite_with_locator_template: "\\cite[{locator}]{{{keys}}}"
-```
+The default templates of [`write.latex.citations`](configuration.md#writelatexcitations) write these commands.
 
 ## 11. Footnotes
 
-```markdown
+<!-- example: footnotes -->
+```markdown input
 Text with footnote.[^1]
 
 [^1]: Footnote text.
@@ -218,25 +180,29 @@ Text with footnote.[^1]
 
 Produces:
 
-```tex
+```tex output
 Text with footnote.\footnote{Footnote text.}
 ```
+<!-- /example -->
 
 ## 12. Wiki Links (Obsidian)
 
-```markdown
+<!-- example: wiki-links -->
+```markdown input
 See [[My Note]] and [[My Note|alias]].
 ```
 
 Produces:
 
-```tex
-\ref{my-note}
+```tex output
+See \ref{my-note} and \ref{my-note}.
 ```
+<!-- /example -->
 
 ## 13. Math Blocks
 
-```markdown
+<!-- example: math-blocks -->
+```markdown input
 $$
 E = mc^2
 $$
@@ -244,7 +210,7 @@ $$
 
 With config:
 
-```yaml
+```yaml settings
 write:
   latex:
     math:
@@ -253,21 +219,31 @@ write:
 
 Produces:
 
-```tex
+```tex output
 \[E = mc^2\]
 ```
+<!-- /example -->
 
 ## 14. Inline Math & Marked Spans
 
+<!-- example: inline-math -->
 Inline math is preserved and not altered by inline formatting:
 
-```markdown
+```markdown input
 Inline math $a_b + c$ stays as-is.
 ```
 
+Produces:
+
+```tex output
+Inline math $a_b + c$ stays as-is.
+```
+<!-- /example -->
+
+<!-- example: marked-spans -->
 Marked spans are declared by name in the reader settings, and each name receives a template in the writer settings (by default, `==...==` is declared as `highlight`):
 
-```yaml
+```yaml settings
 read:
   inline:
     marked_spans:
@@ -281,54 +257,53 @@ write:
 
 Markdown:
 
-```markdown
+```markdown input
 This is ==important==.
 ```
 
 Produces:
 
-```tex
+```tex output
 This is \textbf{important}.
 ```
+<!-- /example -->
 
 ## 15. Horizontal Rules
 
-```markdown
+<!-- example: horizontal-rules -->
+```markdown input
 ---
-```
-
-Config:
-
-```yaml
-write:
-  latex:
-    horizontal_rule:
-      template: "\\hrule"
 ```
 
 Produces:
 
-```tex
+```tex output
 \hrule
 ```
+<!-- /example -->
+
+The command `\hrule` is the default template of [`write.latex.horizontal_rule`](configuration.md#writelatexhorizontal_rule).
 
 ## 16. Images
 
-```markdown
+<!-- example: images -->
+```markdown input
 <img src="figs/diagram.svg" width="300">
 ```
 
 Produces:
 
-```tex
+```tex output
 \begin{center}
 \includegraphics[width=300\htmlpx]{../figures-pdfs/figs/diagram.pdf}
 \end{center}
 ```
+<!-- /example -->
 
 ## 17. Tables with Colspan/Rowspan
 
-```markdown
+<!-- example: tables -->
+```markdown input
 | A | B | C |
 |---|---|---|
 | Span{col=2} | | X |
@@ -336,33 +311,27 @@ Produces:
 
 Produces:
 
-```tex
-\multicolumn{2}{c}{Span}
+```tex output
+\begin{tabular}{lll}
+\hline
+A & B & C \\
+\hline
+\multicolumn{2}{c}{Span} & X \\
+\hline
+\end{tabular}
 ```
+<!-- /example -->
 
 ## 18. Transforms (Plugin Hook)
 
-```python
-from metaplasmos.conversion import (
-    Document,
-    Paragraph,
-    Text,
-    register_transform,
-    MarkdownToLaTeXConverter,
-)
-
-
-def add_notice(doc: Document) -> Document:
-    return Document(children=[Paragraph([Text("NOTICE")])] + doc.children)
-
-register_transform("notice", add_notice)
-converter = MarkdownToLaTeXConverter(transform_names=["notice"])
-latex = converter.convert_string("# Title")
-```
+[Custom AST Transforms](usage.md#custom-ast-transforms) shows the code of a transform.
 
 ## 19. Image Validation Warnings
 
-```yaml
+<!-- example: image-validation -->
+With the settings below, an image absent from the folder `base_dir` raises a warning at conversion time:
+
+```yaml settings
 write:
   latex:
     images:
@@ -370,8 +339,27 @@ write:
       base_dir: .
 ```
 
-If an image is missing, a warning is emitted at conversion time.
+```markdown input
+<img src="figs/missing.svg" width="300">
+```
+
+```text warning UserWarning
+figs/missing
+```
+<!-- /example -->
 
 ## 20. Spec Validation Errors
 
-When a required field is missing, a `SpecValidationError` that names this field is raised.
+<!-- example: spec-validation -->
+When a required field is missing, Metaplasmos raises a `SpecValidationError` that names the field. In the spec below, the part lacks its field `file`:
+
+```yaml spec
+documents:
+  - parts:
+      - output: intro
+```
+
+```text error SpecValidationError
+file
+```
+<!-- /example -->

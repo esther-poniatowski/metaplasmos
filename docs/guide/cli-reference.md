@@ -2,6 +2,7 @@
 
 ## Global Options
 
+<!-- example: none (syntax of the command line) -->
 ```
 metaplasmos [OPTIONS] COMMAND [ARGS]
 ```
@@ -26,12 +27,42 @@ A path given on the command line is relative to the current folder. The conversi
 
 Convert a single Markdown file or YAML record to LaTeX or Markdown. A YAML record, a file ending in `.yml` or `.yaml`, is rendered by the record template named in the group [`read.records`](configuration.md#readrecords) of the `--config` file.
 
-```sh
+<!-- example: convert-file -->
+The commands below read a Markdown file, a settings file, a record template and a record:
+
+```markdown file notes.md
+# Notes
+
+Some **bold** text.
+```
+
+```yaml file settings.yaml
+read:
+  records:
+    templates:
+      example:term@1: templates/term.md.j2
+```
+
+```jinja template templates/term.md.j2
+{# metaplasmos:record-template@1 #}
+{{ record.term | escape_markdown | heading(1) }}
+
+{{ record.definition | escape_markdown }}
+```
+
+```yaml file term.yml
+_schema: example:term@1
+term: Fixed point
+definition: A point that a map sends to itself.
+```
+
+```sh command
 metaplasmos convert-file notes.md
 metaplasmos convert-file notes.md --output notes.tex
 metaplasmos convert-file notes.md --config settings.yaml --anchor 2
 metaplasmos convert-file term.yml --config settings.yaml --to markdown
 ```
+<!-- /example -->
 
 | Option | Short | Description | Default |
 | ------ | ----- | ----------- | ------- |
@@ -45,10 +76,26 @@ metaplasmos convert-file term.yml --config settings.yaml --to markdown
 
 Convert the documents of a YAML spec. The spec lists the documents and their parts, the conversion settings, and the optional template assembly of each document. The spec is a job file, not a configuration file. Its paths are relative to the folder of the spec, so the spec of a set of documents can be kept beside their Markdown.
 
-```sh
+<!-- example: convert -->
+The commands below convert the spec `spec.yml`, whose one part is the file `notes.md`:
+
+```yaml file spec.yml
+documents:
+  - parts:
+      - file: notes.md
+```
+
+```markdown file notes.md
+# Notes
+
+Some **bold** text.
+```
+
+```sh command
 metaplasmos convert --spec spec.yml
 metaplasmos convert -s spec.yml
 ```
+<!-- /example -->
 
 | Option | Short | Description | Default |
 | ------ | ----- | ----------- | ------- |
@@ -59,9 +106,26 @@ metaplasmos convert -s spec.yml
 
 Print the declarations of a record template: its contract, its parameters, its [wording slots](configuration.md#wording-slots) with their interface and language, and the files read. The list of files opens with the template, followed by each file imported, included or extended by the template or by a loaded file. Each declared slot is printed with the first file that declares it, and each implicit slot with `implicit: true` instead of a file. Under `@1` and `@2`, the list of files holds the template alone, and the wording is `null`. To check its own documentation of the template, a producer of records can compare it with these declarations, and need not parse the template comments.
 
-```sh
+<!-- example: template-declarations -->
+The commands below print the declarations of the template `templates/glossary.md.j2`:
+
+```jinja template templates/glossary.md.j2
+{# metaplasmos:record-template@1 #}
+{{ record.title | escape_markdown | heading(1) }}
+
+{{ record.entries | map("escape_markdown") | list | bullet_list }}
+```
+
+```sh command
 metaplasmos template-declarations templates/glossary.md.j2
 metaplasmos template-declarations templates/glossary.md.j2 --format json -o declarations.json
+```
+<!-- /example -->
+
+With the option `--package`, the command reads the template from an installed package, here `example_templates`:
+
+<!-- example: none (the package example_templates is absent) -->
+```sh
 metaplasmos template-declarations templates/glossary.md.j2 --package example_templates
 ```
 
@@ -86,6 +150,8 @@ The same declarations are returned by the Python function `metaplasmos.read_temp
 
 Display version and platform diagnostics.
 
-```sh
+<!-- example: info -->
+```sh command
 metaplasmos info
 ```
+<!-- /example -->

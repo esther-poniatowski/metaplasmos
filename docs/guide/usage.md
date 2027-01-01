@@ -6,29 +6,46 @@ For the full list of commands and options, see [CLI Reference](cli-reference.md)
 
 ## Single-File Conversion
 
+<!-- example: single-file -->
+The commands of this section read the file `notes.md` and the settings file `settings.yaml`:
+
+```markdown file notes.md
+# Notes
+
+Some **bold** text.
+```
+
+```yaml file settings.yaml
+read:
+  headings:
+    drop_first_heading: true
+```
+
 Convert one Markdown file to LaTeX (output to stdout by default):
 
-```sh
+```sh command
 metaplasmos convert-file notes.md
 ```
 
 Write the result to a file:
 
-```sh
+```sh command
 metaplasmos convert-file notes.md --output notes.tex
 ```
 
 Pass a YAML settings file and set the anchor level:
 
-```sh
+```sh command
 metaplasmos convert-file notes.md --config settings.yaml --anchor 2
 ```
+<!-- /example -->
 
 ## Spec-Based Conversion
 
 The documents of a build are listed in a YAML spec. Each document is made of parts. The source of each part, a Markdown file or a YAML record, is converted into one file per writer of the document:
 
-```yaml
+<!-- example: spec -->
+```yaml file spec.yml
 output_dir: ./tex
 read:
   headings:
@@ -39,9 +56,30 @@ documents:
       - file: notes/methods.md
 ```
 
-```sh
+With the two notes below, the command writes the files `tex/notes/intro.tex` and `tex/notes/methods.tex`:
+
+```markdown file notes/intro.md
+# Introduction
+
+The first note.
+```
+
+```markdown file notes/methods.md
+# Methods
+
+The second note.
+```
+
+```sh command
 metaplasmos convert --spec spec.yml
 ```
+
+```tex output tex/notes/methods.tex
+\section{Methods}
+
+The second note.
+```
+<!-- /example -->
 
 The paths written in a spec are relative to the folder of the spec, not to the current folder. An output path must not end in `.tex` or `.md`, because the suffix is appended by each writer: `.tex` by the LaTeX writer and `.md` by the Markdown writer. When an output path ends in one of these two suffixes, the run stops with an error. Any other suffix, as in `intro.part`, is kept before that of the writer.
 
@@ -92,7 +130,8 @@ The keys below are accepted in each entry of `parts`, and only `file` is require
 | `read` | `map` | `{}` | Reader settings of this part. These settings override those of its document key by key. |
 | `write` | `map` | `{}` | Writer settings of this part, with its title templates under `write.<writer>.title_file`. These settings override those of its document key by key. |
 
-```yaml
+<!-- example: part-keys -->
+```yaml spec
 write:
   latex:
     title_file:
@@ -111,6 +150,7 @@ documents:
               environment_map:
                 note: notebox
 ```
+<!-- /example -->
 
 A title file is an auxiliary output: template assembly inserts only part outputs into the main file. A title template set at the spec or at a document is used for each part with a `title_output`.
 
@@ -118,7 +158,8 @@ A title file is an auxiliary output: template assembly inserts only part outputs
 
 The writers of a document are named in its key `format`, and every part of the document is written by each of them. Without `format`, a document is written by the LaTeX writer alone.
 
-```yaml
+<!-- example: writers -->
+```yaml spec
 write:
   latex:
     title_file:
@@ -134,7 +175,22 @@ documents:
         title_output: intro-title
 ```
 
-For this document, the files `intro.tex`, `intro.md`, `intro-title.tex` and `intro-title.md` are written. Each title file holds the first heading of the part, in the form written by its own writer. For example, the heading `The *first* note` gives `\title{The \textit{first} note}` and `title: The *first* note`.
+For this document, each writer writes a part and a title file. The LaTeX writer writes `intro.tex` and `intro-title.tex`, and the Markdown writer writes `intro.md` and `intro-title.md`. Each title file holds the first heading of the part, as its own writer writes it. For example, the heading `The *first* note` gives `\title{The \textit{first} note}` and `title: The *first* note`:
+
+```markdown file notes/intro.md
+# The *first* note
+
+The text of the note.
+```
+
+```tex output tex/intro-title.tex
+\title{The \textit{first} note}
+```
+
+```markdown output tex/intro-title.md
+title: The *first* note
+```
+<!-- /example -->
 
 - The forms of a writer outside the `format` are ignored. Therefore, no main LaTeX file is written for a Markdown document, even when the group `write.latex.assembly` is set in the spec.
 - A title file is written by a writer of the `format` only when the title template of this writer is set.
@@ -147,7 +203,8 @@ Every part of every document is converted, and every declared output is rendered
 
 In a part with the key `select`, only one heading of the source is converted, with the subtree of that heading. The subtree ends at the next heading whose level number is less than or equal to its own.
 
-```yaml
+<!-- example: select -->
+```yaml spec
 documents:
   - parts:
       - file: notes/source.md
@@ -155,6 +212,7 @@ documents:
           heading: "Methods#Estimation"
           level: 1
 ```
+<!-- /example -->
 
 - The selected heading is given in the key `heading` as a path: the texts of nested headings, joined with `#` as in an Obsidian link. Each text after the first names a heading below the previous one, at any depth.
 - When a path names no heading, or more than one, the run stops before any file is written.
@@ -171,7 +229,8 @@ A main file is written for the document by each writer of the `format` whose gro
 
 In both files, the path of each part is relative to the main file. In the PATH of a Markdown embed, a space is written as `%20`. The characters `#`, `^`, `[`, `]` and `|` in a link are read by Obsidian as its own syntax, and no escape of them is decoded. Therefore, when a main Markdown note is assembled, the run stops if the PATH of a part holds any of these characters. The keys of each group are listed in the [configuration guide](configuration.md#writelatexassembly).
 
-```yaml
+<!-- example: latex-assembly -->
+```yaml spec
 output_dir: ./tex
 write:
   latex:
@@ -187,11 +246,31 @@ documents:
       - file: notes/intro.md
 ```
 
-The template must contain a `{{content}}` placeholder where `\input` statements are inserted. Additional built-in placeholders: `{{title}}`, `{{author}}`, `{{date}}`, `{{bibliography}}`, `{{document_font}}`, `{{callout_title_font}}`, `{{callout_body_font}}`. Custom placeholders defined in `write.latex.assembly.template_vars` are also replaced.
+The template must contain the placeholder `{{content}}`. Metaplasmos replaces this placeholder by the statements `\input`, and also replaces these placeholders:
+
+- `{{title}}`, `{{author}}` and `{{date}}`, by the keys of the document;
+- `{{bibliography}}`, `{{document_font}}`, `{{callout_title_font}}` and `{{callout_body_font}}`, by the keys of `write.latex.assembly`;
+- each key of `write.latex.assembly.template_vars`, by its value.
+
+For the spec above, the template `templates/main.tex` may be:
+
+```tex file templates/main.tex
+\documentclass{article}
+\title{{title}}
+\author{{author}}
+\date{{date}}
+\begin{document}
+\maketitle
+{{content}}
+{{bibliography}}
+\end{document}
+```
+<!-- /example -->
 
 The template of a main Markdown note is set in the group `write.markdown.assembly`. Its placeholders are `{{content}}`, `{{title}}`, `{{author}}`, `{{date}}` and those of `write.markdown.assembly.template_vars`. The title, the author and the date are written as plain text by the Markdown writer, whereas each of them is wrapped in braces by the LaTeX writer:
 
-```yaml
+<!-- example: markdown-assembly -->
+```yaml spec
 write:
   markdown:
     assembly:
@@ -205,7 +284,26 @@ documents:
         output: part-one/intro
 ```
 
-With the template `# {{title}}` followed by `{{content}}`, the note `notes/lecture-notes.md` reads `# Lecture Notes`, then `![](../part-one/intro.md)`.
+With the template `# {{title}}` followed by `{{content}}`, the note `notes/lecture-notes.md` reads `# Lecture Notes`, then `![](../part-one/intro.md)`:
+
+```markdown file templates/main.md
+# {{title}}
+
+{{content}}
+```
+
+```markdown file notes/intro.md
+# Introduction
+
+The first note.
+```
+
+```markdown output tex/notes/lecture-notes.md
+# Lecture Notes
+
+![](../part-one/intro.md)
+```
+<!-- /example -->
 
 An example template is provided in the file `config/template.tex`.
 
@@ -213,7 +311,8 @@ An example template is provided in the file `config/template.tex`.
 
 Settings of the spec-level blocks `read` and `write` apply to every part. The blocks of a document override the spec blocks key by key, and the blocks of a part override those of its document key by key. A block that sets one key leaves the other keys of the configuration in place:
 
-```yaml
+<!-- example: overrides -->
+```yaml spec
 read:
   headings:
     anchor_level: 1
@@ -232,12 +331,14 @@ documents:
           headings:
             anchor_level: 2
 ```
+<!-- /example -->
 
 ## Custom AST Transforms
 
 To be applied by name during conversion, a user-defined transform must be registered in the transform registry:
 
-```python
+<!-- example: transform -->
+```python python
 from metaplasmos.conversion import (
     Document,
     Paragraph,
@@ -253,6 +354,7 @@ register_transform("notice", add_notice)
 converter = MarkdownToLaTeXConverter(transform_names=["notice"])
 latex = converter.convert_string("# Title")
 ```
+<!-- /example -->
 
 A transform is any callable that accepts a `Document` and returns a new `Document`. The blocks of a document hold inline nodes, not Markdown, so the content of a new block must be built from nodes such as `Text`, `Strong` and `Link`. With the function `register_transform`, the callable is stored under a name in the global `TransformRegistry`. This name is resolved to the callable when the converter is constructed.
 
@@ -260,12 +362,14 @@ A transform is any callable that accepts a `Document` and returns a new `Documen
 
 The same conversion functionality is accessible programmatically:
 
-```python
+<!-- example: python-api -->
+```python python
 from metaplasmos import convert_string, convert_file, convert_spec
 
 latex = convert_string("# Title\n\nSome **bold** text.")
 markdown = convert_string("# Title\n\nSome **bold** text.", to="markdown")
 ```
+<!-- /example -->
 
 With `to="markdown"`, the source is read and written again as Obsidian Markdown, under the settings `write.markdown`.
 
