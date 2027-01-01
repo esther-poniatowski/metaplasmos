@@ -8,7 +8,7 @@
 
 ## Config
 
-Settings of one conversion: the blocks `read` and `write` of a specification.
+Settings of one conversion: the blocks `read` and `write` and the key `language`.
 
 A specification, each of its documents and parts, and the configuration file of
 `convert-file` share one schema:
@@ -19,6 +19,7 @@ read:          # how the Markdown source is read into the document model
 write:
   latex:       # how the LaTeX writer writes the model
     headings: {commands: {1: chapter}}
+language: fr   # selects the values of the wording slots of record templates
 ```
 
 [`ConversionConfig`](#metaplasmos.conversion.config.ConversionConfig) holds both blocks; the reader receives [`ConversionConfig.read`](#metaplasmos.conversion.config.ConversionConfig.read)
@@ -32,19 +33,20 @@ Output formats that the block `write` admits, each with the settings of its writ
 
 <a id="metaplasmos.conversion.config.WHOLE_ENTRIES"></a>
 
-### metaplasmos.conversion.config.WHOLE_ENTRIES *= (('read', 'records', 'templates', '\*'),)*
+### metaplasmos.conversion.config.WHOLE_ENTRIES *= (('read', 'records', 'templates', '\*'), ('read', 'records', 'wording', '\*', 'values_file'))*
 
 Settings that a lower block replaces whole instead of merging key by key.
 
-An entry of `read.records.templates` names one file, either as a path or as a package and a
-path. A merge key by key would join the package of an inherited entry to the path of a lower
-one, and so read a file of the consumer from the package of a producer.
+An entry of `read.records.templates` and a `values_file` of `read.records.wording` each
+name one file, either as a path or as a package and a path. A merge key by key would join the
+package of an inherited entry to the path of a lower one, and so read a file of the consumer
+from the package of a producer.
 
 <a id="metaplasmos.conversion.config.merge_settings"></a>
 
 ### metaplasmos.conversion.config.merge_settings(base, override)
 
-Merge the blocks `read` and `write` of a lower level into those of a higher one.
+Merge the settings of a lower level into those of a higher one.
 
 Each key merges key by key, except the entries of [`WHOLE_ENTRIES`](#metaplasmos.conversion.config.WHOLE_ENTRIES), which the lower
 block replaces whole.
@@ -59,7 +61,7 @@ block replaces whole.
 
 <a id="metaplasmos.conversion.config.ConversionConfig"></a>
 
-### *class* metaplasmos.conversion.config.ConversionConfig(read=<factory>, latex=<factory>, markdown=<factory>)
+### *class* metaplasmos.conversion.config.ConversionConfig(read=<factory>, latex=<factory>, markdown=<factory>, language=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -85,11 +87,20 @@ Settings of the reader and of each writer.
 
 #### markdown *: [MarkdownConfig](#metaplasmos.conversion.markdown_config.MarkdownConfig)*
 
+<a id="metaplasmos.conversion.config.ConversionConfig.language"></a>
+
+#### language *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Language tag of BCP 47 that selects the values of the wording slots, such as `fr`;
+`None` prints the defaults of each template.
+
 <a id="metaplasmos.conversion.config.ConversionConfig.from_dict"></a>
 
 #### *classmethod* from_dict(data)
 
-Read the blocks `read` and `write`, where an absent key keeps its default.
+Read the blocks `read` and `write` and the key `language`.
+
+An absent key keeps its default.
 
 * **Raises:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If a block holds an unknown key, such as the former block `conversion`.
@@ -327,6 +338,53 @@ Raised when conversion fails.
 Bases: [`ConversionError`](#metaplasmos.conversion.exceptions.ConversionError)
 
 Raised when the heading path of a part names no heading, or more than one.
+
+<a id="metaplasmos.conversion.exceptions.RecordError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.RecordError(message, \*\*context)
+
+Bases: [`ConversionError`](#metaplasmos.conversion.exceptions.ConversionError)
+
+Raised when a record, its template or the rendering of the record fails.
+
+<a id="metaplasmos.conversion.exceptions.TemplateNotFoundError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.TemplateNotFoundError(message, \*\*context)
+
+Bases: [`RecordError`](#metaplasmos.conversion.exceptions.RecordError)
+
+Raised when the file of a template, an imported file or a file of values is missing.
+
+<a id="metaplasmos.conversion.exceptions.TemplateNotFoundError.exit_code"></a>
+
+#### exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 2*
+
+<a id="metaplasmos.conversion.exceptions.FileFormatError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.FileFormatError(message, \*\*context)
+
+Bases: [`RecordError`](#metaplasmos.conversion.exceptions.RecordError)
+
+Raised when a file of a format of Metaplasmos, such as a file of values, declares no format
+or another format in its first key `_schema`, or breaks the structure of its format.
+
+The exit status is 2, as the workspace command-line conventions fix for a wrong `_schema`.
+
+<a id="metaplasmos.conversion.exceptions.FileFormatError.exit_code"></a>
+
+#### exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 2*
+
+<a id="metaplasmos.conversion.exceptions.PackageNotFoundError"></a>
+
+### *exception* metaplasmos.conversion.exceptions.PackageNotFoundError(message, \*\*context)
+
+Bases: [`RecordError`](#metaplasmos.conversion.exceptions.RecordError)
+
+Raised when the package named for a template or a file of values is not installed.
+
+<a id="metaplasmos.conversion.exceptions.PackageNotFoundError.exit_code"></a>
+
+#### exit_code *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 3*
 
 <a id="metaplasmos.conversion.exceptions.OverwriteError"></a>
 
@@ -3486,19 +3544,71 @@ a YAML string, number or boolean.
 * **Type:**
   Value of a template parameter
 
-<a id="metaplasmos.conversion.read_config.ReadRecordsConfig"></a>
+<a id="metaplasmos.conversion.read_config.WORDING_ENTRY_KEYS"></a>
 
-### *class* metaplasmos.conversion.read_config.ReadRecordsConfig(templates=<factory>, parameters=<factory>)
+### metaplasmos.conversion.read_config.WORDING_ENTRY_KEYS *= frozenset({'interface', 'values', 'values_file'})*
+
+Keys of the entry of one contract in `read.records.wording`.
+
+<a id="metaplasmos.conversion.read_config.WordingEntry"></a>
+
+### *class* metaplasmos.conversion.read_config.WordingEntry(values=<factory>, values_file=None, interface=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-Templates of the reader of YAML records, and the values of their parameters.
+Values of the wording slots of the template of one contract.
+
+* **Parameters:**
+  * **values** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Any* *]* *]*) – Value of each slot, by language tag then slot name: a string for a text slot, a mapping
+    of identifiers to words for a table slot. The reader checks each value against the
+    slots that the template declares.
+  * **values_file** ([*TemplateSource*](#metaplasmos.conversion.read_config.TemplateSource) *|* *None*) – File of values, as a path relative to the folder of the specification or a file of a
+    package; the values of the entry override its values, slot by slot.
+  * **interface** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Slot interface that the values fill, such as `example-glossary@1`; the reader rejects
+    the values when the template declares another interface.
+
+<a id="metaplasmos.conversion.read_config.WordingEntry.values"></a>
+
+#### values *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]*
+
+<a id="metaplasmos.conversion.read_config.WordingEntry.values_file"></a>
+
+#### values_file *: [TemplateSource](#metaplasmos.conversion.read_config.TemplateSource) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.read_config.WordingEntry.interface"></a>
+
+#### interface *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.read_config.as_wording_values"></a>
+
+### metaplasmos.conversion.read_config.as_wording_values(value, context)
+
+Read values by language tag and slot name, where `null` clears a value.
+
+A null language, slot or table entry is left out, so that the value below it applies: the
+value of the file of values, then the default of the template.
+
+### Examples
+
+```pycon
+>>> as_wording_values({"fr": {"see": "Voir", "kinds": {"noun": "nom", "verb": None}}}, "v")
+{'fr': {'see': 'Voir', 'kinds': {'noun': 'nom'}}}
+```
+
+<a id="metaplasmos.conversion.read_config.ReadRecordsConfig"></a>
+
+### *class* metaplasmos.conversion.read_config.ReadRecordsConfig(templates=<factory>, parameters=<factory>, wording=<factory>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Templates of the reader of YAML records, and the values of their parameters and wording.
 
 * **Parameters:**
   * **templates** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*TemplateSource*](#metaplasmos.conversion.read_config.TemplateSource) *]*) – Template of each type of record, by the contract that a record names in `_schema`,
     such as `example:recipe@1`.
   * **parameters** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Scalar*](#metaplasmos.conversion.read_config.Scalar) *]* *]*) – Values of the parameters that the template of each contract declares, by parameter
     name; the reader checks them against the declaration of the template.
+  * **wording** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*WordingEntry*](#metaplasmos.conversion.read_config.WordingEntry) *]*) – Values of the wording slots that the template of each contract declares.
 
 <a id="metaplasmos.conversion.read_config.ReadRecordsConfig.templates"></a>
 
@@ -3507,6 +3617,10 @@ Templates of the reader of YAML records, and the values of their parameters.
 <a id="metaplasmos.conversion.read_config.ReadRecordsConfig.parameters"></a>
 
 #### parameters *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [float](https://docs.python.org/3/builtins/functions.html#float) | [bool](https://docs.python.org/3/builtins/functions.html#bool)]]*
+
+<a id="metaplasmos.conversion.read_config.ReadRecordsConfig.wording"></a>
+
+#### wording *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [WordingEntry](#metaplasmos.conversion.read_config.WordingEntry)]*
 
 <a id="metaplasmos.conversion.read_config.ReadConfig"></a>
 
@@ -3564,7 +3678,8 @@ Read the block `read`, where an absent key keeps its default.
 
 * **Raises:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the block holds an unknown key, if two marked spans share a marker, or if
-        `records.parameters` sets values for a contract without a template.
+        `records.parameters` or `records.wording` sets values for a contract without
+        a template.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – If a value has the wrong type.
 
 <a id="metaplasmos.conversion.read_config.ReadConfig.to_dict"></a>
@@ -3572,6 +3687,334 @@ Read the block `read`, where an absent key keeps its default.
 #### to_dict()
 
 Write the settings as the plain values of the block `read`.
+
+<a id="module-metaplasmos.conversion.record_templates"></a>
+
+<a id="record-templates"></a>
+
+## Record Templates
+
+Declarations of a record template: its contract, parameters, wording slots and files.
+
+A record template opens with the comment of its template contract, such as
+`{# metaplasmos:record-template@3 #}`. Under `@2` and `@3`, a comment `parameters` may
+follow it, and under `@3` a comment `wording`, in either order. The comment `wording`
+declares the *wording slots* of the template: each fixed text that the template prints, with its
+default and, for a text with fields, its placeholders.
+
+Under `@3`, one pass over the files that the template imports, includes or extends reads the
+contract and the slots of each. Each file declares the slots that it reads, the slots of all the
+files combine into one set, and only the main template carries the `interface` and the
+`language` of that set. [`read_template_declarations()`](#metaplasmos.conversion.record_templates.read_template_declarations) returns the declarations without
+rendering a record, so that a producer can compare its guide with them.
+
+<a id="metaplasmos.conversion.record_templates.TEMPLATE_CONTRACT_V1"></a>
+
+### metaplasmos.conversion.record_templates.TEMPLATE_CONTRACT_V1 *= 'metaplasmos:record-template@1'*
+
+Contract of the variable `record` and the four filters.
+
+<a id="metaplasmos.conversion.record_templates.TEMPLATE_CONTRACT_V2"></a>
+
+### metaplasmos.conversion.record_templates.TEMPLATE_CONTRACT_V2 *= 'metaplasmos:record-template@2'*
+
+Contract `@1` and the variable `parameters`.
+
+<a id="metaplasmos.conversion.record_templates.TEMPLATE_CONTRACT"></a>
+
+### metaplasmos.conversion.record_templates.TEMPLATE_CONTRACT *= 'metaplasmos:record-template@3'*
+
+the contract `@2`, the global `wording` and the global `parameters`.
+
+* **Type:**
+  Latest contract
+
+<a id="metaplasmos.conversion.record_templates.TEMPLATE_CONTRACTS"></a>
+
+### metaplasmos.conversion.record_templates.TEMPLATE_CONTRACTS *= ('metaplasmos:record-template@1', 'metaplasmos:record-template@2', 'metaplasmos:record-template@3')*
+
+Contracts that the reader implements, in their order; a template declares one of them.
+
+<a id="metaplasmos.conversion.record_templates.CONTRACT_NAMES"></a>
+
+### metaplasmos.conversion.record_templates.CONTRACT_NAMES *= {'parameters': 'metaplasmos:record-template@2', 'wording': 'metaplasmos:record-template@3'}*
+
+Variable of a template, mapped to the first contract that defines it.
+
+<a id="metaplasmos.conversion.record_templates.PARAMETER_KEYS"></a>
+
+### metaplasmos.conversion.record_templates.PARAMETER_KEYS *= frozenset({'choices', 'default'})*
+
+Keys of the declaration of one template parameter.
+
+<a id="metaplasmos.conversion.record_templates.SLOT_KEYS"></a>
+
+### metaplasmos.conversion.record_templates.SLOT_KEYS *= frozenset({'default', 'placeholders'})*
+
+Keys of the declaration of one wording slot.
+
+<a id="metaplasmos.conversion.record_templates.TemplateParameter"></a>
+
+### *class* metaplasmos.conversion.record_templates.TemplateParameter(name, default=None, choices=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Declaration of one parameter of a template, read from its comment `parameters`.
+
+* **Parameters:**
+  * **name** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Name that the template reads as `parameters.<name>`.
+  * **default** ([*Scalar*](#metaplasmos.conversion.read_config.Scalar) *|* *None*) – Value when the spec sets none; `None` for a required parameter.
+  * **choices** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*Scalar*](#metaplasmos.conversion.read_config.Scalar) *,*  *...* *]*) – Values that the parameter admits; empty for any value of the kind of the default.
+
+<a id="metaplasmos.conversion.record_templates.TemplateParameter.name"></a>
+
+#### name *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.record_templates.TemplateParameter.default"></a>
+
+#### default *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [float](https://docs.python.org/3/builtins/functions.html#float) | [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.record_templates.TemplateParameter.choices"></a>
+
+#### choices *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [float](https://docs.python.org/3/builtins/functions.html#float) | [bool](https://docs.python.org/3/builtins/functions.html#bool), ...]* *= ()*
+
+<a id="metaplasmos.conversion.record_templates.TemplateParameter.required"></a>
+
+#### *property* required *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Whether the spec must set the value, since the template declares no default.
+
+<a id="metaplasmos.conversion.record_templates.TemplateParameter.to_dict"></a>
+
+#### to_dict()
+
+Write the declaration as the comment `parameters` holds it.
+
+<a id="metaplasmos.conversion.record_templates.WordingSlot"></a>
+
+### *class* metaplasmos.conversion.record_templates.WordingSlot(name, default, placeholders=(), file=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Declaration of one wording slot: a position of fixed text in a template.
+
+* **Parameters:**
+  * **name** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Name that the template reads as `wording.<name>`.
+  * **default** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Text of the slot, or, for a table slot, the word of each identifier.
+  * **placeholders** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,*  *...* *]*) – Fields of a text slot, in the `str.format` syntax; empty for a table slot.
+  * **file** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Template file that declares the slot, or `None` for a slot that every interface
+    `@3` includes.
+
+<a id="metaplasmos.conversion.record_templates.WordingSlot.name"></a>
+
+#### name *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.record_templates.WordingSlot.default"></a>
+
+#### default *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+<a id="metaplasmos.conversion.record_templates.WordingSlot.placeholders"></a>
+
+#### placeholders *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+<a id="metaplasmos.conversion.record_templates.WordingSlot.file"></a>
+
+#### file *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.record_templates.WordingSlot.kind"></a>
+
+#### *property* kind *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+`text` for a slot whose default is a string, `table` for a mapping.
+
+<a id="metaplasmos.conversion.record_templates.WordingSlot.to_dict"></a>
+
+#### to_dict()
+
+Write the declaration, with the file that declares it.
+
+<a id="metaplasmos.conversion.record_templates.IMPLICIT_SLOTS"></a>
+
+### metaplasmos.conversion.record_templates.IMPLICIT_SLOTS *= {'list_separator': WordingSlot(name='list_separator', default=', ', placeholders=(), file=None), 'range_separator': WordingSlot(name='range_separator', default='–', placeholders=(), file=None)}*
+
+Slots that every interface `@3` includes, with their defaults; a template declares neither.
+
+<a id="metaplasmos.conversion.record_templates.WordingDeclaration"></a>
+
+### *class* metaplasmos.conversion.record_templates.WordingDeclaration(interface, language, slots=<factory>)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Wording slots of a template and of the files that it loads.
+
+* **Parameters:**
+  * **interface** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Identifier of the slot interface, such as `example-glossary@1`; `None` when the
+    template holds no comment `wording`.
+  * **language** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Language tag of the defaults; `None` when the template holds no comment `wording`.
+  * **slots** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*WordingSlot*](#metaplasmos.conversion.record_templates.WordingSlot) *]*) – Every slot of the interface, the implicit slots included.
+
+<a id="metaplasmos.conversion.record_templates.WordingDeclaration.interface"></a>
+
+#### interface *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+<a id="metaplasmos.conversion.record_templates.WordingDeclaration.language"></a>
+
+#### language *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+<a id="metaplasmos.conversion.record_templates.WordingDeclaration.slots"></a>
+
+#### slots *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [WordingSlot](#metaplasmos.conversion.record_templates.WordingSlot)]*
+
+<a id="metaplasmos.conversion.record_templates.WordingDeclaration.to_dict"></a>
+
+#### to_dict()
+
+Write the interface, the language and each slot.
+
+<a id="metaplasmos.conversion.record_templates.TemplateDeclarations"></a>
+
+### *class* metaplasmos.conversion.record_templates.TemplateDeclarations(contract, parameters=<factory>, wording=None, files=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Declarations of a record template and of the files that it loads.
+
+* **Parameters:**
+  * **contract** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Template contract that the main template declares.
+  * **parameters** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*TemplateParameter*](#metaplasmos.conversion.record_templates.TemplateParameter) *]*) – Parameters that the main template declares; empty under `@1`.
+  * **wording** ([*WordingDeclaration*](#metaplasmos.conversion.record_templates.WordingDeclaration) *|* *None*) – Wording slots under `@3`; `None` under `@1` and `@2`.
+  * **files** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,*  *...* *]*) – Main template, then each file that it imports, includes or extends, under `@3`, as
+    names in the folder of the main template.
+
+<a id="metaplasmos.conversion.record_templates.TemplateDeclarations.contract"></a>
+
+#### contract *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+<a id="metaplasmos.conversion.record_templates.TemplateDeclarations.parameters"></a>
+
+#### parameters *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [TemplateParameter](#metaplasmos.conversion.record_templates.TemplateParameter)]*
+
+<a id="metaplasmos.conversion.record_templates.TemplateDeclarations.wording"></a>
+
+#### wording *: [WordingDeclaration](#metaplasmos.conversion.record_templates.WordingDeclaration) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+<a id="metaplasmos.conversion.record_templates.TemplateDeclarations.files"></a>
+
+#### files *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+<a id="metaplasmos.conversion.record_templates.TemplateDeclarations.to_dict"></a>
+
+#### to_dict()
+
+Write the declarations as plain values, such as for a YAML or a JSON output.
+
+<a id="metaplasmos.conversion.record_templates.locate"></a>
+
+### metaplasmos.conversion.record_templates.locate(source, base_dir, owner)
+
+Return the file of a template or a file of values, from a path or from a package.
+
+* **Parameters:**
+  * **source** ([*TemplateSource*](#metaplasmos.conversion.read_config.TemplateSource)) – Path of the file, relative to `base_dir` or to the root of its package.
+  * **base_dir** (*Path* *|* *None*) – Folder against which a relative path resolves; `None` keeps the path as written.
+  * **owner** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Kind of the file, such as `template`, named in the errors.
+* **Raises:**
+  * [**TemplateNotFoundError**](#metaplasmos.conversion.exceptions.TemplateNotFoundError) – If the file does not exist.
+  * [**PackageNotFoundError**](#metaplasmos.conversion.exceptions.PackageNotFoundError) – If the package is not installed, or is not a folder on disk.
+
+<a id="metaplasmos.conversion.record_templates.read_template_declarations"></a>
+
+### metaplasmos.conversion.record_templates.read_template_declarations(path, package=None, base_dir=None)
+
+Return the declarations of a record template and of the files that it loads.
+
+* **Parameters:**
+  * **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Path*) – File of the template, or, with `package`, its path inside that package.
+  * **package** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Installed package that holds the template, such as the producer of a record.
+  * **base_dir** (*Path* *|* *None*) – Folder against which a relative `path` resolves; `None` keeps the path as written.
+* **Returns:**
+  Contract, parameters and wording slots, with the names of the files read.
+* **Return type:**
+  [TemplateDeclarations](#metaplasmos.conversion.record_templates.TemplateDeclarations)
+* **Raises:**
+  * [**TemplateNotFoundError**](#metaplasmos.conversion.exceptions.TemplateNotFoundError) – If the template or a file that it loads is missing.
+  * [**PackageNotFoundError**](#metaplasmos.conversion.exceptions.PackageNotFoundError) – If `package` is not installed.
+  * [**RecordError**](#metaplasmos.conversion.exceptions.RecordError) – If a declaration is invalid.
+
+### Examples
+
+```pycon
+>>> import tempfile
+>>> folder = Path(tempfile.mkdtemp())
+>>> _ = (folder / "note.md.j2").write_text(
+...     "{# metaplasmos:record-template@3 #}\n"
+...     "{# wording:\n  interface: example-note@1\n  language: en\n"
+...     "  slots: {see: {default: 'See {entries}.', placeholders: [entries]}} #}\n"
+...     "{{ wording.see(entries=record.refs | join(', ')) }}\n"
+... )
+>>> declarations = read_template_declarations(folder / "note.md.j2")
+>>> declarations.wording.slots["see"].placeholders, declarations.files
+(('entries',), ('note.md.j2',))
+```
+
+<a id="metaplasmos.conversion.record_templates.read_declarations"></a>
+
+### metaplasmos.conversion.record_templates.read_declarations(environment, name)
+
+Return the declarations of the template `name` of an environment and of its files.
+
+* **Raises:**
+  [**RecordError**](#metaplasmos.conversion.exceptions.RecordError) – If a declaration is invalid, if a file reads a name of a later contract, or, under
+      `@3`, if a loaded file breaks a rule of its declarations.
+
+<a id="metaplasmos.conversion.record_templates.check_contract"></a>
+
+### metaplasmos.conversion.record_templates.check_contract(text, name)
+
+Return the template contract that the first comment of a template declares.
+
+* **Raises:**
+  [**RecordError**](#metaplasmos.conversion.exceptions.RecordError) – If the template opens without the comment, or declares a contract that the reader does
+      not implement.
+
+<a id="metaplasmos.conversion.record_templates.declared_parameters"></a>
+
+### metaplasmos.conversion.record_templates.declared_parameters(text, name)
+
+Read the comment `parameters` that follows the contract comment of a template.
+
+A template without that comment declares no parameter.
+
+### Examples
+
+```pycon
+>>> text = "{# metaplasmos:record-template@2 #}\n{# parameters:\n  form: {default: short} #}"
+>>> declared_parameters(text, "note.md.j2")
+{'form': TemplateParameter(name='form', default='short', choices=())}
+```
+
+<a id="metaplasmos.conversion.record_templates.parse_parameters"></a>
+
+### metaplasmos.conversion.record_templates.parse_parameters(body, name)
+
+Read the YAML body of a comment `parameters`.
+
+<a id="metaplasmos.conversion.record_templates.format_fields"></a>
+
+### metaplasmos.conversion.record_templates.format_fields(text, context)
+
+Return the fields of a text in the `str.format` syntax, each a plain name.
+
+* **Raises:**
+  [**RecordError**](#metaplasmos.conversion.exceptions.RecordError) – If the text is not a valid format string, or if a field is empty or positional, or
+      holds an attribute, an index, a conversion or a format specification.
+
+### Examples
+
+```pycon
+>>> format_fields("See {entries} and {{braces}}.", "slot see")
+('entries',)
+```
 
 <a id="module-metaplasmos.conversion.records"></a>
 
@@ -3603,38 +4046,15 @@ name to `{default: <value>, choices: [<value>, ...]}`; a parameter without `defa
 required. The spec sets the values in `read.records.parameters.<contract>.<name>`, and the
 reader binds each declared parameter to its value or its default before the template renders.
 
+The contract `metaplasmos:record-template@3` adds the global `wording`, whose slots a
+comment `{# wording: ... #}` declares, and makes `parameters` a global, so that a macro
+imported without context reads both. [`metaplasmos.conversion.record_templates`](#module-metaplasmos.conversion.record_templates) reads the
+declarations, and [`metaplasmos.conversion.wording`](#module-metaplasmos.conversion.wording) checks and prints the values.
+
 The dialect of the Markdown reader keeps some escapes as raw TeX, such as `\[` and `\\`,
 so no Markdown escape makes every character literal. `escape_markdown` therefore writes one
 private-use character of plane 16 in place of each value, and [`restore_literals()`](#metaplasmos.conversion.records.restore_literals) replaces
 each such character by a literal text node once the Markdown reader has built the model.
-
-<a id="metaplasmos.conversion.records.TEMPLATE_CONTRACT_V1"></a>
-
-### metaplasmos.conversion.records.TEMPLATE_CONTRACT_V1 *= 'metaplasmos:record-template@1'*
-
-Contract of the variable `record` and the four filters.
-
-<a id="metaplasmos.conversion.records.TEMPLATE_CONTRACT"></a>
-
-### metaplasmos.conversion.records.TEMPLATE_CONTRACT *= 'metaplasmos:record-template@2'*
-
-the
-contract `@1` and the variable `parameters`.
-
-* **Type:**
-  Latest contract of the variables and filters that a template of a record may use
-
-<a id="metaplasmos.conversion.records.TEMPLATE_CONTRACTS"></a>
-
-### metaplasmos.conversion.records.TEMPLATE_CONTRACTS *= ('metaplasmos:record-template@1', 'metaplasmos:record-template@2')*
-
-Contracts that the reader implements; a template declares one of them.
-
-<a id="metaplasmos.conversion.records.PARAMETER_KEYS"></a>
-
-### metaplasmos.conversion.records.PARAMETER_KEYS *= frozenset({'choices', 'default'})*
-
-Keys of the declaration of one template parameter.
 
 <a id="metaplasmos.conversion.records.RECORD_SUFFIXES"></a>
 
@@ -3647,45 +4067,6 @@ File suffixes of the sources that the reader of records reads instead of the Mar
 ### metaplasmos.conversion.records.MAX_HEADING_LEVEL *= 6*
 
 Deepest heading that Markdown writes with `#` signs.
-
-<a id="metaplasmos.conversion.records.RecordError"></a>
-
-### *exception* metaplasmos.conversion.records.RecordError(message, \*\*context)
-
-Bases: [`ConversionError`](#metaplasmos.conversion.exceptions.ConversionError)
-
-Raised when a record, its template or the rendering of the record fails.
-
-<a id="metaplasmos.conversion.records.TemplateParameter"></a>
-
-### *class* metaplasmos.conversion.records.TemplateParameter(name, default=None, choices=())
-
-Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
-
-Declaration of one parameter of a template, read from its comment `parameters`.
-
-* **Parameters:**
-  * **name** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Name that the template reads as `parameters.<name>`.
-  * **default** ([*Scalar*](#metaplasmos.conversion.read_config.Scalar) *|* *None*) – Value when the spec sets none; `None` for a required parameter.
-  * **choices** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*Scalar*](#metaplasmos.conversion.read_config.Scalar) *,*  *...* *]*) – Values that the parameter admits; empty for any value of the kind of the default.
-
-<a id="metaplasmos.conversion.records.TemplateParameter.name"></a>
-
-#### name *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-<a id="metaplasmos.conversion.records.TemplateParameter.default"></a>
-
-#### default *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [float](https://docs.python.org/3/builtins/functions.html#float) | [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
-
-<a id="metaplasmos.conversion.records.TemplateParameter.choices"></a>
-
-#### choices *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [float](https://docs.python.org/3/builtins/functions.html#float) | [bool](https://docs.python.org/3/builtins/functions.html#bool), ...]* *= ()*
-
-<a id="metaplasmos.conversion.records.TemplateParameter.required"></a>
-
-#### *property* required *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
-
-Whether the spec must set the value, since the template declares no default.
 
 <a id="metaplasmos.conversion.records.RenderedRecord"></a>
 
@@ -3728,7 +4109,7 @@ Return whether the reader of records reads the file, by its suffix.
 
 <a id="metaplasmos.conversion.records.RecordsReader"></a>
 
-### *class* metaplasmos.conversion.records.RecordsReader(settings, base_dir=None)
+### *class* metaplasmos.conversion.records.RecordsReader(settings, base_dir=None, language=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3737,8 +4118,9 @@ Render YAML records into Markdown through the templates of `read.records`.
 * **Parameters:**
   * **settings** ([*ReadConfig*](#metaplasmos.conversion.read_config.ReadConfig)) – Settings of the readers; the filters read its headings, and its group `records`
     names the templates.
-  * **base_dir** (*Path* *|* *None*) – Folder against which a relative template path resolves, such as the folder of the
-    specification; `None` keeps the path as written.
+  * **base_dir** (*Path* *|* *None*) – Folder against which a relative path of a template or of a file of values resolves,
+    such as the folder of the specification; `None` keeps the path as written.
+  * **language** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Language tag that selects the values of the wording slots; `None` prints the defaults.
 
 <a id="metaplasmos.conversion.records.RecordsReader.render"></a>
 
@@ -3747,10 +4129,12 @@ Render YAML records into Markdown through the templates of `read.records`.
 Render the record of a file into Markdown with the template of its contract.
 
 * **Raises:**
-  [**RecordError**](#metaplasmos.conversion.records.RecordError) – If the file holds no mapping with a string `_schema`, if no template is named for
+  [**RecordError**](#metaplasmos.conversion.exceptions.RecordError) – If the file holds no mapping with a string `_schema`, if no template is named for
       its contract, if the template does not declare a template contract, if the values
-      of `read.records.parameters` do not match the declaration of the template, or if
-      the rendering fails.
+      of `read.records.parameters` or `read.records.wording` do not match the
+      declarations of the template, or if the rendering fails. A missing file raises
+      [`TemplateNotFoundError`](#metaplasmos.conversion.exceptions.TemplateNotFoundError), and a missing
+      package [`PackageNotFoundError`](#metaplasmos.conversion.exceptions.PackageNotFoundError).
 
 <a id="metaplasmos.conversion.records.restore_literals"></a>
 
@@ -3972,3 +4356,134 @@ selected heading to `selection.level`.
 >>> [(node.level, node.text) for node in part.children if isinstance(node, Section)]
 [(1, 'B')]
 ```
+
+<a id="module-metaplasmos.conversion.wording"></a>
+
+<a id="wording"></a>
+
+## Wording
+
+Values of the wording slots of a record template: their files, their checks and their reads.
+
+The template declares its slots, as [`metaplasmos.conversion.record_templates`](#module-metaplasmos.conversion.record_templates) reads them;
+the specification supplies values per language in `read.records.wording`, and the key
+`language` selects one language. The reader checks every value against the declared slots
+before the template renders, then gives the template the global `wording`:
+
+- a text slot without placeholders prints as `{{ wording.name }}`;
+- a text slot with placeholders is called with one keyword argument per placeholder;
+- a table slot is indexed by an identifier, and returns `none` for an identifier it lacks.
+
+The fixed text of a value prints as literal text, whereas the text passed to a placeholder reads
+as Markdown.
+
+<a id="metaplasmos.conversion.wording.WORDING_VALUES_SCHEMA"></a>
+
+### metaplasmos.conversion.wording.WORDING_VALUES_SCHEMA *= 'metaplasmos:wording-values@1'*
+
+Format of a file of values, declared by its first key `_schema`.
+
+<a id="metaplasmos.conversion.wording.VALUES_FILE_KEYS"></a>
+
+### metaplasmos.conversion.wording.VALUES_FILE_KEYS *= frozenset({'_schema', 'interface', 'values'})*
+
+Keys of a file of values.
+
+<a id="metaplasmos.conversion.wording.ValueSet"></a>
+
+### *class* metaplasmos.conversion.wording.ValueSet(values, interfaces=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Values of the slots of one contract, with the place that each comes from.
+
+* **Parameters:**
+  * **values** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* *Any* *]* *]*) – Value of each slot, by language tag then slot name: the values of the file, overridden
+    slot by slot, and entry by entry in a table, by the values of the specification.
+  * **interfaces** ([*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*tuple*](https://docs.python.org/3/builtins/stdtypes.html#tuple) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]* *,*  *...* *]*) – Interface named by each source of values, with the key or the file that names it.
+
+<a id="metaplasmos.conversion.wording.ValueSet.values"></a>
+
+#### values *: [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Mapping](https://docs.python.org/3/library/typing.html#typing.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]*
+
+<a id="metaplasmos.conversion.wording.ValueSet.interfaces"></a>
+
+#### interfaces *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)], ...]* *= ()*
+
+<a id="metaplasmos.conversion.wording.load_values"></a>
+
+### metaplasmos.conversion.wording.load_values(entry, contract, base_dir)
+
+Return the values of a contract: its file of values, under the values of the entry.
+
+* **Raises:**
+  * [**TemplateNotFoundError**](#metaplasmos.conversion.exceptions.TemplateNotFoundError) – If the file of values is missing.
+  * [**PackageNotFoundError**](#metaplasmos.conversion.exceptions.PackageNotFoundError) – If the package of the file of values is not installed.
+  * [**RecordError**](#metaplasmos.conversion.exceptions.RecordError) – If the file is not a file of values.
+
+<a id="metaplasmos.conversion.wording.check_values"></a>
+
+### metaplasmos.conversion.wording.check_values(declaration, value_set, contract, template)
+
+Check every value of every language against the declared slots, before any write.
+
+* **Raises:**
+  [**RecordError**](#metaplasmos.conversion.exceptions.RecordError) – If the values name an interface other than that of the template, name an undeclared
+      slot, hold a value of another kind than its default, a table key or entry that is not
+      a string, or a text whose fields differ from the declared placeholders.
+
+<a id="metaplasmos.conversion.wording.resolve"></a>
+
+### metaplasmos.conversion.wording.resolve(declaration, values, language, contract, template)
+
+Return the printed value of each slot under a language, and warn of each default used.
+
+The tags of the language, then each tag without its last subtag, are read in turn. A tag
+that matches the language of the defaults ends the search without a warning. Without a
+language, every slot takes its default and the reader does not warn.
+
+<a id="metaplasmos.conversion.wording.Wording"></a>
+
+### *class* metaplasmos.conversion.wording.Wording(slots, values, template, literal)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Global `wording` of a template `@3`: the printed value of each declared slot.
+
+* **Parameters:**
+  * **slots** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*WordingSlot*](#metaplasmos.conversion.record_templates.WordingSlot) *]*) – Declared slots, the implicit slots included.
+  * **values** (*Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Mapping* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]* *]*) – Printed value of each slot, as [`resolve()`](#metaplasmos.conversion.wording.resolve) returns them.
+  * **template** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Main template, named in the errors.
+  * **literal** (*Callable* *[* *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]* *,* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Function that writes a text so that it reads as literal text, such as the marker of
+    `escape_markdown`.
+
+<a id="metaplasmos.conversion.wording.Wording.read"></a>
+
+#### read(name)
+
+Return the value of a slot for the template: a text, a call or a table.
+
+* **Raises:**
+  [**RecordError**](#metaplasmos.conversion.exceptions.RecordError) – If the template declares no slot of that name.
+
+<a id="metaplasmos.conversion.wording.TextSlot"></a>
+
+### *class* metaplasmos.conversion.wording.TextSlot(slot, value, template, literal)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Text slot with placeholders, which a template calls with one argument per placeholder.
+
+<a id="metaplasmos.conversion.wording.TableSlot"></a>
+
+### *class* metaplasmos.conversion.wording.TableSlot(name, table, literal)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Table slot, which a template indexes by an identifier declared by a record.
+
+<a id="metaplasmos.conversion.wording.TableSlot.lookup"></a>
+
+#### lookup(identifier)
+
+Return the word of an identifier, or `None` for an identifier absent from it.

@@ -135,11 +135,21 @@
    :show-inheritance:
 ```
 
+## Record Templates
+
+```{eval-rst}
+.. automodule:: metaplasmos.conversion.record_templates
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```
+
 ## Records
 
 ```{eval-rst}
 .. automodule:: metaplasmos.conversion.records
    :members:
+   :ignore-module-all:
    :undoc-members:
    :show-inheritance:
 ```
@@ -157,6 +167,15 @@
 
 ```{eval-rst}
 .. automodule:: metaplasmos.conversion.transforms
+   :members:
+   :undoc-members:
+   :show-inheritance:
+```
+
+## Wording
+
+```{eval-rst}
+.. automodule:: metaplasmos.conversion.wording
    :members:
    :undoc-members:
    :show-inheritance:

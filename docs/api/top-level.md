@@ -65,7 +65,7 @@ contract in `read.records.templates` renders into Markdown.
 * **Raises:**
   * [**OverwriteError**](conversion.md#metaplasmos.conversion.exceptions.OverwriteError) – If `output_path` is `input_path` or the template of the record, and `force` is
         `False`.
-  * [**RecordError**](conversion.md#metaplasmos.conversion.records.RecordError) – If the record or its template cannot be rendered.
+  * [**RecordError**](conversion.md#metaplasmos.conversion.exceptions.RecordError) – If the record or its template cannot be rendered.
 
 <a id="metaplasmos.api.WriterOutputs"></a>
 
@@ -174,7 +174,8 @@ job file, not a configuration file: the paths written in it are relative to its 
 a document keeps its spec beside its Markdown. Metaplasmos searches for no configuration file, hence has
 no root: the conversion rules of `convert-file` come from `--config` only. An output never
 overwrites an input of the conversion without `--force`. The exit status is 2 on a usage or spec
-error, and 1 when the conversion of the Markdown fails.
+error or a missing template, 3 when the package of a template is not installed, and 1 when the
+conversion of the Markdown fails.
 
 > **See also**
 >
@@ -228,6 +229,13 @@ format of its document, into the output folder of the document.
 >
 > `metaplasmos.conversion.MarkdownToLaTeXConverter`
 > : Conversion engine used to convert Markdown text to LaTeX format.
+
+<a id="metaplasmos.cli.template_declarations"></a>
+
+### metaplasmos.cli.template_declarations(template=<typer.models.ArgumentInfo object>, package=<typer.models.OptionInfo object>, output_format=<typer.models.OptionInfo object>, output_path=<typer.models.OptionInfo object>)
+
+Print the contract, the parameters and the wording slots of a record template, with the
+files that it imports, includes or extends.
 
 <a id="metaplasmos.cli.convert_file"></a>
 
