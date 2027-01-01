@@ -969,11 +969,12 @@ Templates of the lead-in that opens a paragraph.
 for the mark that ends the label as written, or `default_terminator` when the source writes
 none. The defaults print the strong label with its terminator, so that reading the lead-ins
 changes no output by itself. `terminator_templates` and `qualified_terminator_templates`
-map a terminator, as printed, to the template of its lead-ins; a terminator absent from them
-takes `lead_in_template` or `qualified_lead_in_template`.
+map a terminator, as written or `default_terminator`, to the template of its lead-ins; a
+terminator absent from them takes `lead_in_template` or `qualified_lead_in_template`.
 
 * **Raises:**
-  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If a template holds a field other than its fields, or is not a valid template.
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If a template holds a field other than `{label}`, `{terminator}` and, in a qualified
+      template, `{qualifier}`, or is not a valid template.
 
 <a id="metaplasmos.conversion.latex_config.ParagraphConfig.lead_in_template"></a>
 
@@ -999,7 +1000,7 @@ takes `lead_in_template` or `qualified_lead_in_template`.
 
 #### template_for(terminator, qualified)
 
-Return the template of a lead-in whose printed terminator is given.
+Return the template of a lead-in from its terminator, as written or the default.
 
 <a id="metaplasmos.conversion.latex_config.LinkConfig"></a>
 
