@@ -1,6 +1,6 @@
 # ADR 0003: Reader of YAML records
 
-**Status**: Accepted, 2026-12-29; amended 2026-12-30 (the work of each reader in answer 1); amended 2026-12-31 (template parameters in answers 6 and 8); amended 2027-01-01 (fixed text of templates in question 6 and answers 6 and 9); amended 2027-01-01 (declared lead-ins in the justification, answer 9, the limits and steps W3 and W6; reader of declarations in step W2); amended 2027-01-01 (the merge of `values_file` and the key `_schema` of a file of values in answer 6; extended files and the parameters of imported files in answer 9; the command of declarations and the imported files in step W2; step W4; the rules fixed by W2, the warning and the filters after a value in answer 9); amended 2027-01-01 (the qualifier, the rules of step W3 and the filters after a value in answer 9; the dependency of step W3; the fifth limit; steps W3 and W5)
+**Status**: Accepted, 2026-12-29; amended 2026-12-30 (the work of each reader in answer 1); amended 2026-12-31 (template parameters in answers 6 and 8); amended 2027-01-01 (fixed text of templates in question 6 and answers 6 and 9); amended 2027-01-01 (declared lead-ins in the justification, answer 9, the limits and steps W3 and W6; reader of declarations in step W2); amended 2027-01-01 (the merge of `values_file` and the key `_schema` of a file of values in answer 6; extended files and the parameters of imported files in answer 9; the command of declarations and the imported files in step W2; step W4; the rules fixed by W2, the warning and the filters after a value in answer 9); amended 2027-01-01 (the qualifier, the rules of step W3 and the filters after a value in answer 9; the dependency of step W3; the fifth limit; steps W3 and W5); amended 2027-01-01 (the gate and the revision of step W5; the dependency of step W5)
 
 ---
 
@@ -287,6 +287,7 @@ The fixed text of a template becomes a set of declared wording slots. The name a
 - `spec` passes the key `language` to `readers.records`;
 - at step W2, `readers.records` splits into three units: the first reads the headers and the imported files of a template, the second binds the wording values, and the third renders the record. These units depend on Jinja2, PyYAML and the module `warnings` of the standard library.
 - at step W3, `readers.records` depends on `utils.sequences`. That unit joins and collapses sequences of texts, and it depends on no other unit.
+- at step W5, the tests of the guide read its fenced blocks through Merismos, a dependency of the Markdown reader. The tests run each example through the public functions and the command line, and no module of the package reads the guide.
 
 **Third input of the converter.** The [shared document model](0001-shared-document-model.md) accepts two inputs, Markdown and the model, from a producer that selects, groups and numbers the parts of a document. A YAML record with its template forms a third input. For that input, the producer computes the derived values, and the template arranges the parts of the document. The model needs no package of its own, since every producer hands over Markdown or YAML.
 
@@ -307,7 +308,13 @@ The contract `@3` needs six steps, W1 to W6, of which W4 is merged into W2. Thei
 - W2 reads the contract `@3` and keeps `@1` and `@2`. W2 also publishes a function that returns the contract, the parameters and the wording slots of a template and of its imported, included and extended files. A producer can compare its guide with the declared slots through that function, and needs no parser of its own. The command `metaplasmos template-declarations` prints the declarations returned by the function. The gate of W2 covers each check of answer 9, with a fixture of a glossary whose French values come from a file of a package.
 - W3 adds the filters `join_list`, `collapse_ranges` and `lead_in`. Its gate requires that an ordinal that is not an integer stop the run, that two consecutive items stay uncollapsed under `minimum=3`, and that `range_separator: "-"` print `1-4`. The gate also requires that a label ending with its terminator and a `lead_in` that does not open a paragraph stop the run. A terminator `" :"` given by a wording value must print `\textbf{Méthode :}`, and a qualified record lead-in must print through `qualified_lead_in_template`.
 - W4 is merged into W2, whose gate covers the contracts of the loaded files, since the pass that combines the slots of these files also reads their contracts.
-- W5 makes the examples of the guide run as tests, and publishes a revision. Steps W2 and W3 document their own parts of the guide.
+- W5 makes the examples of the guide run as tests, and publishes a revision. Steps W2 and W3 document their own parts of the guide. At this step, the guide comprises every file of `docs/guide/` and the file `README.md`. Step W5 fixes these rules:
+  - each example gives a role to each of its fenced blocks, such as a template, a Markdown input or an output, and the test suite compares each output exactly;
+  - an expected warning or error has a role of its own, and any other warning or error of an example fails its test;
+  - a command of Metaplasmos runs in a temporary folder, whereas a command of the environment, such as `conda`, `pip` or `git`, is exempt;
+  - every other fenced block belongs to an example or states why it is exempt;
+  - the gate requires that a wrong output and a missing expected warning fail. The gate also requires that a block outside any example, a block of an example without a role and an unknown role fail, for a fence of any language or indentation;
+  - the revision is the next minor version, released by the workflow of the repository. Before the release, the changelog regains its section of 0.2.0, and the release also stamps the version in `CITATION.cff`.
 - W6 gives the Markdown writer a template for its quotes, with the current text as default, so that the current outputs stay unchanged. The lead-ins of the Markdown writer copy their terminator, since the [decision on lead-ins](0005-lead-ins-of-paragraphs.md) replaces the lead-in template of this step.
 
 ---
