@@ -141,10 +141,12 @@ def test_image_tag_conversion() -> None:
     # Act
     latex = converter.convert_string(markdown)
 
-    # Assert
-    assert r"\begin{center}" in latex
-    assert r"\includegraphics[width=250\htmlpx]{../figures-pdfs/figures-svg/figure_1.pdf}" in latex
-    assert r"\end{center}" in latex
+    # Assert: the whole block, since a template with escaped line breaks also holds each line.
+    assert latex.strip() == (
+        "\\begin{center}\n"
+        "\\includegraphics[width=250\\htmlpx]{../figures-pdfs/figures-svg/figure_1.pdf}\n"
+        "\\end{center}"
+    )
 
 
 def test_character_normalization() -> None:

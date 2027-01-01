@@ -82,9 +82,9 @@ DEFAULT_CALLOUT_ENV_TEMPLATE: str = "{type}box"
 
 # Default image block template
 DEFAULT_IMAGE_BLOCK_TEMPLATE: str = (
-    "\\\\begin{{center}}\\n"
+    "\\begin{{center}}\n"
     "{include_command}[width={width}{unit}]"
-    "{{{path_prefix}/{source}{path_suffix}}}\\n"
-    "\\\\end{{center}}"
+    "{{{path_prefix}/{source}{path_suffix}}}\n"
+    "\\end{{center}}"
 )
 """Default LaTeX block template for image includes."""
