@@ -1,6 +1,6 @@
 # ADR 0003: Reader of YAML records
 
-**Status**: Accepted, 2026-12-29; amended 2026-12-30 (the work of each reader in answer 1); amended 2026-12-31 (template parameters in answers 6 and 8); amended 2027-01-01 (fixed text of templates in question 6 and answers 6 and 9)
+**Status**: Accepted, 2026-12-29; amended 2026-12-30 (the work of each reader in answer 1); amended 2026-12-31 (template parameters in answers 6 and 8); amended 2027-01-01 (fixed text of templates in question 6 and answers 6 and 9); amended 2027-01-01 (declared lead-ins in the justification, answer 9, the limits and steps W3 and W6; reader of declarations in step W2)
 
 ---
 
@@ -138,7 +138,7 @@ The fourteen options score alike on producer independence, since no option makes
 
 **Justification**: the resolved record keeps each derived value in the code of its producer, so no code outside the producer computes it. One reader of the converter serves every producer, and templates reuse a standard engine and the Markdown reader. Default templates let a producer state its usual headings and lists once, and each consumer may still replace them. The dependency of these defaults on the template contract is the cost accepted for that reuse.
 
-The fixed text of a template becomes a set of declared wording slots. The name and the default of each slot belong to the producer, and its value belongs to the consumer. Therefore, the consumer can change a word without a copy of the template. Every value is checked against the declared slots before any write, and it prints as literal text. One language key selects the values of a document, and the writers read the same key. The fixed text of the writers, such as the period of a lead-in, joins the same model in a later step, so that the punctuation of a lead-in keeps one owner.
+The fixed text of a template becomes a set of declared wording slots. The name and the default of each slot belong to the producer, and its value belongs to the consumer. Therefore, the consumer can change a word without a copy of the template. Every value is checked against the declared slots before any write, and it prints as literal text. One language key selects the values of a document, and the writers read the same key. The fixed text of the writers, such as the quotes of the Markdown writer, joins the same model in a later step, so that the punctuation of a quotation keeps one owner. The [decision on lead-ins](0005-lead-ins-of-paragraphs.md) gives the terminator of a lead-in one owner.
 
 **Discarded options**:
 
@@ -223,7 +223,7 @@ The fixed text of a template becomes a set of declared wording slots. The name a
    - a text slot with placeholders, printed without a call;
    - a read of an undeclared slot.
 
-   The fixed text of a value prints as literal text. Each placeholder receives the text passed by the template, read as Markdown, so the template must apply `escape_markdown` to a field that must read literally. Only `heading` and `bullet_list` may follow a wording value, since another filter acts on the marker of the value instead of its text. For the same reason, the Markdown reader does not see the characters of a value. Therefore, punctuation recognized by the reader, such as the period of a lead-in or the straight quotes of a quotation, must stay in the text of the template.
+   The fixed text of a value prints as literal text. Each placeholder receives the text passed by the template, read as Markdown, so the template must apply `escape_markdown` to a field that must read literally. Only `heading`, `bullet_list` and `lead_in` may follow a wording value, since another filter acts on the marker of the value instead of its text. For the same reason, the Markdown reader does not see the characters of a value. Therefore, punctuation recognized by the reader, such as the straight quotes of a quotation or the terminator of strong emphasis written in the template, must stay in the text of the template. A lead-in declared with `lead_in` receives its terminator as an argument instead.
 
    The specification selects the language through the key `language` of answer 6. Tags compare without regard to case, and a tag without values falls back to the tag without its last subtag, as `fr-CA` falls back to `fr`. When the selected language or one of its fallback tags matches the language of the defaults, the reader prints the defaults and does not warn. Under another language, a slot without a value prints its default, and the reader warns once per contract and language with a `UserWarning`, listing each such slot. A table slot merges entry by entry, so that a lower level or the selected language replaces one word without a copy of the table. An identifier listed in the default table but absent from the selected language prints its default entry, and the same `UserWarning` lists it. Without a key `language`, the reader prints the defaults and does not warn.
 
@@ -243,6 +243,8 @@ The fixed text of a template becomes a set of declared wording slots. The name a
    - `collapse_ranges(items, group, ordinal, name, minimum=3)` returns a list of texts. In that list, each run of at least `minimum` consecutive items of one `group`, whose `ordinal` rises by one, prints as its first `name`, the slot `range_separator` and its last `name`.
 
    The default of `range_separator` is the en dash. Each item of `collapse_ranges` is either a mapping, read through the attribute names given as arguments, or an integer. An integer serves as its own ordinal and name, as for page numbers. The filter keeps the order of the items, and neither sorts nor removes duplicates. Without `group`, the items form one group. The run stops when an ordinal is not an integer, when an attribute is missing, or when `minimum` is below 2. The argument is named `name`, since `label` already names the group `read.labels`. Every interface `@3` includes `list_separator` and `range_separator` implicitly, with these defaults, and a template must not declare them. Their values sit in the entry of the contract, beside the other slots, and a new reserved slot requires a new version of the contract.
+
+   The contract also adds the filter `lead_in(terminator)`. The filter makes its input the label of a lead-in with the given terminator, and the terminator may be a wording value. The lead-in opens its paragraph independently of `read.paragraphs`, as stated in the [decision on lead-ins](0005-lead-ins-of-paragraphs.md). The run stops when a label already ends with its terminator.
 
    The converter ships no words per language, such as "see" or "and", since the choice of generic words would bind the converter to the domains of its producers. A slot takes no plural or agreement form.
 
@@ -265,7 +267,7 @@ The fixed text of a template becomes a set of declared wording slots. The name a
 
 **Limits of the fixed text.** Four limits remain under the contract `@3`:
 
-- until step W6, the writers keep the period of a lead-in and the quotes of the Markdown writer fixed, so the punctuation of a lead-in has two owners;
+- until step W6, the Markdown writer keeps its straight quotes fixed, so the punctuation of a quotation has two owners;
 - no contract lists the Jinja built-in filters used by templates, such as `upper`, `trim`, `unique` and `indent`;
 - a template may still select a word by the value of a field, such as a role, through an `if` of its own instead of a table slot;
 - a layout defined by the guide of a producer binds the template of that producer, and the contract leaves that binding to the producer.
@@ -274,11 +276,11 @@ The fixed text of a template becomes a set of declared wording slots. The name a
 
 The contract `@3` needs six steps, W1 to W6. Their letter separates them from the steps of the [migration](0001-shared-document-model.md#^migration). In step W1, every exception raised by the render of a template becomes an error that names the record and the template. Each later step has a gate that rejects its known-bad inputs before any write:
 
-- W2 reads the contract `@3` and keeps `@1` and `@2`. Its gate covers each check of answer 9, with a fixture of a glossary whose French values come from a file of a package.
-- W3 adds the filters `join_list` and `collapse_ranges`. Its gate requires that an ordinal that is not an integer stop the run, that a run of two items stay uncollapsed under `minimum=3`, and that `range_separator: "-"` print `1-4`.
+- W2 reads the contract `@3` and keeps `@1` and `@2`. W2 also publishes a function that returns the contract, the parameters and the wording slots of a template and its imported files. A producer can compare its guide with the declared slots through that function, and needs no parser of its own. The gate of W2 covers each check of answer 9, with a fixture of a glossary whose French values come from a file of a package.
+- W3 adds the filters `join_list`, `collapse_ranges` and `lead_in`. Its gate requires that an ordinal that is not an integer stop the run, that a run of two items stay uncollapsed under `minimum=3`, and that `range_separator: "-"` print `1-4`. The gate also requires that a label ending with its terminator and a `lead_in` that does not open a paragraph stop the run. A terminator `" :"` given by a wording value must print `\textbf{Méthode :}`.
 - W4, after W2, checks the contract of each imported file of a template `@3`.
 - W5 documents the wording in the guide, whose examples run as tests, and publishes a revision.
-- W6 gives the Markdown writer templates for its lead-in and its quotes, with the current text as defaults, so that the current outputs stay unchanged.
+- W6 gives the Markdown writer a template for its quotes, with the current text as default, so that the current outputs stay unchanged. The lead-ins of the Markdown writer copy their terminator, since the [decision on lead-ins](0005-lead-ins-of-paragraphs.md) replaces the lead-in template of this step.
 
 ---
 
@@ -287,3 +289,4 @@ The contract `@3` needs six steps, W1 to W6. Their letter separates them from th
 ### Related Decisions
 
 - [Shared document model](0001-shared-document-model.md): relates by gaining a third input, and by the answer to its open question on a package of the model.
+- [Lead-ins of paragraphs](0005-lead-ins-of-paragraphs.md): relates by the filter `lead_in` of the contract `@3`, and by the lead-in template removed from step W6.
