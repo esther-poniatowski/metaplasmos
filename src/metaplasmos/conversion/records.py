@@ -82,9 +82,11 @@ MAX_HEADING_LEVEL = 6
 """Deepest heading that Markdown writes with ``#`` signs."""
 
 # Plane 16 lies outside the markers of the inline reader, which uses U+E001, U+E002 and plane 15.
+# The reader reserves the whole plane, so that a marker added later needs no new rejection.
 _MARKER_BASE = 0x100000
 _MARKER_LAST = 0x10FFFD
 _MARKER = re.compile("[\U00100000-\U0010fffd]")
+_RESERVED = re.compile("[\U00100000-\U0010ffff]")
 _HEADING = re.compile(r"^(#{1,6})(?=[ \t]|$)")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
@@ -346,11 +348,23 @@ def restore_literals(
     -------
     Document
         Model without markers.
+
+    Raises
+    ------
+    RecordError
+        If a character of plane 16 remains in the restored model, so that no reserved character
+        reaches an output.
     """
     if not literals:
         return document
     restored = _restore(document, tuple(literals), settings)
     assert isinstance(restored, Document)
+    remaining = _reserved_character(restored)
+    if remaining is not None:
+        raise RecordError(
+            f"the converted record still holds the character U+{ord(remaining):X}, which the "
+            "reader reserves"
+        )
     return restored
 
 
@@ -380,6 +394,26 @@ def _restore(value: Any, literals: tuple[str, ...], settings: ReadConfig) -> Any
         changes.update(_identifiers(value, changes, settings))
         return replace(value, **changes)
     return value
+
+
+def _reserved_character(value: Any) -> str | None:
+    """Return the first character of plane 16 in any string of a model, or ``None``."""
+    if isinstance(value, str):
+        match = _RESERVED.search(value)
+        return None if match is None else match.group(0)
+    if isinstance(value, (list, tuple)):
+        items: Any = value
+    elif isinstance(value, Mapping):
+        items = [*value.keys(), *value.values()]
+    elif is_dataclass(value) and not isinstance(value, type):
+        items = [getattr(value, item.name) for item in fields(value)]
+    else:
+        return None
+    for item in items:
+        found = _reserved_character(item)
+        if found is not None:
+            return found
+    return None
 
 
 def _identifiers(node: Any, changes: Mapping[str, Any], settings: ReadConfig) -> dict[str, Any]:
@@ -477,9 +511,9 @@ def _kind(value: Scalar) -> str:
 
 
 def _reject_markers(value: Any, owner: str) -> None:
-    """Reject a private-use character of plane 16 in any string of a record or a template."""
+    """Reject a character of plane 16 in any string of a record or a template."""
     if isinstance(value, str):
-        match = _MARKER.search(value)
+        match = _RESERVED.search(value)
         if match is not None:
             raise RecordError(
                 f"{owner} holds the private-use character U+{ord(match.group(0)):X}, which the "
@@ -495,12 +529,12 @@ def _reject_markers(value: Any, owner: str) -> None:
 
 
 def _check_markers(markdown: str, count: int, path: Path) -> None:
-    """Reject a private-use character of plane 16 that ``escape_markdown`` did not write.
+    """Reject a character of plane 16 that ``escape_markdown`` did not write.
 
     A template can still produce such a character from an expression, such as a string escape,
     after the scans of the record and of the template text.
     """
-    for match in _MARKER.finditer(markdown):
+    for match in _RESERVED.finditer(markdown):
         if ord(match.group(0)) - _MARKER_BASE >= count:
             raise RecordError(
                 f"{path}: the record or its template holds the private-use character "
@@ -516,11 +550,23 @@ def _scalar(value: Any, filter_name: str) -> str:
 
 
 def _escape(value: Any, literals: list[str]) -> str:
-    """Write the marker of a value, which reads as literal text."""
+    """Write the marker of a value, which reads as literal text.
+
+    A marker inside the value, such as that of a wording value or of an earlier
+    ``escape_markdown``, is replaced by its own value first, so that the stored value holds no
+    marker and a literal text passed again stays the same literal text.
+    """
     index = len(literals)
     if _MARKER_BASE + index > _MARKER_LAST:
         raise RecordError("escape_markdown holds too many values for one record")
-    literals.append(_scalar(value, "escape_markdown"))
+    text = _scalar(value, "escape_markdown")
+    for match in _RESERVED.finditer(text):
+        if ord(match.group(0)) - _MARKER_BASE >= index:
+            raise RecordError(
+                f"escape_markdown received the character U+{ord(match.group(0)):X}, which the "
+                "reader reserves"
+            )
+    literals.append(_substitute(text, tuple(literals)))
     return chr(_MARKER_BASE + index)
 
 

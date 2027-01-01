@@ -233,7 +233,7 @@ A record template is a Jinja template under the template contract `metaplasmos:r
 {{ record.examples | map("escape_markdown") | list | bullet_list }}
 ```
 
-The value passed to the filter `escape_markdown` is replaced by a reserved character until the template output has been read by the Markdown reader. Each filter after `escape_markdown` acts on that character, so among the four filters, only `heading` and `bullet_list` may follow it. A record or a template is rejected when it holds a character of the reserved range, U+100000 to U+10FFFD.
+The value passed to the filter `escape_markdown` is replaced by a reserved character until the template output has been read by the Markdown reader. Each filter after `escape_markdown` acts on that character, so among the four filters, only `heading`, `bullet_list` and `escape_markdown` itself may follow it, and a second `escape_markdown` keeps the same literal text. A record or a template is rejected when it holds a character of plane 16, U+100000 to U+10FFFF, which the reader reserves.
 
 A field without `escape_markdown` is read as Markdown, so a field that holds Markdown keeps its headings, emphasis and links. A template that reads a missing field is rejected, also inside `{% if %}`. To read an optional field, a template can test it first with `{% if record.note is defined %}`. A heading deeper than six `#` is rejected by the filters `heading` and `shift_headings`. The template runs in the sandbox of Jinja, and no HTML escaping applies.
 
@@ -328,7 +328,7 @@ A slot is read in one of three forms:
 {{ wording.see(entries=record.refs | join(wording.list_separator)) }}
 ```
 
-The text of a slot prints as literal text, as a value passed through `escape_markdown` does. As after `escape_markdown`, only `heading` may follow a wording value, and `bullet_list` may follow a list of such values. Another filter, such as `upper`, acts on the reserved character of the value and leaves the text unchanged. The argument of a placeholder reads as Markdown, as a field without `escape_markdown` does. Therefore, to print literally inside a slot, a record field must pass through `escape_markdown` first. The run stops, before any file is written, at a read that:
+The text of a slot prints as literal text, as a value passed through `escape_markdown` does. As after `escape_markdown`, only `heading` and `escape_markdown` may follow a wording value, and `bullet_list` may follow a list of such values. Another filter, such as `upper`, acts on the reserved character of the value and leaves the text unchanged. The argument of a placeholder reads as Markdown, as a field without `escape_markdown` does. Therefore, to print literally inside a slot, a record field must pass through `escape_markdown` first. The run stops, before any file is written, at a read that:
 
 - prints a text slot with placeholders without calling it;
 - prints a table slot, or `wording` itself;

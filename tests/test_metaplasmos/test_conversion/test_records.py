@@ -101,6 +101,34 @@ def test_heading_anchor_applies_to_the_heading_filter() -> None:
     assert markdown.startswith("# Fixed point\n")
 
 
+def test_literal_text_passed_again_through_escape_markdown_keeps_its_text(
+    records: Path,
+) -> None:
+    """A wording value or an escaped field passed through escape_markdown prints its own text."""
+    template = (
+        "{# metaplasmos:record-template@3 #}\n"
+        "{# wording:\n  interface: example-note@1\n  language: en\n"
+        "  slots: {see: {default: 'See [x].'}} #}\n"
+        "A {{ wording.see | escape_markdown }} B\n\n"
+        "C {{ record.title | escape_markdown | escape_markdown }} D\n"
+    )
+    path = _write_record(records, template, "title: '*Method*'\n")
+    for writer in ("latex", "markdown"):
+        text = convert_file(path, config=_note_settings(), base_dir=records, to=writer)
+        assert not any(ord(char) >= 0x100000 for char in text)
+    latex = convert_file(path, config=_note_settings(), base_dir=records)
+    assert "A See [x]. B" in latex
+    assert "C *Method* D" in latex
+
+
+def test_reserved_character_left_after_restoring_stops_the_run() -> None:
+    """A reserved character that survives the restoration of the literals never reaches output."""
+    settings = ReadConfig()
+    document = MarkdownParser().parse("A \U00100000 B\n", settings)
+    with pytest.raises(RecordError, match="still holds the character U\\+10FFFE"):
+        restore_literals(document, ["x\U0010fffe"], settings)
+
+
 def test_restored_heading_takes_the_identifier_of_its_text(records: Path) -> None:
     path = _write_record(
         records,
@@ -267,6 +295,9 @@ def test_invalid_record_is_rejected(records: Path, record: str, message: str) ->
             "the record holds the private-use character U\\+100000",
         ),
         (DECLARATION + "{{ '\\U00100000' }}\n", "", "U\\+100000, which the reader reserves"),
+        (DECLARATION + "{{ record.title }}\n", "title: \"\\U0010FFFE\"\n", "U\\+10FFFE"),
+        (DECLARATION + "\U0010ffff\n", "", "template note.md.j2 holds .* U\\+10FFFF"),
+        (DECLARATION + "{{ '\\U0010fffe' }}\n", "", "U\\+10FFFE, which the reader reserves"),
     ],
 )
 def test_invalid_template_or_rendering_is_rejected(
