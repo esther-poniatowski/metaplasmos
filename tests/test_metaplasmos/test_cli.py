@@ -12,8 +12,10 @@ typer.testing.CliRunner:
 """
 
 import click
+import pytest
 from typer.testing import CliRunner
 
+from metaplasmos import __version__
 from metaplasmos.cli import app
 
 runner = CliRunner()
@@ -27,6 +29,14 @@ def test_cli_help():
     assert result.exit_code == 0
     assert "Usage" in result.stdout
     assert "convert" in result.stdout  # checks if subcommand appears in help
+
+
+@pytest.mark.parametrize("option", ["--version", "-v"])
+def test_cli_version_needs_no_command(option):
+    """The option prints the version and exits before the group requires a command."""
+    result = runner.invoke(app, [option])
+    assert result.exit_code == 0
+    assert result.stdout == f"{__version__}\n"
 
 
 def test_cli_runs_on_spec(tmp_path):

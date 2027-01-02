@@ -70,6 +70,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - `InlineTransformer`, and the `inline_transformer` argument of `LaTeXGenerator`. The inline parser and the generator replace them.
 
 ### Fixed
+- The option `--version`, or `-v`, prints the version without a command. It stopped with `Missing command.` unless a command followed it.
 - The default template of images, `write.latex.images.block_template`, prints the environment `center` around the include command, on three lines. The former template printed one line with doubled backslashes and a literal `\n`.
 - A wording value or an escaped field passed through `escape_markdown` again prints its text; it printed a reserved character of plane 16 in the output. The reader now reserves the whole plane, U+100000 to U+10FFFF, in records and templates, and stops the run when a reserved character remains in a converted record.
 - A settings value of the wrong type, such as a number for the group `read.headings`, stops `convert` and `convert-file` with status 2 and a message that names the key, as an invalid configuration does. Such a value ended the command in a traceback with status 1. The type errors of the settings raise `SettingsTypeError`, a subclass of both `TypeError` and `ValueError`.

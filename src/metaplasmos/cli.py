@@ -57,16 +57,27 @@ def _fail(error: Exception, code: int) -> typer.Exit:
     return typer.Exit(code=code)
 
 
+def _print_version(value: bool) -> None:
+    """Print the package version and exit, when the option ``--version`` is given."""
+    if value:
+        typer.echo(__version__)
+        raise typer.Exit()
+
+
+# The option is eager: click runs its callback while it parses the options, before the
+# group checks for a command, so that the option works alone.
 @app.callback()
 def main_callback(
-    version: bool = typer.Option(
-        False, "--version", "-v", help="Show the package version and exit."
+    _version: bool = typer.Option(
+        False,
+        "--version",
+        "-v",
+        callback=_print_version,
+        is_eager=True,
+        help="Show the package version and exit.",
     )
 ) -> None:
     """Convert Markdown documents to LaTeX."""
-    if version:
-        typer.echo(__version__)
-        raise typer.Exit()
 
 
 @app.command("info")
