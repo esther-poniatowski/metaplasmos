@@ -171,8 +171,8 @@ to a YAML specification.
 
 Every path given on the command line is read from the current folder. The spec of `convert` is a
 job file, not a configuration file: the paths written in it are relative to its own folder, so that
-a document keeps its spec beside its Markdown. Metaplasmos searches for no configuration file, hence has
-no root: the conversion rules of `convert-file` come from `--config` only. An output never
+a document keeps its spec beside its Markdown. Metaplasmos searches for no configuration file, hence
+has no root: the conversion rules of `convert-file` come from `--config` only. An output never
 overwrites an input of the conversion without `--force`. The exit status is 2 on a usage or spec
 error or a missing template, 3 when the package of a template is not installed, and 1 when the
 conversion of the Markdown fails.
@@ -195,7 +195,7 @@ Exit status of a usage or spec error.
 
 <a id="metaplasmos.cli.main_callback"></a>
 
-### metaplasmos.cli.main_callback(version=<typer.models.OptionInfo object>)
+### metaplasmos.cli.main_callback(\_version=<typer.models.OptionInfo object>)
 
 Convert Markdown documents to LaTeX.
 
