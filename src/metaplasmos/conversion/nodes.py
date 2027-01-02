@@ -525,7 +525,8 @@ Inline = Union[
 # === Visitor ===================================================
 
 
-class NodeVisitor(ABC, Generic[T]):
+# The visitor pattern requires one public method per node class of the model.
+class NodeVisitor(ABC, Generic[T]):  # pylint: disable=too-many-public-methods
     """Visitor with one method per node class, each returning a value of type ``T``."""
 
     @abstractmethod

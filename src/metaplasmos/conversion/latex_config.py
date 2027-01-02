@@ -533,8 +533,9 @@ class Substitution:
     replacement: str
 
 
+# The block write.latex holds one group per kind of node, so each kind adds an attribute.
 @dataclass(frozen=True)
-class LaTeXConfig:
+class LaTeXConfig:  # pylint: disable=too-many-instance-attributes
     """Settings of the LaTeX writer, one group per kind of node, and the final substitutions.
 
     Raises

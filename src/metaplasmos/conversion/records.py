@@ -106,7 +106,7 @@ _HEADING = re.compile(r"^(#{1,6})(?=[ \t]|$)")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
 
-class _Parameters(dict):
+class _Parameters(dict[str, Scalar]):
     """Values of the parameters of one template, which name the template in their errors."""
 
     def __init__(self, values: Mapping[str, Scalar], template: str) -> None:
@@ -439,7 +439,10 @@ def restore_literals(document: Document, literals: Sequence[str], settings: Read
     return restored
 
 
-def _restore(value: Any, literals: tuple[str, ...], settings: ReadConfig) -> Any:
+# The walk returns once per kind of value of the model.
+def _restore(  # pylint: disable=too-many-return-statements
+    value: Any, literals: tuple[str, ...], settings: ReadConfig
+) -> Any:
     """Restore the markers inside one value of the model, at any depth."""
     if isinstance(value, str):
         return _substitute(value, literals)

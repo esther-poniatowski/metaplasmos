@@ -41,7 +41,8 @@ from .nodes import (
 )
 
 
-class LaTeXGenerator(NodeVisitor[str]):
+# The visitor pattern requires one public method per node class of the model.
+class LaTeXGenerator(NodeVisitor[str]):  # pylint: disable=too-many-public-methods
     """Write LaTeX from the nodes of the document model.
 
     Literal text is escaped with the map ``inline.text_escape_map``, then its typographic

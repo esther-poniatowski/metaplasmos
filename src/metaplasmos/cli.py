@@ -9,8 +9,8 @@ to a YAML specification.
 
 Every path given on the command line is read from the current folder. The spec of ``convert`` is a
 job file, not a configuration file: the paths written in it are relative to its own folder, so that
-a document keeps its spec beside its Markdown. Metaplasmos searches for no configuration file, hence has
-no root: the conversion rules of ``convert-file`` come from ``--config`` only. An output never
+a document keeps its spec beside its Markdown. Metaplasmos searches for no configuration file, hence
+has no root: the conversion rules of ``convert-file`` come from ``--config`` only. An output never
 overwrites an input of the conversion without ``--force``. The exit status is 2 on a usage or spec
 error or a missing template, 3 when the package of a template is not installed, and 1 when the
 conversion of the Markdown fails.
@@ -36,9 +36,8 @@ from metaplasmos import info as pkg_info, __version__
 from metaplasmos.api import convert_file as api_convert_file
 from metaplasmos.api import convert_spec as api_convert_spec
 from metaplasmos.api import check_overwrites
-from metaplasmos.api import read_template_declarations
 from metaplasmos.conversion.read_config import TemplateSource
-from metaplasmos.conversion.record_templates import locate
+from metaplasmos.conversion.record_templates import locate, read_template_declarations
 from metaplasmos.conversion import ConversionConfig, MetaplasmosError
 from metaplasmos.utils.io import load_yaml_spec
 

@@ -19,7 +19,7 @@ from html.entities import html5
 import re
 from functools import partial
 from urllib.parse import unquote
-from typing import Callable, Mapping, Sequence, get_args
+from typing import Callable, Mapping, Sequence, cast, get_args
 
 from merismos import Region, Span, inline_regions
 
@@ -308,7 +308,10 @@ class _RegionMarker:
         parts.append(self._text[position:high])
         return "".join(parts)
 
-    def _marker(self, region: Region, children: Sequence[Region]) -> str:
+    # The dispatch returns once per kind of region.
+    def _marker(  # pylint: disable=too-many-return-statements
+        self, region: Region, children: Sequence[Region]
+    ) -> str:
         """Return the marker of one region, whose child regions it may enclose."""
         nodes = self._nodes
         if region.kind == "inline-code":
@@ -378,7 +381,7 @@ def _reference_character(match: re.Match[str]) -> str | None:
     if name is not None:
         return html5.get(f"{name};")
     code = int(decimal) if decimal is not None else int(hexadecimal, 16)
-    if code == 0 or code > 0x10FFFF or 0xD800 <= code <= 0xDFFF:
+    if not 0 < code <= 0x10FFFF or 0xD800 <= code <= 0xDFFF:
         return "\ufffd"
     return chr(code)
 
@@ -453,13 +456,13 @@ def _substitute(
     A replacement of ``None`` keeps the matched text, for a rule that declines a match.
     """
 
-    def apply(match: re.Match[str]) -> str:
+    def replace_balanced(match: re.Match[str]) -> str:
         if not _balanced(match.group(0)):
             return match.group(0)
         replacement = replace(match)
         return match.group(0) if replacement is None else replacement
 
-    return pattern.sub(apply, text)
+    return pattern.sub(replace_balanced, text)
 
 
 def _balanced(text: str) -> bool:
@@ -515,4 +518,5 @@ def _split_raw_tex(text: str) -> list[Inline]:
 def _as_inline(node: Node) -> Inline:
     """Narrow a stored node to an inline node; every rule stores inline nodes only."""
     assert isinstance(node, get_args(Inline))
-    return node  # type: ignore[return-value]
+    # The assertion cannot narrow the type, since get_args builds its tuple at run time.
+    return cast(Inline, node)

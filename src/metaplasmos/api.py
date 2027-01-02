@@ -7,6 +7,7 @@ This module exposes simple, stable entry points for common conversion workflows.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
 import os
 from pathlib import Path
 import stat
@@ -23,10 +24,6 @@ from metaplasmos.conversion import (
     Transform,
 )
 from metaplasmos.conversion.engine import OutputFormat
-from metaplasmos.conversion.record_templates import (
-    TemplateDeclarations,
-    read_template_declarations,
-)
 from metaplasmos.conversion.exceptions import RecordError
 from metaplasmos.conversion.records import RecordsReader, RenderedRecord, is_record
 from metaplasmos.utils.io import load_yaml_spec
@@ -80,7 +77,8 @@ def check_overwrites(outputs: Iterable[Path], inputs: Iterable[Path], force: boo
             )
 
 
-def convert_file(
+# The arguments form the public signature; a change of their number breaks callers.
+def convert_file(  # pylint: disable=too-many-arguments
     input_path: Path,
     output_path: Path | None = None,
     config: ConversionConfig | Mapping[str, object] | None = None,
@@ -286,8 +284,13 @@ def _convert_parts(
             result = _named_errors(
                 part.source,
                 source,
-                lambda: converter.convert_result(
-                    source.markdown, part.settings, source.literals, part.selection, to=writer
+                partial(
+                    converter.convert_result,
+                    source.markdown,
+                    part.settings,
+                    source.literals,
+                    part.selection,
+                    to=writer,
                 ),
             )
         except SelectionError as error:

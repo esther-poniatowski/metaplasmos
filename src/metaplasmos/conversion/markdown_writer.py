@@ -58,7 +58,8 @@ _LINE_START = re.compile(r"(?:^|(?<=\n))[ \t]{0,3}(?:([-+=])|[0-9]{1,9}([.)]))")
 _ALIGNMENT_ROWS = {"l": "---", "c": ":---:", "r": "---:"}
 
 
-class MarkdownWriter(NodeVisitor[str]):
+# The visitor pattern requires one public method per node class of the model.
+class MarkdownWriter(NodeVisitor[str]):  # pylint: disable=too-many-public-methods
     """Write Obsidian Markdown from the nodes of the document model.
 
     Parameters

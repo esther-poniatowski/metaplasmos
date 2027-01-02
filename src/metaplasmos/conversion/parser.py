@@ -286,22 +286,26 @@ class MarkdownParser:
         i = start
         while i < len(lines):
             line = lines[i]
-            if i > start and line.start > open_until:
-                if (
-                    line.is_blank()
-                    or ctx.block_at(line) is not None
-                    or ctx.formula_at(line) is not None
-                    or self._horizontal_rule_pattern.match(line.text)
-                    or self._list_item_pattern.match(line.text)
-                    or self._image_line_pattern.match(line.text.strip())
-                    or self._is_table_start(lines, i)
-                ):
-                    break
+            if i > start and line.start > open_until and self._ends_paragraph(lines, i, ctx):
+                break
             for region in ctx.regions:
                 if line.start <= region.range.start <= line.end and region.kind != "frontmatter":
                     open_until = max(open_until, region.range.end)
             i += 1
         return i - start
+
+    def _ends_paragraph(self, lines: Sequence[LineView], index: int, ctx: _ReadContext) -> bool:
+        """Whether a line ends the paragraph above it, by the list of :meth:`_paragraph_length`."""
+        line = lines[index]
+        return bool(
+            line.is_blank()
+            or ctx.block_at(line) is not None
+            or ctx.formula_at(line) is not None
+            or self._horizontal_rule_pattern.match(line.text)
+            or self._list_item_pattern.match(line.text)
+            or self._image_line_pattern.match(line.text.strip())
+            or self._is_table_start(lines, index)
+        )
 
     def _read_block(self, region: Region, lines: Sequence[LineView], ctx: _ReadContext) -> Node:
         """Build the node of a block region from the lines that it covers."""
@@ -528,8 +532,11 @@ def _read_lead_in(
 
     Examples
     --------
-    >>> _read_lead_in([Strong([Text("Method.")]), Text(" We measure.")], ["."], [])
-    [LeadIn(children=[Text(text='Method', literal=False)], qualifier=None, qualifier_text=None, terminator='.'), Text(text='We measure.', literal=False)]
+    >>> _read_lead_in(
+    ...     [Strong([Text("Method.")]), Text(" We measure.")], ["."], []
+    ... )  # doctest: +NORMALIZE_WHITESPACE
+    [LeadIn(children=[Text(text='Method', literal=False)], qualifier=None,
+            qualifier_text=None, terminator='.'), Text(text='We measure.', literal=False)]
     >>> _read_lead_in([Strong([Text("Scope:")]), Text(" Two sites.")], ["."], [])
     [Strong(children=[Text(text='Scope:', literal=False)]), Text(text=' Two sites.', literal=False)]
     """

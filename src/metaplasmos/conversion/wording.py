@@ -27,7 +27,6 @@ from ._settings import LANGUAGE_TAG
 from .exceptions import FileFormatError, RecordError
 from .read_config import WordingEntry, as_wording_values
 from .record_templates import (
-    IMPLICIT_SLOTS,
     WordingDeclaration,
     WordingSlot,
     format_fields,
