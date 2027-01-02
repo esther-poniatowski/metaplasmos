@@ -70,6 +70,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 - `InlineTransformer`, and the `inline_transformer` argument of `LaTeXGenerator`. The inline parser and the generator replace them.
 
 ### Fixed
+- A map in the `read` or `write` block of a part, such as `read.inline.marked_spans` or `write.latex.inline.text_escape_map`, replaces the default map, as a map of a spec or a document does. The part merged its map with the default entries, so an empty map had no effect and a map of other entries kept the default ones.
 - The option `--version`, or `-v`, prints the version without a command. It stopped with `Missing command.` unless a command followed it.
 - The default template of images, `write.latex.images.block_template`, prints the environment `center` around the include command, on three lines. The former template printed one line with doubled backslashes and a literal `\n`.
 - A wording value or an escaped field passed through `escape_markdown` again prints its text; it printed a reserved character of plane 16 in the output. The reader now reserves the whole plane, U+100000 to U+10FFFF, in records and templates, and stops the run when a reserved character remains in a converted record.

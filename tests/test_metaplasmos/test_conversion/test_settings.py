@@ -123,6 +123,74 @@ def test_part_blocks_override_the_document_and_spec_blocks(tmp_path: Path) -> No
     assert (tmp_path / "out" / "c.tex").read_text(encoding="utf-8") == "\\subsubsection{C}"
 
 
+MAPS_SOURCE = "Some ==marked== and ++plus++ text & more.\n"
+
+
+def convert_level(tmp_path: Path, level: str, block: dict) -> str:
+    """Convert one part with a settings block at the level of the spec, the document or the part."""
+    (tmp_path / "a.md").write_text(MAPS_SOURCE, encoding="utf-8")
+    part: dict = {"file": "a.md"}
+    document: dict = {"parts": [part]}
+    spec: dict = {"output_dir": "out", "documents": [document]}
+    {"spec": spec, "document": document, "part": part}[level].update(block)
+    path = tmp_path / "metaplasmos.yml"
+    path.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    convert_spec(path)
+    return (tmp_path / "out" / "a.tex").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("level", ["spec", "document", "part"])
+@pytest.mark.parametrize(
+    ("block", "expected"),
+    [
+        (
+            {"read": {"inline": {"marked_spans": {}}}},
+            "Some ==marked== and ++plus++ text \\& more.",
+        ),
+        (
+            {
+                "read": {"inline": {"marked_spans": {"plus": "++"}}},
+                **latex(inline={"marked_spans": {"plus": "\\emph{{{text}}}"}}),
+            },
+            "Some ==marked== and \\emph{plus} text \\& more.",
+        ),
+        (
+            latex(inline={"text_escape_map": {}}),
+            "Some \\textbf{marked} and ++plus++ text & more.",
+        ),
+    ],
+    ids=["empty-marked-spans", "other-marked-span", "empty-escape-map"],
+)
+def test_a_map_replaces_the_default_map_at_every_level(
+    tmp_path: Path, level: str, block: dict, expected: str
+) -> None:
+    """A map replaces the default map in a part as in a spec, so that an empty map clears it."""
+    assert convert_level(tmp_path, level, block) == expected
+
+
+def test_a_map_of_a_part_merges_with_the_map_of_its_document(tmp_path: Path) -> None:
+    """The entries of a map of a part join the entries given by its document, key by key."""
+    (tmp_path / "a.md").write_text(MAPS_SOURCE, encoding="utf-8")
+    templates = {"highlight": "\\textbf{{{text}}}", "plus": "\\emph{{{text}}}"}
+    spec = {
+        "output_dir": "out",
+        **latex(inline={"marked_spans": templates}),
+        "documents": [
+            {
+                "read": {"inline": {"marked_spans": {"plus": "++"}}},
+                "parts": [
+                    {"file": "a.md", "read": {"inline": {"marked_spans": {"highlight": "=="}}}}
+                ],
+            }
+        ],
+    }
+    path = tmp_path / "metaplasmos.yml"
+    path.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    convert_spec(path)
+    output = (tmp_path / "out" / "a.tex").read_text(encoding="utf-8")
+    assert output == "Some \\textbf{marked} and \\emph{plus} text \\& more."
+
+
 def test_cli_anchor_overrides_the_settings_file(tmp_path: Path) -> None:
     """The option ``--anchor`` takes precedence over the anchor of the settings file."""
     source = tmp_path / "a.md"

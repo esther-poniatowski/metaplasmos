@@ -23,6 +23,7 @@ from metaplasmos.conversion import (
     SelectionError,
     Transform,
 )
+from metaplasmos.conversion.config import merge_settings
 from metaplasmos.conversion.engine import OutputFormat
 from metaplasmos.conversion.exceptions import RecordError
 from metaplasmos.conversion.records import RecordsReader, RenderedRecord, is_record
@@ -277,7 +278,13 @@ def _convert_parts(
     part_outputs: list[Path] = []
     auxiliary_outputs: list[Path] = []
     for part in document.parts:
-        settings = config.with_overrides(part.settings) if part.settings else config
+        settings, part_converter = config, converter
+        if part.settings:
+            # The part merges into the settings of its document as written, before the defaults
+            # fill the absent keys, so that a map of the part replaces the default map, as a map
+            # of a document does.
+            settings = ConversionConfig.from_dict(merge_settings(document.settings, part.settings))
+            part_converter = MarkdownToLaTeXConverter(config=settings)
         source = _read_source(part.source, settings, base_dir)
         inputs.extend(_source_inputs(part.source, source))
         try:
@@ -285,11 +292,10 @@ def _convert_parts(
                 part.source,
                 source,
                 partial(
-                    converter.convert_result,
+                    part_converter.convert_result,
                     source.markdown,
-                    part.settings,
-                    source.literals,
-                    part.selection,
+                    literals=source.literals,
+                    selection=part.selection,
                     to=writer,
                 ),
             )
