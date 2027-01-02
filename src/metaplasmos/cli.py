@@ -214,9 +214,7 @@ def convert_file(
             config_data = {}
         config = ConversionConfig.from_dict(config_data)
         if anchor_level is not None:
-            config = config.with_overrides(
-                {"read": {"headings": {"anchor_level": anchor_level}}}
-            )
+            config = config.with_overrides({"read": {"headings": {"anchor_level": anchor_level}}})
         latex_text = api_convert_file(
             input_path,
             output_path,

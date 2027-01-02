@@ -65,7 +65,9 @@ def split_lines(source: str) -> list[LineView]:
     [LineView(start=0, text='a'), LineView(start=3, text='bc')]
     """
     return [
-        LineView(match.start(), match.group(1)) for match in _LINE.finditer(source) if match.group(0)
+        LineView(match.start(), match.group(1))
+        for match in _LINE.finditer(source)
+        if match.group(0)
     ]
 
 

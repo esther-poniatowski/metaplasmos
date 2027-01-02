@@ -37,7 +37,12 @@ def test_each_document_writes_its_parts_and_main_file(sources: Path) -> None:
             "write": {"latex": {"assembly": {"template": "layout.tex"}}},
             "documents": [
                 {"title": "First", "parts": [{"file": "a.md"}, {"file": "b.md"}]},
-                {"output_dir": "other", "title": "Second", "main_output": "second", "parts": [{"file": "c.md"}]},
+                {
+                    "output_dir": "other",
+                    "title": "Second",
+                    "main_output": "second",
+                    "parts": [{"file": "c.md"}],
+                },
             ],
         },
     )

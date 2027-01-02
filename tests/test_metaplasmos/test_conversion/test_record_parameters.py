@@ -168,9 +168,7 @@ def _spec(folder: Path, document_read: str = "", part_read: str = "") -> list[st
         "read:\n  records:\n    templates:\n      example:note@1: note.md.j2\n"
         "    parameters:\n      example:note@1: {separator: ' & '}\n"
         "documents:\n"
-        "  - format: markdown\n"
-        + document_read
-        + "    parts:\n"
+        "  - format: markdown\n" + document_read + "    parts:\n"
         "      - file: note.yml\n        output: first\n"
         "      - file: note.yml\n        output: second\n" + part_read,
         encoding="utf-8",

@@ -74,9 +74,7 @@ def _merge(
 
 def _matches(pattern: tuple[str, ...], path: tuple[str, ...]) -> bool:
     """Return whether a path matches a pattern of :func:`deep_merge`, where ``*`` is any key."""
-    return len(pattern) == len(path) and all(
-        part in ("*", key) for part, key in zip(pattern, path)
-    )
+    return len(pattern) == len(path) and all(part in ("*", key) for part, key in zip(pattern, path))
 
 
 def ensure_mapping(value: Any, context: str) -> Mapping[str, Any]:

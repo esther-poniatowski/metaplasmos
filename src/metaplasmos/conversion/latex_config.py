@@ -33,7 +33,6 @@ from .constants import (
     DEFAULT_TEXTTT_ESCAPE_MAP,
 )
 
-
 TemplateEntry = tuple[str, "str | None", tuple[str, ...]]
 """Key of a template within its group, the template or ``None``, and the fields it may hold."""
 
@@ -654,9 +653,7 @@ def _as_environments(value: Any, context: str) -> dict[str, HeadingEnvironment]:
             raise ValueError(f"{entry_context} requires a nonempty 'environment'")
         template = entry.get("title_template")
         if template is not None and not isinstance(template, str):
-            raise SettingsTypeError(
-                f"Expected a string or null for {entry_context}.title_template"
-            )
+            raise SettingsTypeError(f"Expected a string or null for {entry_context}.title_template")
         environments[str(title)] = HeadingEnvironment(entry["environment"], template)
     return environments
 

@@ -78,9 +78,7 @@ def differing_lines(expected: str, actual: str) -> list[str]:
     >>> differing_lines("a\\n", "a\\n")
     []
     """
-    diff = difflib.unified_diff(
-        expected.splitlines(), actual.splitlines(), lineterm="", n=0
-    )
+    diff = difflib.unified_diff(expected.splitlines(), actual.splitlines(), lineterm="", n=0)
     return [line for line in diff if line[:1] in "+-" and line[:3] not in ("+++", "---")]
 
 

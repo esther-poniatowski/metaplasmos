@@ -78,9 +78,7 @@ class TestNodeStructure:
     def test_citation_entries(self) -> None:
         """The keys and locators of a citation group are read into entries."""
         nodes = InlineParser().parse("[@doe2020, p. 12; @roe2021]")
-        assert nodes == [
-            Citation([CitationEntry("doe2020", "p. 12"), CitationEntry("roe2021")])
-        ]
+        assert nodes == [Citation([CitationEntry("doe2020", "p. 12"), CitationEntry("roe2021")])]
 
     def test_footnote_content_is_read(self) -> None:
         """The definition of a footnote is placed at its reference and read by the later rules."""

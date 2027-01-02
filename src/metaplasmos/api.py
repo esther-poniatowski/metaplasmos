@@ -309,9 +309,7 @@ def _convert_parts(
     return part_outputs, auxiliary_outputs
 
 
-def _read_source(
-    path: Path, settings: ConversionConfig, base_dir: Path | None
-) -> RenderedRecord:
+def _read_source(path: Path, settings: ConversionConfig, base_dir: Path | None) -> RenderedRecord:
     """Return the Markdown of a source: the file itself, or a record rendered by its template.
 
     The key ``language`` of the settings selects the values of the wording slots of a record.

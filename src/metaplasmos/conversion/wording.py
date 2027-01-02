@@ -58,9 +58,7 @@ class ValueSet:
     interfaces: tuple[tuple[str, str], ...] = ()
 
 
-def load_values(
-    entry: WordingEntry | None, contract: str, base_dir: Path | None
-) -> ValueSet:
+def load_values(entry: WordingEntry | None, contract: str, base_dir: Path | None) -> ValueSet:
     """Return the values of a contract: its file of values, under the values of the entry.
 
     Raises
@@ -230,8 +228,7 @@ class Wording:
 
     def __str__(self) -> str:
         raise RecordError(
-            f"template {self._template} prints wording itself; print one slot, as "
-            "wording.<name>"
+            f"template {self._template} prints wording itself; print one slot, as " "wording.<name>"
         )
 
 
@@ -394,4 +391,3 @@ def _same_tag(tag: str, values: Mapping[str, Any]) -> str:
         if key.lower() == tag.lower():
             return key
     return tag
-

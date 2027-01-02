@@ -106,7 +106,9 @@ def test_complex_pipeline_to_pdf(tmp_path: Path) -> None:
     )
 
     result = convert_spec(spec_path)
-    assert result.documents[0].outputs["latex"].part_outputs, "Expected part outputs to be generated."
+    assert (
+        result.documents[0].outputs["latex"].part_outputs
+    ), "Expected part outputs to be generated."
     assert main_output.exists()
 
     if not assets_ready:

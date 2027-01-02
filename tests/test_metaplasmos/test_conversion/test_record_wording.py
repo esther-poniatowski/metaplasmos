@@ -101,9 +101,7 @@ def test_defaults_print_without_a_language_and_without_a_warning(tmp_path: Path)
 
 
 def test_values_of_the_language_print(tmp_path: Path) -> None:
-    output, messages = _convert_quietly(
-        tmp_path, wording={"values": {"fr": FRENCH}}, language="fr"
-    )
+    output, messages = _convert_quietly(tmp_path, wording={"values": {"fr": FRENCH}}, language="fr")
     assert output.splitlines()[0] == "# Glossaire"
     assert "- Lemma: nom" in output and "- Prove: verbe" in output
     assert messages == []
@@ -154,9 +152,7 @@ def test_the_implicit_slots_take_values_and_need_none(tmp_path: Path) -> None:
     values = {"fr": {**FRENCH, "list_separator": " ; "}}
     output, messages = _convert_quietly(tmp_path, wording={"values": values}, language="fr")
     assert "*A1* ; A2." in output
-    output, messages = _convert_quietly(
-        tmp_path, wording={"values": {"fr": FRENCH}}, language="fr"
-    )
+    output, messages = _convert_quietly(tmp_path, wording={"values": {"fr": FRENCH}}, language="fr")
     assert "*A1*, A2." in output and messages == []
 
 
@@ -176,8 +172,7 @@ def test_an_empty_value_prints_nothing(tmp_path: Path) -> None:
 
 def test_a_table_returns_none_for_an_identifier_it_lacks(tmp_path: Path) -> None:
     body = (
-        "{% for entry in record.entries %}"
-        "{{ wording.kinds[entry.kind] is none }} {% endfor %}\n"
+        "{% for entry in record.entries %}" "{{ wording.kinds[entry.kind] is none }} {% endfor %}\n"
     )
     record = RECORD.replace("kind: verb", "kind: adverb")
     output = _convert(tmp_path, template=V3 + WORDING + body, record=record)
@@ -395,9 +390,7 @@ def _spec(folder: Path, spec_keys: str, document_keys: str = "", part_keys: str 
         "read:\n  records:\n    templates:\n      example:glossary@1: glossary.md.j2\n"
         + spec_keys
         + "documents:\n"
-        "  - format: markdown\n"
-        + document_keys
-        + "    parts:\n"
+        "  - format: markdown\n" + document_keys + "    parts:\n"
         "      - file: glossary.yml\n        output: first\n"
         "      - file: glossary.yml\n        output: second\n" + part_keys,
         encoding="utf-8",
@@ -408,9 +401,7 @@ def _spec(folder: Path, spec_keys: str, document_keys: str = "", part_keys: str 
     return [path.read_text(encoding="utf-8").splitlines()[0] for path in outputs]
 
 
-SPEC_VALUE = (
-    "    wording:\n      example:glossary@1:\n        values: {fr: {heading: Lexique}}\n"
-)
+SPEC_VALUE = "    wording:\n      example:glossary@1:\n        values: {fr: {heading: Lexique}}\n"
 
 
 def test_language_inherits_from_spec_to_document_to_part(tmp_path: Path) -> None:

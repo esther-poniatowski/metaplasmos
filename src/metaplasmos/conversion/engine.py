@@ -15,7 +15,6 @@ from .records import restore_literals
 from .registry import TransformRegistry, get_default_registry
 from .transforms import HeadingSelection, Transform, apply_transforms, select_heading
 
-
 OutputFormat = Literal["latex", "markdown"]
 """Output format of a conversion: LaTeX, or Obsidian Markdown."""
 

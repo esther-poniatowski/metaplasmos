@@ -68,9 +68,7 @@ def test_a_macro_imported_without_context_reads_the_wording(tmp_path: Path) -> N
         "read": {
             "records": {
                 "templates": {"example:glossary@1": path.name},
-                "wording": {
-                    "example:glossary@1": {"values": {"fr": {"see": "Voir {entries}."}}}
-                },
+                "wording": {"example:glossary@1": {"values": {"fr": {"see": "Voir {entries}."}}}},
             }
         },
         "language": "fr",

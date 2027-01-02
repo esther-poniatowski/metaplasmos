@@ -286,8 +286,10 @@ class RecordsReader:
                 f"whose templates take no parameter. A lower level clears inherited values "
                 f"with read.records.parameters.{contract}: null"
             )
-        if version != TEMPLATE_CONTRACT and entry is not None and (
-            entry.values or entry.values_file
+        if (
+            version != TEMPLATE_CONTRACT
+            and entry is not None
+            and (entry.values or entry.values_file)
         ):
             raise RecordError(
                 f"read.records.wording.{contract}: template {name} declares {version}, whose "
@@ -382,9 +384,7 @@ def _filters_of_wording(wording: Wording, literals: list[str]) -> dict[str, Call
     return filters
 
 
-def restore_literals(
-    document: Document, literals: Sequence[str], settings: ReadConfig
-) -> Document:
+def restore_literals(document: Document, literals: Sequence[str], settings: ReadConfig) -> Document:
     """Replace each marker of ``escape_markdown`` by its value, read as literal text.
 
     A text node that holds markers becomes the text before each marker, a literal text node
@@ -829,9 +829,7 @@ def _items(value: Any, filter_name: str) -> list[Any]:
     >>> _items((item for item in "ab"), "join_list")
     ['a', 'b']
     """
-    if isinstance(value, (str, bytes, Mapping, set, frozenset)) or not isinstance(
-        value, Iterable
-    ):
+    if isinstance(value, (str, bytes, Mapping, set, frozenset)) or not isinstance(value, Iterable):
         raise RecordError(
             f"{filter_name} needs a sequence: a list, a tuple or the output of a filter such as "
             f"map, not {value!r}"

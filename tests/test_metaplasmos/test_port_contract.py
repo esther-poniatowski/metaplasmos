@@ -242,7 +242,11 @@ def test_cli_resolves_paths_from_the_specification_directory(tmp_path: Path) -> 
 
 def test_unknown_title_field_is_rejected(tmp_path: Path) -> None:
     title_file = {"template": "{title}", "mystery": True}
-    part = {"file": "chapter.md", "title_output": "title", "write": {"latex": {"title_file": title_file}}}
+    part = {
+        "file": "chapter.md",
+        "title_output": "title",
+        "write": {"latex": {"title_file": title_file}},
+    }
     spec = {"documents": [{"parts": [part]}]}
 
     with pytest.raises(SpecValidationError, match="Unknown part write.latex.title_file key"):

@@ -303,9 +303,7 @@ class MarkdownParser:
             i += 1
         return i - start
 
-    def _read_block(
-        self, region: Region, lines: Sequence[LineView], ctx: _ReadContext
-    ) -> Node:
+    def _read_block(self, region: Region, lines: Sequence[LineView], ctx: _ReadContext) -> Node:
         """Build the node of a block region from the lines that it covers."""
         if region.kind == "heading":
             return self._read_heading(region, ctx)
@@ -336,9 +334,7 @@ class MarkdownParser:
             identifier=ctx.inline.heading_identifier(text),
         )
 
-    def _read_quotation(
-        self, region: Region, lines: Sequence[LineView], ctx: _ReadContext
-    ) -> Node:
+    def _read_quotation(self, region: Region, lines: Sequence[LineView], ctx: _ReadContext) -> Node:
         """Build a callout or a quotation from its lines, without their markers."""
         inner = []
         for line in lines:
@@ -475,8 +471,7 @@ class MarkdownParser:
         covered = [
             region.range
             for region in ctx.regions
-            if region.kind != "frontmatter"
-            and inside.start <= region.range.start < inside.end
+            if region.kind != "frontmatter" and inside.start <= region.range.start < inside.end
         ]
         cells: list[LineView] = []
         cell_start = 0

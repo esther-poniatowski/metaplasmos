@@ -38,19 +38,27 @@ def test_anchor_of_the_conversion_block_never_reached_a_chapter() -> None:
 
 def test_nonempty_block_without_markers_reads_no_marked_span() -> None:
     """A non-empty conversion block that omits the markers turns them off."""
-    migrated = migrate_settings_blocks({"conversion": {"parsing": {"strip_yaml_front_matter": True}}})
+    migrated = migrate_settings_blocks(
+        {"conversion": {"parsing": {"strip_yaml_front_matter": True}}}
+    )
     assert migrated["read"]["inline"] == {"marked_spans": {}}
 
 
 def test_absent_block_keeps_the_default_markers() -> None:
     """A specification without a conversion block keeps the default marked span."""
-    assert migrate_settings_blocks({"chapters": [{"file": "a.md"}]}) == {"chapters": [{"file": "a.md"}]}
+    assert migrate_settings_blocks({"chapters": [{"file": "a.md"}]}) == {
+        "chapters": [{"file": "a.md"}]
+    }
 
 
 def test_markers_are_named_in_both_blocks() -> None:
     """Each marker gets one name, shared by the reader block and the writer block."""
     migrated = migrate_settings_blocks(
-        {"conversion": {"inline": {"custom_markers": {"==": "\\hl{{{text}}}", "++": "\\u{{{text}}}"}}}}
+        {
+            "conversion": {
+                "inline": {"custom_markers": {"==": "\\hl{{{text}}}", "++": "\\u{{{text}}}"}}
+            }
+        }
     )
     assert migrated["read"]["inline"]["marked_spans"] == {"highlight": "==", "span1": "++"}
     assert migrated["write"]["latex"]["inline"]["marked_spans"] == {

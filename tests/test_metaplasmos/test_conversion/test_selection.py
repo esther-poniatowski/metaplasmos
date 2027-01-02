@@ -49,7 +49,12 @@ def test_selects_heading_and_subtree() -> None:
 def test_subtree_ends_at_a_higher_heading() -> None:
     """The subtree of a heading ends at the next heading of a smaller level number."""
     part = _select(("Methods",))
-    assert [text for _, text in _headings(part)] == ["Methods", "Estimation", "Bounds", "Validation"]
+    assert [text for _, text in _headings(part)] == [
+        "Methods",
+        "Estimation",
+        "Bounds",
+        "Validation",
+    ]
 
 
 def test_path_may_skip_levels() -> None:

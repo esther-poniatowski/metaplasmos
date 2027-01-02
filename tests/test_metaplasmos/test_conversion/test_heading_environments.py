@@ -126,14 +126,16 @@ def test_to_dict_round_trips_both_forms() -> None:
     ("entry", "error", "message"),
     [
         ({"title_template": "[{title}]"}, ValueError, "requires a nonempty 'environment'"),
-        ({"environment": "box", "title": "x"}, ValueError, "headings.environments\\['Overview'\\] key"),
+        (
+            {"environment": "box", "title": "x"},
+            ValueError,
+            "headings.environments\\['Overview'\\] key",
+        ),
         ({"environment": "box", "title_template": 3}, TypeError, "title_template"),
         (["box"], TypeError, "Expected a string or a mapping"),
     ],
 )
-def test_invalid_entries_are_rejected(
-    entry: object, error: type[Exception], message: str
-) -> None:
+def test_invalid_entries_are_rejected(entry: object, error: type[Exception], message: str) -> None:
     """An entry without an environment, with an unknown key or with a wrong type is rejected."""
     with pytest.raises(error, match=message):
         ConversionConfig.from_dict(

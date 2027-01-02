@@ -141,7 +141,10 @@ def test_cli_anchor_overrides_the_settings_file(tmp_path: Path) -> None:
     [
         ({"template": "main.tex"}, "template"),
         ({"write": {"latex": {"assembly": {"mystery": 1}}}}, "assembly key"),
-        ({"documents": [{"write": {"latex": {"assembly": {"main_output": "m"}}}, "parts": []}]}, "key of the document"),
+        (
+            {"documents": [{"write": {"latex": {"assembly": {"main_output": "m"}}}, "parts": []}]},
+            "key of the document",
+        ),
         (
             {"documents": [{"parts": [{"file": "a.md", "write": {"latex": {"assembly": {}}}}]}]},
             "not to a part",

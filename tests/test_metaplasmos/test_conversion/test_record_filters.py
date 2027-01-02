@@ -98,9 +98,7 @@ def test_default_separators_print_a_comma_and_an_en_dash(tmp_path: Path) -> None
 
 
 def test_groups_split_the_runs_of_mapping_items(tmp_path: Path) -> None:
-    body = (
-        "{{ record.steps | collapse_ranges('kind', 'rank', 'ref') | join_list }}\n"
-    )
+    body = "{{ record.steps | collapse_ranges('kind', 'rank', 'ref') | join_list }}\n"
     assert _convert(tmp_path, body, to="markdown") == "a1\u2013a3, b4\n"
 
 
@@ -120,9 +118,7 @@ def test_label_ending_with_its_terminator_stops_the_run(tmp_path: Path) -> None:
     ],
     ids=["middle", "heading", "table-cell", "link"],
 )
-def test_lead_in_that_does_not_open_a_paragraph_stops_the_run(
-    tmp_path: Path, body: str
-) -> None:
+def test_lead_in_that_does_not_open_a_paragraph_stops_the_run(tmp_path: Path, body: str) -> None:
     with pytest.raises(RecordError, match="must open a paragraph"):
         _convert(tmp_path, body)
 

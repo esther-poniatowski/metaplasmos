@@ -51,7 +51,7 @@ from .nodes import (
 
 # Characters that open or close an inline construct of Obsidian or of the reader at any place of a
 # line. A `!` needs no escape, since the `[` that would follow it is escaped.
-_INLINE_SYNTAX = frozenset("\\[]`*_~=<>$%^#|&@\"{}")
+_INLINE_SYNTAX = frozenset('\\[]`*_~=<>$%^#|&@"{}')
 # A block marker at the start of a line, after at most three spaces: a list item, a setext
 # underline, or the number of an ordered item.
 _LINE_START = re.compile(r"(?:^|(?<=\n))[ \t]{0,3}(?:([-+=])|[0-9]{1,9}([.)]))")
@@ -198,7 +198,9 @@ class MarkdownWriter(NodeVisitor[str]):
     def visit_table(self, node: Table) -> str:
         """Write a table; a cell spanning columns is followed by the empty cells it covers."""
         rows = [self._row(node.header)]
-        rows.append("| " + " | ".join(_ALIGNMENT_ROWS.get(a, "---") for a in node.alignments) + " |")
+        rows.append(
+            "| " + " | ".join(_ALIGNMENT_ROWS.get(a, "---") for a in node.alignments) + " |"
+        )
         rows.extend(self._row(row, spans=True) for row in node.rows)
         return "\n".join(rows)
 
@@ -299,7 +301,6 @@ class MarkdownWriter(NodeVisitor[str]):
         alias = f"|{node.alias}" if node.alias is not None else ""
         return f"{prefix}[[{node.target}{alias}]]"
 
-
     def visit_quoted(self, node: Quoted) -> str:
         """Write a quotation between straight double quotes."""
         return f'"{self.render_inlines(node.children)}"'
@@ -361,13 +362,10 @@ def _write_literal(text: str, inline_syntax: frozenset[str]) -> str:
     for match in _LINE_START.finditer(text):
         group = 1 if match.group(1) is not None else 2
         protected[match.start(group)] = True
-    return "".join(
-        _protect(char) if protect else char for char, protect in zip(text, protected)
-    )
+    return "".join(_protect(char) if protect else char for char, protect in zip(text, protected))
 
 
 def _protect(char: str) -> str:
     """Write a character as literal text: a backslash escape, or a character reference where
     the reader keeps the escape as raw TeX."""
     return f"&#{ord(char)};" if char in RAW_TEX_ESCAPES else "\\" + char
-

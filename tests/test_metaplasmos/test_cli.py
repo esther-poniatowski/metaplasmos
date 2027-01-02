@@ -36,7 +36,9 @@ def test_cli_runs_on_spec(tmp_path):
     the file without errors.
     """
     spec_file = tmp_path / "spec.yml"
-    spec_file.write_text("output_dir: ./out\nread:\n  headings:\n    anchor_level: 1\ndocuments: []")
+    spec_file.write_text(
+        "output_dir: ./out\nread:\n  headings:\n    anchor_level: 1\ndocuments: []"
+    )
     result = runner.invoke(app, ["convert", "--spec", str(spec_file)])
     assert result.exit_code == 0
 

@@ -316,9 +316,7 @@ def read_declarations(environment: Environment, name: str) -> TemplateDeclaratio
     contract = check_contract(text, name)
     comments = _header_comments(text, name)
     _reject_later_comments(comments, contract, name)
-    parameters = (
-        parse_parameters(comments["parameters"], name) if "parameters" in comments else {}
-    )
+    parameters = parse_parameters(comments["parameters"], name) if "parameters" in comments else {}
     tree = _parse(environment, text, name)
     _reject_later_names(tree, contract, name)
     _reject_later_filters(tree, contract, name)
@@ -341,9 +339,7 @@ def check_contract(text: str, name: str) -> str:
     """
     match = _DECLARATION.match(text)
     if match is None:
-        raise RecordError(
-            f"template {name} must open with the comment {{# {TEMPLATE_CONTRACT} #}}"
-        )
+        raise RecordError(f"template {name} must open with the comment {{# {TEMPLATE_CONTRACT} #}}")
     if match.group(1) not in TEMPLATE_CONTRACTS:
         raise RecordError(
             f"template {name} declares {match.group(1)}, but this reader implements "
@@ -611,9 +607,7 @@ def _check_reads(tree: nodes.Template, declared: Mapping[str, WordingSlot], name
             )
 
 
-def _combine(
-    slots: dict[str, WordingSlot], declared: Mapping[str, WordingSlot], name: str
-) -> None:
+def _combine(slots: dict[str, WordingSlot], declared: Mapping[str, WordingSlot], name: str) -> None:
     """Add the slots of one file, and reject a slot that another file declares differently."""
     for slot_name, slot in declared.items():
         known = slots.get(slot_name)
@@ -677,9 +671,7 @@ def _declared_slot(slot: str, entry: Any, name: str, context: str) -> WordingSlo
     default = entry["default"]
     placeholders = entry.get("placeholders", [])
     if isinstance(default, Mapping):
-        if not all(
-            isinstance(key, str) and isinstance(word, str) for key, word in default.items()
-        ):
+        if not all(isinstance(key, str) and isinstance(word, str) for key, word in default.items()):
             raise RecordError(f"{context}: each key and each word of a table must be a string")
         if "placeholders" in entry:
             raise RecordError(f"{context}: a table slot takes no placeholders")

@@ -112,9 +112,7 @@ Text(text=' 50%', literal=False)]
         self._label_separator = self._config.labels.label_separator
         self._wiki_separator = self._config.wiki_links.label_separator
         self._footnotes = dict(footnotes or {})
-        prefixes = "|".join(
-            re.escape(prefix) for prefix in self._config.cross_references.prefixes
-        )
+        prefixes = "|".join(re.escape(prefix) for prefix in self._config.cross_references.prefixes)
         self._cross_reference_pattern = (
             re.compile(rf"(?<![A-Za-z0-9_@])@((?:{prefixes}):[A-Za-z0-9:_-]+)")
             if prefixes
@@ -352,7 +350,8 @@ class _RegionMarker:
         inner = [
             child
             for child in children
-            if content_span.start <= child.range.start and child.range.end <= content_span.end
+            if content_span.start <= child.range.start
+            and child.range.end <= content_span.end
             and child is not label
         ]
         content = self.emit(self._at(content_span.start), self._at(content_span.end), inner)
