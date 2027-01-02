@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog, and this project adheres to Semantic Versioning.
 
-## [0.3.0] - 2027-01-01
+## [0.3.0] - 2027-01-02
 
 ### Added
 - The tests run each example of the guide and of the README through the functions and the command line of Metaplasmos. Each output, warning and error must match the text of the guide. Every other fenced block of the guide states why it does not run.
